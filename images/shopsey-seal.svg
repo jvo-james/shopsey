@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="SHOP SEY seal">
+  <circle cx="60" cy="60" r="54" fill="none" stroke="#6f1d32" stroke-width="2"/>
+  <circle cx="60" cy="60" r="47" fill="none" stroke="#6f1d32" stroke-width=".7"/>
+  <path d="M60 17v10M60 93v10M17 60h10M93 60h10" stroke="#6f1d32" stroke-width="1.2"/>
+  <text x="60" y="55" text-anchor="middle" fill="#6f1d32" font-family="Georgia,serif" font-size="29" letter-spacing="-2">S</text>
+  <text x="60" y="73" text-anchor="middle" fill="#6f1d32" font-family="Arial,sans-serif" font-size="7" letter-spacing="2.2">SHOP SEY</text>
+</svg>
