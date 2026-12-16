@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6f1d32">
+  <meta name="description" content="Shop Sey brings you affordable fast fashion, carefully chosen outfits and accessories for every day.">
+  <title>SHOP SEY | Clothing & Accessories</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="home-page">
+  <div class="announcement-bar">A considered wardrobe, at everyday prices <span>·</span> Wholesale & retail</div>
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="menu-toggle icon-control" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <a href="shop.html?category=New%20In">New In</a>
+          <a href="shop.html?category=Dresses">Dresses</a>
+          <a href="shop.html?category=Clothing">Clothing</a>
+          <a href="shop.html?category=Accessories">Accessories</a>
+        </nav>
+      </div>
+      <a class="wordmark" href="index.html" aria-label="SHOP SEY home">SHOP SEY</a>
+      <div class="header-actions">
+        <button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <a class="icon-control account-link" href="account.html" aria-label="My account"><i class="fa-regular fa-user"></i></a>
+        <button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping bag"><i class="fa-solid fa-bag-shopping"></i><span class="bag-count" id="bag-count">0</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="home-hero">
+      <div class="hero-photo" role="img" aria-label="Fashion campaign in warm neutral tones"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-copy">
+        <p class="eyebrow hero-eyebrow">The SHOP SEY collection</p>
+        <h1>Style that feels<br>like your own.</h1>
+        <p class="hero-description">Good finds. Beautiful details. Pieces to make your everyday a little more special.</p>
+        <a class="button button-light" href="shop.html">Discover the collection <i class="fa-solid fa-arrow-right-long"></i></a>
+      </div>
+      <div class="hero-caption"><span>SHOP SEY</span><span>Everyday style, thoughtfully found</span></div>
+      <a class="hero-scroll" href="#new-arrivals" aria-label="Scroll to new arrivals"><span></span> Discover more</a>
+    </section>
+
+    <section class="intro-block content-width">
+      <p class="eyebrow">A little about us</p>
+      <h2>Fashion for the way<br>you <span>live.</span></h2>
+      <p>We bring you stylish, on-trend fashion finds at accessible prices. Shop your favourite looks, find a new staple or stock up for your business.</p>
+      <a class="text-link" href="shop.html">Shop all clothing <i class="fa-solid fa-arrow-right-long"></i></a>
+    </section>
+
+    <section class="arrivals-section content-width" id="new-arrivals">
+      <div class="section-heading">
+        <div><p class="eyebrow">Just in</p><h2>New arrivals</h2></div>
+        <a class="text-link" href="shop.html?sort=newest">View all <i class="fa-solid fa-arrow-right-long"></i></a>
+      </div>
+      <div class="product-grid home-product-grid" id="home-products"></div>
+    </section>
+
+    <section class="arrivals-section content-width bestsellers-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">The favourites</p><h2>Best sellers</h2></div>
+        <a class="text-link" href="shop.html?sort=popular">Explore favourites <i class="fa-solid fa-arrow-right-long"></i></a>
+      </div>
+      <div class="product-grid home-product-grid" id="bestseller-products"></div>
+    </section>
+
+    <section class="editorial-split">
+      <div class="editorial-image editorial-image-left"></div>
+      <div class="editorial-copy">
+        <p class="eyebrow">Made for the moments</p>
+        <h2>Find the piece<br>you'll reach for.</h2>
+        <p>Easy silhouettes, confident colour and finishing touches that make an outfit feel complete.</p>
+        <a href="shop.html?category=Dresses" class="button button-dark">Explore dresses</a>
+      </div>
+    </section>
+
+    <section class="category-section content-width">
+      <div class="section-heading">
+        <div><p class="eyebrow">The wardrobe</p><h2>Shop by category</h2></div>
+        <a class="text-link" href="shop.html">All categories <i class="fa-solid fa-arrow-right-long"></i></a>
+      </div>
+      <div class="category-grid">
+        <a class="category-tile category-dresses" href="shop.html?category=Dresses"><span>Dresses</span><i class="fa-solid fa-arrow-right-long"></i></a>
+        <a class="category-tile category-tops" href="shop.html?category=Tops"><span>Tops & shirts</span><i class="fa-solid fa-arrow-right-long"></i></a>
+        <a class="category-tile category-sets" href="shop.html?category=Co-ord%20Sets"><span>Co-ord sets</span><i class="fa-solid fa-arrow-right-long"></i></a>
+        <a class="category-tile category-accessories" href="shop.html?category=Accessories"><span>Accessories</span><i class="fa-solid fa-arrow-right-long"></i></a>
+      </div>
+    </section>
+
+    <section class="service-band">
+      <div><i class="fa-solid fa-box-open"></i><h3>Ready when you are</h3><p>Available pieces are dispatched on our delivery days.</p></div>
+      <div><i class="fa-solid fa-scissors"></i><h3>Made to order</h3><p>Handmade pieces take an estimated 5–7 working days.</p></div>
+      <div><i class="fa-solid fa-earth-africa"></i><h3>China pre-orders</h3><p>Selected finds arrive in an estimated 4–6 weeks after shipping.</p></div>
+    </section>
+
+    <section class="newsletter-section">
+      <div class="newsletter-inner">
+        <p class="eyebrow">Notes from SHOP SEY</p>
+        <h2>Good things, in your inbox.</h2>
+        <p>Be the first to hear about new arrivals, restocks and special offers.</p>
+        <form class="newsletter-form" id="newsletter-form"><label class="visually-hidden" for="newsletter-email">Email address</label><input id="newsletter-email" type="email" placeholder="Your email address" required><button type="submit" aria-label="Subscribe"><i class="fa-solid fa-arrow-right-long"></i></button></form>
+        <p class="form-feedback" id="newsletter-feedback" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div class="footer-brand"><a href="index.html" class="footer-wordmark">SHOP SEY</a><p>Stylish, on-trend fashion finds at accessible prices. Wholesale and retail.</p><div class="social-links"><a href="https://www.tiktok.com/@shopsey" target="_blank" rel="noreferrer" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a><a href="https://www.snapchat.com/add/seyr_am" target="_blank" rel="noreferrer" aria-label="Snapchat"><i class="fa-brands fa-snapchat"></i></a><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a></div></div>
+      <div class="footer-column"><h3>Explore</h3><a href="shop.html">Shop all</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Accessories">Accessories</a><a href="shop.html?sort=newest">New arrivals</a></div>
+      <div class="footer-column"><h3>Customer care</h3><a href="shipping.html">Delivery information</a><a href="shipping.html#preorders">Pre-order information</a><a href="shipping.html#exchanges">Exchanges & complaints</a><a href="track-order.html">Track an order</a></div>
+      <div class="footer-column"><h3>Get in touch</h3><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">WhatsApp</a><a href="https://www.tiktok.com/@shopsey" target="_blank" rel="noreferrer">TikTok</a><a href="https://www.snapchat.com/add/seyr_am" target="_blank" rel="noreferrer">Snapchat</a><a href="mailto:hello@shopsey.com">Email us</a></div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="year"></span> SHOP SEY. All rights reserved.</span><span>Made for good style.</span><button class="byline-trigger" id="byline-trigger">Website by JVO_WEB</button></div>
+  </footer>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>Explore SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu"><a href="shop.html">Shop all <i class="fa-solid fa-arrow-right-long"></i></a><a href="shop.html?category=Dresses">Dresses <i class="fa-solid fa-arrow-right-long"></i></a><a href="shop.html?category=Tops">Tops & shirts <i class="fa-solid fa-arrow-right-long"></i></a><a href="shop.html?category=Co-ord%20Sets">Co-ord sets <i class="fa-solid fa-arrow-right-long"></i></a><a href="shop.html?category=Accessories">Accessories <i class="fa-solid fa-arrow-right-long"></i></a><a href="wishlist.html">Saved pieces <i class="fa-solid fa-arrow-right-long"></i></a><a href="account.html">My account <i class="fa-solid fa-arrow-right-long"></i></a><a href="shipping.html">Delivery & pre-orders <i class="fa-solid fa-arrow-right-long"></i></a></nav><div class="drawer-note">For orders and enquiries<br><a href="https://wa.me/233249001690">024 900 1690</a></div></aside>
+  <aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">Your selection</span><h2>Shopping bag <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping bag"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery and any applicable processing fee are calculated at checkout.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Proceed to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Continue shopping</a></div></aside>
+  <aside class="search-drawer" id="search-drawer" aria-hidden="true"><div class="search-drawer-inner"><div class="drawer-head"><span>Search SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close search"><i class="fa-solid fa-xmark"></i></button></div><form class="site-search-form" id="site-search-form"><i class="fa-solid fa-magnifying-glass"></i><input id="site-search-input" type="search" placeholder="Search dresses, tops, accessories..." autocomplete="off"><button type="submit">Search</button></form><p class="search-hint">Try “dresses”, “co-ord sets” or “handbags”.</p><div class="search-results" id="search-results"></div></div></aside>
+  <div class="modal-backdrop" id="modal-backdrop"><div class="site-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button><div id="modal-content"></div></div></div>
+  <script src="products.js"></script><script src="script.js"></script><script>document.addEventListener('DOMContentLoaded',()=>window.renderHomeProducts?.());</script>
+</body>
+</html>
