@@ -8,7 +8,7 @@
   let cart = read(CART_KEY, []).filter(line => productFor(line.id));
   let activeDiscountCode = '';
   let discountRate = 0;
-  let subtotal = 0, discount = 0, amountDue = 0;
+  let subtotal = 0, discount = 0, deliveryFee = 0, amountDue = 0;
   let deliverySettings = null;
   let deliveryIsAccra = null;
 
@@ -25,37 +25,39 @@
   }
   const dateLabel = date => new Intl.DateTimeFormat('en-GH', { timeZone:'UTC', weekday:'long', day:'numeric', month:'long' }).format(date);
   function customDates() { const today = accraDate(); return `${dateLabel(addWorkingDays(today,5))} to ${dateLabel(addWorkingDays(today,7))}`; }
+  function selectedDeliveryMethod() {
+    return document.querySelector('input[name="deliveryMethod"]:checked')?.value || '';
+  }
   function calculate() {
     subtotal = cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0);
     discount = Math.min(subtotal, subtotal * discountRate);
-    amountDue = Math.round((subtotal - discount) * 100) / 100;
+    deliveryFee = selectedDeliveryMethod() === 'Bus delivery' ? 25 : 0;
+    amountDue = Math.round((subtotal - discount + deliveryFee) * 100) / 100;
+  }
+  function deliveryChoice(value, icon, title, description, price, detail = '') {
+    return `<label class="delivery-choice"><input type="radio" name="deliveryMethod" value="${value}" required><span class="delivery-choice-card"><span class="delivery-choice-icon"><i class="fa-solid ${icon}" aria-hidden="true"></i></span><span class="delivery-choice-copy"><strong>${title}</strong><small>${description}</small></span><span class="delivery-choice-price"><strong>${price}</strong>${detail ? `<small>${detail}</small>` : ''}</span><span class="delivery-choice-indicator" aria-hidden="true"></span></span></label>`;
   }
   function updateDeliveryOptions() {
     const region = $('region')?.value || '';
-    const method = $('delivery-method');
-    const destinationField = $('delivery-destination-field');
-    const destination = $('delivery-destination');
+    const options = $('delivery-method-options');
     const note = $('delivery-method-note');
-    if (!method) return;
-    const isGhana = String($('country')?.value || 'Ghana').trim().toLowerCase() === 'ghana';
-    deliveryIsAccra = isGhana && region.toLowerCase() === 'greater accra';
-    const previous = method.value;
-    method.innerHTML = '<option value="">Choose delivery method</option>' + (deliveryIsAccra
-      ? '<option value="Dispatch">Dispatch (Accra)</option>'
-      : region && isGhana
-        ? '<option value="Outside Accra delivery companies">Delivery company</option><option value="Bus delivery">Bus delivery</option>'
-        : '');
-    method.disabled = !region || !isGhana;
-    if ([...method.options].some(option => option.value === previous)) method.value = previous;
-    if (destinationField) destinationField.hidden = deliveryIsAccra !== false || !region;
-    if (destination) destination.required = deliveryIsAccra === false && Boolean(region);
-    if (!region || !isGhana) {
-      if (note) note.innerHTML = 'Choose a Ghana region to see the delivery options available for that location.';
+    if (!options) return;
+    const previous = selectedDeliveryMethod();
+    deliveryIsAccra = region ? region.toLowerCase() === 'greater accra' : null;
+
+    if (!region) {
+      options.innerHTML = '<p class="delivery-placeholder">Choose your region to see available delivery methods.</p>';
+      if (note) note.innerHTML = 'Your delivery choices will appear here once you select your region.';
     } else if (deliveryIsAccra) {
-      if (note) note.innerHTML = '<strong>Within Accra:</strong> Dispatch is available. The rider’s fee depends on your exact location and is paid directly to the rider when your order arrives. No delivery fee is collected at checkout. For Yango or another arrangement, <a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">message SHOP SEY on WhatsApp</a>.';
+      options.innerHTML = deliveryChoice('Dispatch', 'fa-motorcycle', 'Accra', 'Standard dispatch to your address.', 'Pay on arrival', 'Rider fee depends on your location');
+      if (note) note.innerHTML = '<strong>Accra delivery:</strong> Your order will be sent by dispatch. The rider’s fee depends on your exact location and is paid directly to the rider when your order arrives. Nothing is added to today’s checkout total. For Yango or another arrangement, <a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">message SHOP SEY on WhatsApp</a>.';
     } else {
-      if (note) note.innerHTML = '<strong>Outside Accra:</strong> GH₵25 covers the driver taking your parcel to your chosen Accra station or delivery-company branch. Pay the GH₵25 directly to the SHOP SEY driver. Any onward bus or delivery-company fare is paid separately to that operator.';
+      options.innerHTML = deliveryChoice('Delivery company', 'fa-truck-fast', 'Delivery company', 'Delivered by a courier to your doorstep.', 'No fee today', 'No charge at checkout') + deliveryChoice('Bus delivery', 'fa-bus', 'Bus delivery', 'Your parcel is sent through a bus service.', 'GH₵25 today', 'Added to your checkout total');
+      if (note) note.innerHTML = '<strong>Outside Accra:</strong> Choose a delivery company for doorstep delivery, or choose bus delivery. The GH₵25 bus delivery fee is added to your checkout total and paid with your order. The delivery company brings the parcel to your doorstep. No delivery charge is added to this checkout.';
     }
+    const matching = [...options.querySelectorAll('input[name="deliveryMethod"]')].find(input => input.value === previous);
+    if (matching) matching.checked = true;
+    render();
   }
 
   function render() {
@@ -76,14 +78,18 @@
     $('checkout-discount').textContent = `−${money(discount)}`;
     $('discount-row').hidden = discount <= 0;
     $('checkout-total').textContent = money(amountDue);
-    $('payment-explainer').textContent = 'Full payment is required for readily available items, custom-made items and China orders. Product prices exclude delivery fees.';
+    $('delivery-fee-row').hidden = deliveryFee <= 0;
+    $('checkout-delivery-fee').textContent = money(deliveryFee);
+    const method = selectedDeliveryMethod();
+    $('summary-shipping-note').textContent = method === 'Bus delivery' ? 'The GH₵25 bus delivery fee is included in today’s payment.' : method === 'Dispatch' ? 'Your dispatch rider’s fee is paid directly to the rider on arrival.' : method === 'Delivery company' ? 'Your delivery company will bring the order to your doorstep. No delivery fee is collected by SHOP SEY at checkout.' : 'Choose your delivery method to see whether a delivery charge is due at checkout.';
+    $('payment-explainer').textContent = 'Full payment is required for readily available items, custom-made items and China orders.';
     const groups = { ready:[], handmade:[], china:[] };
     cart.forEach(line => { const p = productFor(line.id); if (p && groups[p.availability]) groups[p.availability].push(p); });
     const notes = [];
     if (groups.ready.length) {
       const days = deliverySettings?.dispatchDays ? ` Our dispatch days are ${deliverySettings.dispatchDays}.` : '';
       const customInfo = deliverySettings?.deliveryInfo ? `<p>${String(deliverySettings.deliveryInfo).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p>` : '';
-      notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>Dispatched on SHOP SEY delivery days.${days} Delivery arrangements are based on your region. The rider or driver is paid directly when your parcel is handed over.</p>${customInfo}</div></div>`);
+      notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>Dispatched on SHOP SEY delivery days.${days} The dispatch or delivery option you selected above determines how your parcel will reach you.</p>${customInfo}</div></div>`);
     }
     if (groups.handmade.length) notes.push(`<div class="delivery-note delivery-note-dated"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">${customDates()}</strong><p>Based on 5–7 working days from today. Public holidays and larger quantities may affect the final date.</p></div></div>`);
     if (groups.china.length) notes.push(`<div class="delivery-note"><i class="fa-solid fa-earth-africa"></i><div><strong>China orders</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">4–6 weeks after shipment</strong><p>The calendar dates can only be confirmed once the items have shipped from China. SHOP SEY will share the updated window then.</p></div></div>`);
@@ -125,8 +131,8 @@
     const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';
     const customer = {
       firstName: form.get('firstName'), lastName: form.get('lastName'), email: form.get('email'), phone: form.get('phone'),
-      address: form.get('address'), city: form.get('city'), region: form.get('region'), country: form.get('country'),
-      deliveryMethod: form.get('deliveryMethod'), deliveryDestination: form.get('deliveryDestination'), notes: form.get('notes'),
+      address: form.get('address'), city: form.get('city'), region: form.get('region'), country: 'Ghana',
+      deliveryMethod: form.get('deliveryMethod'), deliveryDestination: '', notes: form.get('notes'),
       socialPlatform: form.get('socialPlatform'), socialHandle: form.get('socialHandle')
     };
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:line.size || 'One size', colour:line.colour || '' }));
@@ -158,9 +164,8 @@
     render();
     updateDeliveryOptions();
     $('region')?.addEventListener('change', updateDeliveryOptions);
-    $('country')?.addEventListener('change', updateDeliveryOptions);
-    $('delivery-method')?.addEventListener('change', () => {
-      if ($('delivery-method-note') && deliveryIsAccra === false) $('delivery-method-note').dataset.method = $('delivery-method').value;
+    $('delivery-method-options')?.addEventListener('change', event => {
+      if (event.target.matches('input[name="deliveryMethod"]')) render();
     });
     $('checkout-form').addEventListener('submit', submitOrder);
     $('apply-discount')?.addEventListener('click', applyDiscount);

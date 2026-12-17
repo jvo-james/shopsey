@@ -1,9 +1,18 @@
-SHOP SEY targeted update
+SHOP SEY targeted checkout and review update
 
-This update applies grouped mobile navigation, homepage hero copy, social contact fields at checkout, Accra/outside-Accra delivery rules, admin-managed journey tracking, customer tracking timeline and email updates, coloured product availability tags, and a left-aligned store-style admin hamburger.
+Apply this patch to the current SHOP SEY repository root. Replace the matching files while preserving all other files and folders.
 
-Install: copy these files into the existing site root and replace matching files. Deploy the Netlify functions. No new environment variables are required.
+Changes:
+- Checkout no longer asks for a country; the backend stores Ghana as the fixed country.
+- Greater Accra shows one Dispatch radio card. The rider's fee remains payable to the rider on arrival and is not charged through Paystack.
+- Other regions show Delivery company (doorstep) and Bus delivery. Delivery company adds no fee to checkout. Bus delivery adds GH₵25.00 to the checkout total.
+- The bus delivery fee is recalculated and validated by the Netlify create-payment function, saved to the pending order and transaction, included in the finalized transaction, confirmation receipt and order emails.
+- The homepage hero subheading is larger and has its supporting copy separated underneath.
+- Product reviews use an interactive five-star selector with tap/click, hover preview and keyboard arrow navigation.
 
-Delivery policy: Greater Accra orders use Dispatch with rider fare paid on arrival. Outside Greater Accra orders use a delivery company or bus; GH₵25 is paid directly to the SHOP SEY driver for drop-off at the chosen Accra station or branch. Any onward operator fare is paid separately. No delivery charges are collected through Paystack.
+Files included are only the files changed for this update. No new environment variables or Firestore rules are required.
 
-Order tracking: admins can set a journey status, current location and estimated arrival date range in the order drawer. Saving sends a customer email using the existing Resend configuration and adds a timestamped tracking event. China stages include in transit to Ghana, arrived in Ghana and customs clearance.
+After extracting into the repository root, redeploy the site on Netlify. Test each delivery scenario in Paystack test mode before accepting live payments:
+1. Greater Accra + Dispatch: no delivery fee in Paystack.
+2. Outside Greater Accra + Delivery company: no delivery fee in Paystack.
+3. Outside Greater Accra + Bus delivery: exactly GH₵25.00 added to Paystack amount.

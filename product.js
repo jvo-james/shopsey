@@ -24,15 +24,6 @@
     const images = variantImages.length ? variantImages : (currentProduct?.images || []).map(imageUrl).filter(Boolean);
     return images;
   }
-  function activeVideos() {
-    const rows = Array.isArray(currentProduct?.videos) ? currentProduct.videos : [];
-    const videos = rows.map(row => typeof row === 'string' ? { url: row } : row).filter(row => row?.url);
-    if (!videos.length) {
-      const legacy = currentProduct?.videoUrl || currentProduct?.video || '';
-      if (legacy) videos.push({ url: legacy, name: 'Product video' });
-    }
-    return videos;
-  }
   function selectedSizeRecord() {
     const row = (selectedVariant()?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
     return typeof row === 'string' ? { size: row, stock: 0, reservedStock: 0 } : row || null;
@@ -65,8 +56,8 @@
   }
   function showImage(index) {
     const images = activeImages();
-    const videos = activeVideos();
-    const mediaCount = images.length + videos.length;
+    const video = currentProduct?.video || currentProduct?.videoUrl || '';
+    const mediaCount = images.length + (video ? 1 : 0);
     if (!mediaCount) return;
     activeImage = (index + mediaCount) % mediaCount;
     const mainWrap = document.querySelector('.gallery-main');
@@ -74,8 +65,7 @@
     if (activeImage < images.length) {
       mainWrap.innerHTML = `<img id="product-main-image" src="${safe(images[activeImage])}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     } else {
-      const video = videos[activeImage - images.length];
-      mainWrap.innerHTML = `<video class="product-video" src="${safe(video.url)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous media"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next media"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+      mainWrap.innerHTML = `<video class="product-video" src="${safe(video)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     }
     document.querySelectorAll('.gallery-thumbs button').forEach((button, i) => button.classList.toggle('active', i === activeImage));
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
@@ -83,17 +73,11 @@
   }
   function renderGallery() {
     const images = activeImages();
-    const videos = activeVideos();
-    const mediaCount = images.length + videos.length;
+    const video = currentProduct.video || currentProduct.videoUrl || '';
+    const mediaCount = images.length + (video ? 1 : 0);
     activeImage = 0;
-    const thumbs = images.map((src, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-gallery-index="${i}" aria-label="View product image ${i + 1}"><img src="${safe(src)}" alt=""></button>`).join('') +
-      videos.map((video, i) => `<button type="button" data-gallery-index="${images.length + i}" aria-label="Play product video ${i + 1}" class="video-thumb"><i class="fa-solid fa-play"></i><span>${safe(video.name || `Video ${i + 1}`)}</span></button>`).join('');
-    const firstMedia = images.length
-      ? `<img id="product-main-image" src="${safe(images[0])}" alt="${safe(currentProduct.name)}">`
-      : videos.length
-        ? `<video class="product-video" src="${safe(videos[0].url)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
-        : '<div class="product-image-empty">Product photographs will be added shortly.</div>';
-    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main">${firstMedia}<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous media"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next media"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
+    const thumbs = images.map((src, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-gallery-index="${i}" aria-label="View product image ${i + 1}"><img src="${safe(src)}" alt=""></button>`).join('') + (video ? `<button type="button" data-gallery-index="${images.length}" aria-label="View product video" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video</span></button>` : '');
+    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main"><img id="product-main-image" src="${safe(images[0] || '')}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
     $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
     document.querySelectorAll('[data-gallery-index]').forEach(button => button.addEventListener('click', () => showImage(Number(button.dataset.galleryIndex))));
@@ -174,22 +158,68 @@
       reviewRows = Array.isArray(result.reviews) ? result.reviews : [];
     } catch (error) { reviewRows = []; }
     const average = reviewRows.length ? reviewRows.reduce((sum, row) => sum + Number(row.stars || 0), 0) / reviewRows.length : 0;
-    panel.innerHTML = `<div class="reviews-heading"><div><span class="reviews-average">${reviewRows.length ? average.toFixed(1) : '—'}</span><div>${stars(Math.round(average))}<small>${reviewRows.length} ${reviewRows.length === 1 ? 'review' : 'reviews'}</small></div></div><button class="button button-dark review-open-form" id="open-review-form">Write a review</button></div><div class="review-list">${reviewRows.length ? reviewRows.map(review => `<article class="review-item"><div class="review-item-top"><div>${stars(review.stars)}<h4>${safe(review.name)}</h4><small>${safe(review.location || 'SHOP SEY customer')}</small></div><time>${safe(review.createdAtLabel || '')}</time></div><p>${safe(review.feedback)}</p><span class="verified-review"><i class="fa-solid fa-circle-check"></i> Verified purchase</span></article>`).join('') : '<div class="reviews-empty"><h3>No reviews yet</h3><p>Purchased this piece? Be the first to share your experience.</p></div>'}</div><div class="review-form-wrap" id="review-form-wrap" hidden><div class="review-form-heading"><h3>Your experience matters</h3><p>Only customers who purchased this product can leave a review.</p></div><form id="product-review-form" class="product-review-form"><label>Your name<input name="name" autocomplete="name" required maxlength="90"></label><label>Email used at checkout<input name="email" type="email" autocomplete="email" required></label><label>Order number<input name="orderNumber" placeholder="SEY-0000001" required></label><label>Your location<input name="location" placeholder="e.g. East Legon, Accra" required maxlength="100"></label><label class="review-rating-field">Your rating<select name="stars" required><option value="">Choose a rating</option><option value="5">★★★★★ · Excellent</option><option value="4">★★★★☆ · Very good</option><option value="3">★★★☆☆ · Good</option><option value="2">★★☆☆☆ · Fair</option><option value="1">★☆☆☆☆ · Poor</option></select></label><label class="review-feedback-field">Your review<textarea name="feedback" rows="5" maxlength="1500" required placeholder="Tell others what you thought about the piece…"></textarea></label><p class="review-form-feedback" id="review-form-feedback" role="status"></p><button type="submit" class="button button-dark">Submit review</button></form></div>`;
+    panel.innerHTML = `<div class="reviews-heading"><div><span class="reviews-average">${reviewRows.length ? average.toFixed(1) : '—'}</span><div>${stars(Math.round(average))}<small>${reviewRows.length} ${reviewRows.length === 1 ? 'review' : 'reviews'}</small></div></div><button class="button button-dark review-open-form" id="open-review-form">Write a review</button></div><div class="review-list">${reviewRows.length ? reviewRows.map(review => `<article class="review-item"><div class="review-item-top"><div>${stars(review.stars)}<h4>${safe(review.name)}</h4><small>${safe(review.location || 'SHOP SEY customer')}</small></div><time>${safe(review.createdAtLabel || '')}</time></div><p>${safe(review.feedback)}</p><span class="verified-review"><i class="fa-solid fa-circle-check"></i> Verified purchase</span></article>`).join('') : '<div class="reviews-empty"><h3>No reviews yet</h3><p>Purchased this piece? Be the first to share your experience.</p></div>'}</div><div class="review-form-wrap" id="review-form-wrap" hidden><div class="review-form-heading"><h3>Your experience matters</h3><p>Only customers who purchased this product can leave a review.</p></div><form id="product-review-form" class="product-review-form"><label>Your name<input name="name" autocomplete="name" required maxlength="90"></label><label>Email used at checkout<input name="email" type="email" autocomplete="email" required></label><label>Order number<input name="orderNumber" placeholder="SEY-0000001" required></label><label>Your location<input name="location" placeholder="e.g. East Legon, Accra" required maxlength="100"></label><div class="review-rating-field"><span class="review-rating-title">Your rating</span><div class="review-rating-picker" id="review-rating-picker" role="radiogroup" aria-label="Choose your rating"><button type="button" class="rating-star" data-rating="1" role="radio" aria-checked="false" aria-label="1 star"><i class="fa-regular fa-star" aria-hidden="true"></i></button><button type="button" class="rating-star" data-rating="2" role="radio" aria-checked="false" aria-label="2 stars"><i class="fa-regular fa-star" aria-hidden="true"></i></button><button type="button" class="rating-star" data-rating="3" role="radio" aria-checked="false" aria-label="3 stars"><i class="fa-regular fa-star" aria-hidden="true"></i></button><button type="button" class="rating-star" data-rating="4" role="radio" aria-checked="false" aria-label="4 stars"><i class="fa-regular fa-star" aria-hidden="true"></i></button><button type="button" class="rating-star" data-rating="5" role="radio" aria-checked="false" aria-label="5 stars"><i class="fa-regular fa-star" aria-hidden="true"></i></button></div><input type="hidden" name="stars" id="review-rating-value" value=""><span class="rating-caption" id="rating-caption" aria-live="polite">Tap a star to rate this piece</span></div><label class="review-feedback-field">Your review<textarea name="feedback" rows="5" maxlength="1500" required placeholder="Tell others what you thought about the piece…"></textarea></label><p class="review-form-feedback" id="review-form-feedback" role="status"></p><button type="submit" class="button button-dark">Submit review</button></form></div>`;
     $('open-review-form').addEventListener('click', () => { $('review-form-wrap').hidden = !$('review-form-wrap').hidden; if (!$('review-form-wrap').hidden) $('review-form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $('product-review-form').addEventListener('submit', submitReview);
+    setupReviewRating();
+  }
+  function setupReviewRating() {
+    const picker = $('review-rating-picker');
+    const valueInput = $('review-rating-value');
+    const caption = $('rating-caption');
+    if (!picker || !valueInput) return;
+    const captions = ['', 'Not for me', 'Could be better', 'It was okay', 'Really lovely', 'Absolutely loved it'];
+    let selected = 0;
+    $('product-review-form')?.addEventListener('reset', () => { selected = 0; valueInput.value = ''; setTimeout(() => paint(0), 0); });
+    const paint = value => {
+      picker.querySelectorAll('.rating-star').forEach(button => {
+        const rating = Number(button.dataset.rating);
+        const active = rating <= value;
+        button.classList.toggle('is-filled', active);
+        button.setAttribute('aria-checked', String(rating === selected));
+        const icon = button.querySelector('i');
+        if (icon) icon.className = `${active ? 'fa-solid' : 'fa-regular'} fa-star`;
+      });
+      if (caption) caption.textContent = captions[value] || 'Tap a star to rate this piece';
+    };
+    picker.querySelectorAll('.rating-star').forEach(button => {
+      const rating = Number(button.dataset.rating);
+      button.addEventListener('click', () => {
+        selected = rating;
+        valueInput.value = String(rating);
+        paint(selected);
+      });
+      button.addEventListener('mouseenter', () => paint(rating));
+      button.addEventListener('focus', () => paint(rating));
+      button.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const next = Math.min(5, Math.max(1, rating + (event.key === 'ArrowRight' ? 1 : -1)));
+        picker.querySelector(`[data-rating="${next}"]`)?.focus();
+      });
+    });
+    picker.addEventListener('mouseleave', () => paint(selected));
+    picker.addEventListener('focusout', event => { if (!picker.contains(event.relatedTarget)) paint(selected); });
+    paint(0);
   }
   async function submitReview(event) {
     event.preventDefault();
     const form = event.currentTarget; const button = form.querySelector('button[type="submit"]'); const feedback = $('review-form-feedback');
     const data = new FormData(form);
-    const payload = { productId: currentProduct.id, name: data.get('name'), email: data.get('email'), orderNumber: data.get('orderNumber'), location: data.get('location'), stars: Number(data.get('stars')), feedback: data.get('feedback') };
+    const selectedStars = Number(data.get('stars') || 0);
+    if (selectedStars < 1 || selectedStars > 5) { feedback.textContent = 'Please tap a star to choose your rating.'; return; }
+    const payload = { productId: currentProduct.id, name: data.get('name'), email: data.get('email'), orderNumber: data.get('orderNumber'), location: data.get('location'), stars: selectedStars, feedback: data.get('feedback') };
     button.disabled = true; button.textContent = 'Checking purchase…'; feedback.textContent = '';
     try {
       const response = await fetch('/.netlify/functions/submit-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Your review could not be submitted.');
       feedback.textContent = 'Thank you. Your purchase has been verified and your review is awaiting approval.';
-      form.reset(); button.textContent = 'Review submitted';
+      form.reset();
+      const ratingInput = $('review-rating-value'); if (ratingInput) ratingInput.value = '';
+      $('review-rating-picker')?.querySelectorAll('.rating-star').forEach(star => { star.classList.remove('is-filled'); star.setAttribute('aria-checked', 'false'); const icon = star.querySelector('i'); if (icon) icon.className = 'fa-regular fa-star'; });
+      if ($('rating-caption')) $('rating-caption').textContent = 'Tap a star to rate this piece';
+      button.textContent = 'Review submitted';
     } catch (error) { feedback.textContent = error.message; button.disabled = false; button.textContent = 'Submit review'; }
   }
   function waitForResolvedCatalogue(timeoutMs = 20000) {
@@ -225,10 +255,14 @@
     });
   }
   async function fetchExactProduct(id) {
-    // The catalogue loader already queried all active products (or served its short-lived cache).
-    // Resolve from that result instead of issuing an extra Firestore document read for every product page.
-    if (window.SHOPSEY_REMOTE_CATALOG && Array.isArray(window.SHOPSEY_PRODUCTS)) {
-      return window.SHOPSEY_PRODUCTS.find(item => item.id === id && item.active !== false) || null;
+    const firebase = window.SHOPSEY_FIREBASE;
+    const firestore = firebase?.firestore;
+    if (firebase?.db && firestore?.doc && firestore?.getDoc) {
+      const snapshot = await firestore.getDoc(firestore.doc(firebase.db, 'products', id));
+      if (!snapshot.exists()) return null;
+      const data = snapshot.data();
+      if (data.active === false) return null;
+      return { id: snapshot.id, ...data, video: data.video || data.videoUrl || '' };
     }
     // Local sample products are permitted only when Firebase is genuinely not configured.
     if (window.SHOPSEY_CATALOG_SOURCE === 'local') return window.SHOPSEY?.getProduct(id) || null;
