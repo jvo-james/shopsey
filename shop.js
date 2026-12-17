@@ -1,45 +1,86 @@
 (() => {
   const byId = id => document.getElementById(id);
+  const categories = ['Tops', 'Dresses', 'Pants', 'Shoes', 'Bags', 'Essentials'];
+  let searchParam = '';
+
+  function initialiseFiltersFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const category = byId('category-filter');
+    const availability = byId('availability-filter');
+    const sort = byId('sort-filter');
+    const requestedCategory = params.get('category');
+    searchParam = params.get('q') || '';
+
+    if (category && requestedCategory) {
+      const matched = categories.find(name => name.toLowerCase() === requestedCategory.toLowerCase());
+      if (matched) category.value = matched;
+      else if (['clothing', 'new in'].includes(requestedCategory.toLowerCase())) category.value = 'all';
+    }
+    if (availability && params.get('availability')) availability.value = params.get('availability');
+    if (sort && params.get('sort')) {
+      const allowedSorts = [...sort.options].map(option => option.value);
+      if (allowedSorts.includes(params.get('sort'))) sort.value = params.get('sort');
+    }
+  }
+
+  function syncFiltersToUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const category = byId('category-filter')?.value || 'all';
+    const availability = byId('availability-filter')?.value || 'all';
+    const sort = byId('sort-filter')?.value || 'featured';
+    if (category === 'all') params.delete('category'); else params.set('category', category);
+    if (availability === 'all') params.delete('availability'); else params.set('availability', availability);
+    if (sort === 'featured') params.delete('sort'); else params.set('sort', sort);
+    if (searchParam) params.set('q', searchParam); else params.delete('q');
+    const query = params.toString();
+    history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }
+
   function renderShop() {
     const products = window.SHOPSEY?.getProducts() || [];
     const container = byId('shop-products');
     if (!container) return;
-    const params = new URLSearchParams(location.search);
-    const categoryParam = params.get('category');
-    const searchParam = params.get('q') || '';
     const category = byId('category-filter');
     const availability = byId('availability-filter');
     const sort = byId('sort-filter');
-    if (categoryParam && category) {
-      const valid = [...category.options].some(option => option.value === categoryParam || option.textContent === categoryParam);
-      if (valid) category.value = categoryParam;
-      else if (categoryParam === 'Clothing' || categoryParam === 'New In') category.value = 'all';
-    }
-    if (params.get('sort') && sort) sort.value = params.get('sort');
+    const categoryValue = category?.value || 'all';
+    const availValue = availability?.value || 'all';
     let filtered = products.filter(product => {
-      const categoryValue = category?.value || 'all';
-      const availValue = availability?.value || 'all';
-      const matchesCategory = categoryValue === 'all' || product.category === categoryValue || categoryValue === 'Clothing';
+      const matchesCategory = categoryValue === 'all' || product.category?.toLowerCase() === categoryValue.toLowerCase();
       const matchesAvailability = availValue === 'all' || product.availability === availValue;
-      const searchText = `${product.name} ${product.category} ${product.colours?.join(' ') || ''}`.toLowerCase();
+      const searchText = `${product.name || ''} ${product.category || ''} ${product.colours?.join(' ') || ''}`.toLowerCase();
       const matchesSearch = !searchParam || searchText.includes(searchParam.toLowerCase());
       return matchesCategory && matchesAvailability && matchesSearch;
     });
+
     const sortValue = sort?.value || 'featured';
-    if (sortValue === 'price-low') filtered.sort((a,b) => a.price-b.price);
-    if (sortValue === 'price-high') filtered.sort((a,b) => b.price-a.price);
-    if (sortValue === 'popular') filtered.sort((a,b) => (b.reviews || 0)-(a.reviews || 0));
+    if (sortValue === 'price-low') filtered.sort((a,b) => Number(a.price || 0)-Number(b.price || 0));
+    if (sortValue === 'price-high') filtered.sort((a,b) => Number(b.price || 0)-Number(a.price || 0));
+    if (sortValue === 'popular') filtered.sort((a,b) => Number(b.reviews || 0)-Number(a.reviews || 0));
     if (sortValue === 'newest') filtered.reverse();
+
     container.innerHTML = filtered.map(window.SHOPSEY.cardMarkup).join('');
     const count = byId('shop-count');
     if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} to discover`;
-    byId('shop-empty').hidden = filtered.length > 0;
+    const empty = byId('shop-empty');
+    if (empty) empty.hidden = filtered.length > 0;
   }
+
   document.addEventListener('DOMContentLoaded', () => {
-    ['category-filter','availability-filter','sort-filter'].forEach(id => byId(id)?.addEventListener('change', renderShop));
+    initialiseFiltersFromUrl();
+    ['category-filter','availability-filter','sort-filter'].forEach(id => {
+      byId(id)?.addEventListener('change', () => {
+        syncFiltersToUrl();
+        renderShop();
+      });
+    });
     byId('clear-filters')?.addEventListener('click', () => {
-      byId('category-filter').value = 'all'; byId('availability-filter').value = 'all'; byId('sort-filter').value = 'featured';
-      history.replaceState({}, '', 'shop.html'); renderShop();
+      if (byId('category-filter')) byId('category-filter').value = 'all';
+      if (byId('availability-filter')) byId('availability-filter').value = 'all';
+      if (byId('sort-filter')) byId('sort-filter').value = 'featured';
+      searchParam = '';
+      history.replaceState({}, '', window.location.pathname);
+      renderShop();
     });
     renderShop();
     window.addEventListener('shopsey-catalog-ready', renderShop);

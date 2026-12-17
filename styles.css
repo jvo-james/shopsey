@@ -267,3 +267,100 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 /* Header breakpoint: desktop uses the full category navigation. */
 .site-header .menu-toggle{display:none!important}
 @media(max-width:760px){.site-header .menu-toggle{display:flex!important}}
+
+
+/* SHOP SEY homepage finish: composed product details and delivery panel. */
+.home-arrivals .home-product-grid{align-items:start;}
+.home-arrivals .home-product-grid .product-card-info{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"name price" "meta meta" "status status";
+  align-items:baseline;
+  column-gap:12px;
+  row-gap:5px;
+  padding:15px 1px 0;
+  border-top:1px solid #eee8e2;
+  margin-top:1px;
+}
+.home-arrivals .home-product-grid .product-card-name{
+  grid-area:name;
+  min-width:0;
+  font:500 18px/1.22 Georgia,"Times New Roman",serif;
+  letter-spacing:-.012em;
+  color:#211b19;
+}
+.home-arrivals .home-product-grid .product-card-name a{display:block;}
+.home-arrivals .home-product-grid .product-card-price{
+  grid-area:price;
+  justify-self:end;
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:0;
+  color:#5d192d;
+  font-size:13px;
+  line-height:1.35;
+  font-weight:650;
+  white-space:nowrap;
+}
+.home-arrivals .home-product-grid .product-card-price s{font-size:11px;color:#a69b93;font-weight:400;}
+.home-arrivals .home-product-grid .product-card-meta{
+  grid-area:meta;
+  margin:0;
+  color:#82776f;
+  font-size:10px;
+  line-height:1.45;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+.home-arrivals .home-product-grid .product-card-bottom{
+  grid-area:status;
+  display:block;
+  margin:5px 0 0;
+  padding:0;
+}
+.home-arrivals .home-product-grid .availability-text{
+  display:inline-flex;
+  align-items:center;
+  min-height:24px;
+  padding:3px 9px;
+  border:1px solid #eadfe0;
+  background:#faf6f5;
+  color:#6f1d32;
+  font-size:9px;
+  line-height:1.2;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+}
+.home-order-notes{
+  position:relative;
+  overflow:hidden;
+  background:#f1ece6;
+  border-top:1px solid #e8dfd6;
+  border-bottom:1px solid #e8dfd6;
+}
+.home-delivery-photo:after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,rgba(26,18,15,.04) 35%,rgba(26,18,15,.38));
+  pointer-events:none;
+}
+.home-delivery-photo span{position:relative;z-index:1;}
+.home-delivery-content{max-width:760px;}
+.home-delivery-content h2{max-width:520px;}
+.home-delivery-types article{transition:padding .2s ease,border-color .2s ease;}
+.home-delivery-types article:hover{padding-left:7px;border-bottom-color:#cbbab0;}
+.home-delivery-types article>div{min-width:0;}
+.home-delivery-types article>span{flex:0 0 auto;}
+.home-delivery-bottom .plain-link{border-bottom:1px solid currentColor;padding-bottom:4px;}
+@media(max-width:760px){
+  .home-arrivals .home-product-grid .product-card-info{grid-template-columns:minmax(0,1fr) auto;column-gap:7px;row-gap:4px;padding-top:12px;}
+  .home-arrivals .home-product-grid .product-card-name{font-size:17px;}
+  .home-arrivals .home-product-grid .product-card-price{font-size:12px;}
+  .home-arrivals .home-product-grid .product-card-meta{font-size:9px;}
+  .home-arrivals .home-product-grid .availability-text{font-size:8px;min-height:22px;padding:3px 7px;}
+  .home-delivery-types article{align-items:flex-start;}
+  .home-delivery-types article>span{max-width:104px;white-space:normal;text-align:right;}
+}
