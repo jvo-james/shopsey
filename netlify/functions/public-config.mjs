@@ -9,6 +9,6 @@ export async function handler() {
       messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '',
       appId: process.env.FIREBASE_APP_ID || ''
     },
-    cloudinary: { cloudName: process.env.CLOUDINARY_CLOUD_NAME || '' }
+    images: { publicBaseUrl: process.env.R2_PUBLIC_BASE_URL || '' }
   });
 }
