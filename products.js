@@ -1,4 +1,4 @@
-/* SHOP SEY sample catalogue. Sample prices are in GHS and exclude delivery. Replace product details and availability with live stock. */
+/* SHOP SEY sample catalogue. Image references live in images.js. */
 window.SHOPSEY_PRODUCTS = [
   {
     "id": "black-column-dress",
@@ -6,12 +6,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Dresses",
     "price": 545,
     "description": "A clean, close-fitting shape with a little stretch and a long line. Easy to dress up with heels or keep simple with flats.",
-    "images": [
-      "images/women-01-front.webp",
-      "images/women-01-hover.webp",
-      "images/women-01-back.webp",
-      "images/women-01-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -38,12 +32,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Dresses",
     "price": 499,
     "description": "A softly draped satin look with a simple neckline and an easy, flowing finish. Made individually for your size.",
-    "images": [
-      "images/women-03-front.webp",
-      "images/women-03-hover.webp",
-      "images/women-03-back.webp",
-      "images/women-03-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -69,12 +57,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Dresses",
     "price": 465,
     "description": "A crisp shirt dress with a relaxed fit, button front and a shape that works with sandals or trainers.",
-    "images": [
-      "images/women-10-front.webp",
-      "images/women-10-hover.webp",
-      "images/women-10-back.webp",
-      "images/women-10-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -100,12 +82,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Tops",
     "price": 285,
     "description": "A relaxed shirt in a soft blue shade. Wear it tucked into trousers or open over a simple top.",
-    "images": [
-      "images/women-04-front.webp",
-      "images/women-04-hover.webp",
-      "images/women-04-back.webp",
-      "images/women-04-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -132,12 +108,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Tops",
     "price": 295,
     "description": "A bright, textured top for evenings out. A simple pair of trousers is all it needs.",
-    "images": [
-      "images/women-08-front.webp",
-      "images/women-08-hover.webp",
-      "images/women-08-back.webp",
-      "images/women-08-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -162,12 +132,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Pants",
     "price": 395,
     "description": "High-waisted trousers with a full leg and an easy fit. A good match for a fitted top or a loose shirt.",
-    "images": [
-      "images/women-05-front.webp",
-      "images/women-05-hover.webp",
-      "images/women-05-back.webp",
-      "images/women-05-detail.webp"
-    ],
     "sizes": [
       "S",
       "M",
@@ -193,12 +157,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Pants",
     "price": 420,
     "description": "Everyday denim with a straight cut and a comfortable mid-rise waist. An easy one to keep in rotation.",
-    "images": [
-      "images/women-11-front.webp",
-      "images/women-11-hover.webp",
-      "images/women-11-back.webp",
-      "images/women-11-detail.webp"
-    ],
     "sizes": [
       "26",
       "28",
@@ -225,10 +183,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Shoes",
     "price": 480,
     "description": "Polished brown lace-up shoes with a classic shape. A smart finish for tailored pieces and everyday looks.",
-    "images": [
-      "images/s1.jpg",
-      "images/s1.jpg"
-    ],
     "sizes": [
       "38",
       "39",
@@ -257,10 +211,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Shoes",
     "price": 365,
     "description": "A simple black heel that pairs easily with dresses, trousers and evening looks.",
-    "images": [
-      "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=1200&q=85",
-      "https://images.unsplash.com/photo-1515347619252-60a4bf4fff4f?auto=format&fit=crop&w=1200&q=85"
-    ],
     "sizes": [
       "36",
       "37",
@@ -288,12 +238,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Bags",
     "price": 475,
     "description": "A structured black bag with a top handle and a neat everyday shape. Room for the things you carry most.",
-    "images": [
-      "images/bags-01-front.webp",
-      "images/bags-01-hover.webp",
-      "images/bags-01-back.webp",
-      "images/bags-01-detail.webp"
-    ],
     "sizes": [
       "One size"
     ],
@@ -317,12 +261,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Bags",
     "price": 495,
     "description": "A light shoulder bag with a soft, quilted finish. An easy choice for daytime plans.",
-    "images": [
-      "images/bags-02-front.webp",
-      "images/bags-02-hover.webp",
-      "images/bags-02-back.webp",
-      "images/bags-02-detail.webp"
-    ],
     "sizes": [
       "One size"
     ],
@@ -345,12 +283,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Bags",
     "price": 510,
     "description": "A roomy suede-look shoulder bag in a warm brown shade. Made to work with everyday outfits.",
-    "images": [
-      "images/bags-09-front.webp",
-      "images/bags-09-hover.webp",
-      "images/bags-09-back.webp",
-      "images/bags-09-detail.webp"
-    ],
     "sizes": [
       "One size"
     ],
@@ -373,10 +305,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Essentials",
     "price": 125,
     "description": "A small pendant necklace for adding a little detail to a simple outfit.",
-    "images": [
-      "images/j1.jpg",
-      "images/j1.jpg"
-    ],
     "sizes": [
       "One size"
     ],
@@ -399,10 +327,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Essentials",
     "price": 165,
     "description": "An easy pair of sunglasses with a classic frame for bright days and quick outings.",
-    "images": [
-      "https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1200&q=85",
-      "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=85"
-    ],
     "sizes": [
       "One size"
     ],
@@ -426,10 +350,6 @@ window.SHOPSEY_PRODUCTS = [
     "category": "Essentials",
     "price": 79,
     "description": "A compact lip colour set to keep in your bag for quick touch-ups.",
-    "images": [
-      "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=1200&q=85",
-      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85"
-    ],
     "sizes": [
       "One size"
     ],
@@ -448,3 +368,4 @@ window.SHOPSEY_PRODUCTS = [
     "oldPrice": 95
   }
 ];
+window.SHOPSEY_PRODUCTS = window.SHOPSEY_PRODUCTS.map(product => ({ ...product, images: window.SHOPSEY_IMAGES?.catalog?.[product.id] || [] }));

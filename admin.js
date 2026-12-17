@@ -8,8 +8,10 @@ const dateText = value => {
 };
 let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
-let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [];
-let selectedOrders = new Set(), activeOrder = null, toastTimer;
+let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
+let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
+let productDraftVariants = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
+const sizeOptions = ['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46'];
 const orderStatuses = ['Order received','Preparing','Ready','Dispatched','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
 const availabilityOptions = [{value:'ready',label:'Readily available'},{value:'handmade',label:'Custom made'},{value:'china',label:'China order'}];
@@ -20,8 +22,19 @@ function toast(message) {
 }
 function showLoginError(message) { $('admin-login-error').textContent = message; }
 function showApp() {
-  $('admin-login-screen').hidden = true; $('admin-app').hidden = false; $('admin-signout').hidden = false;
-  $('admin-account-label').textContent = currentUser?.email || 'Administrator';
+  const login = $('admin-login-screen'), app = $('admin-app');
+  login.hidden = true; login.setAttribute('aria-hidden','true'); login.style.display = 'none';
+  app.hidden = false; app.removeAttribute('hidden'); app.setAttribute('aria-hidden','false'); app.style.removeProperty('display');
+  $('admin-signout').hidden = false; $('admin-account-label').textContent = currentUser?.email || 'Administrator';
+  $('admin-sidebar-toggle').hidden = false;
+}
+function showLogin() {
+  const login = $('admin-login-screen'), app = $('admin-app');
+  app.hidden = true; app.setAttribute('aria-hidden','true'); app.style.display = 'none';
+  login.hidden = false; login.setAttribute('aria-hidden','false'); login.style.removeProperty('display');
+  $('admin-signout').hidden = true;
+  document.querySelector('.admin-sidebar')?.classList.remove('is-open'); $('admin-sidebar-backdrop')?.classList.remove('active');
+  $('admin-sidebar-toggle')?.setAttribute('aria-expanded','false'); $('admin-sidebar-toggle').hidden = true;
 }
 function getAuthToken() { return currentUser.getIdToken(); }
 async function api(path, payload = {}) {
@@ -53,9 +66,20 @@ async function refreshCollection(name) {
 }
 async function refreshAll() {
   toast('Refreshing store data…');
-  [orders,transactions,products,discounts,customers,messages,subscribers] = await Promise.all([
-    refreshCollection('orders'),refreshCollection('transactions'),refreshCollection('products'),refreshCollection('discounts'),refreshCollection('customers'),refreshCollection('messages'),refreshCollection('subscribers')
-  ]);
+  const collections = [
+    ['orders', value => { orders = value; }],
+    ['transactions', value => { transactions = value; }],
+    ['products', value => { products = value; }],
+    ['discounts', value => { discounts = value; }],
+    ['customers', value => { customers = value; }],
+    ['messages', value => { messages = value; }],
+    ['subscribers', value => { subscribers = value; }],
+    ['reviews', value => { reviews = value; }]
+  ];
+  const results = await Promise.all(collections.map(async ([name, assign]) => {
+    try { assign(await refreshCollection(name)); return null; }
+    catch (error) { console.warn(`[SHOP SEY admin] Could not load ${name}:`, error); return { name, error }; }
+  }));
   orders.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   transactions.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   products.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
@@ -63,6 +87,8 @@ async function refreshAll() {
   messages.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   subscribers.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   renderAll();
+  const failed = results.filter(Boolean);
+  if (failed.length) toast(`Dashboard loaded with ${failed.length} section${failed.length === 1 ? '' : 's'} needing attention: ${failed.map(item => item.name).join(', ')}.`);
 }
 function table(headers, rows, empty = 'Nothing here yet.') {
   return `<table class="admin-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td class="admin-empty" colspan="${headers.length}">${empty}</td></tr>`}</tbody></table>`;
@@ -129,8 +155,8 @@ function renderTransactions() {
 }
 function renderProducts() {
   const q=($('product-search')?.value||'').trim().toLowerCase(), cat=$('product-category-filter')?.value||'all', filter=$('product-visibility-filter')?.value||'all';
-  const filtered=products.filter(p=>(!q||`${p.name} ${p.id} ${p.category}`.toLowerCase().includes(q))&&(cat==='all'||p.category===cat)&&(filter==='all'||(filter==='active'&&p.active!==false)||(filter==='hidden'&&p.active===false)||(filter==='out'&&p.availability==='ready'&&Number(p.stock||0)-Number(p.reservedStock||0)<=0)));
-  const rows=filtered.map(p=>`<tr><td><div class="admin-product-cell"><img src="${safe(p.images?.[0]||'')}" alt=""><div><strong>${safe(p.name)}</strong><small>${safe(p.category)} · ${safe(p.id)}</small></div></div></td><td>${money(p.price)}${p.oldPrice?`<small><s>${money(p.oldPrice)}</s></small>`:''}</td><td>${Number(p.stock||0)}${Number(p.reservedStock||0)>0?`<small>${Number(p.reservedStock||0)} reserved at checkout</small>`:''}</td><td>${safe(availabilityOptions.find(a=>a.value===p.availability)?.label||p.availability||'Readily available')}</td><td>${p.active===false?statusPill('Hidden'):p.availability==='ready'&&Number(p.stock||0)-Number(p.reservedStock||0)<=0?statusPill('Out of stock'):statusPill('Active')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-edit-product="${safe(p.id)}">Manage</button><button class="admin-small-action danger" data-hide-product="${safe(p.id)}">${p.active===false?'Restore':'Remove'}</button></div></td></tr>`).join('');
+  const filtered=products.filter(p=>(!q||`${p.name} ${p.id} ${p.category}`.toLowerCase().includes(q))&&(cat==='all'||p.category===cat)&&(filter==='all'||(filter==='active'&&p.active!==false)||(filter==='hidden'&&p.active===false)||(filter==='out'&&p.availability==='ready'&&(p.outOfStock||Number(p.stock||0)-Number(p.reservedStock||0)<=0))));
+  const rows=filtered.map(p=>{const thumb=p.variants?.find(v=>v.storefront)?.images?.[0]||p.images?.[0]||'';return `<tr data-product-row="${safe(p.id)}" tabindex="0" role="button" aria-label="Manage ${safe(p.name)}"><td><div class="admin-product-cell"><img src="${safe(thumb)}" alt=""><div><strong>${safe(p.name)}</strong><small>${safe(p.category)} · ${safe(p.id)}</small></div></div></td><td>${money(p.price)}${p.oldPrice?`<small><s>${money(p.oldPrice)}</s></small>`:''}</td><td>${Number(p.stock||0)}${Number(p.reservedStock||0)>0?`<small>${Number(p.reservedStock||0)} reserved at checkout</small>`:''}</td><td>${safe(availabilityOptions.find(a=>a.value===p.availability)?.label||p.availability||'Readily available')}</td><td>${p.active===false?statusPill('Hidden'):p.availability==='ready'&&(p.outOfStock||Number(p.stock||0)-Number(p.reservedStock||0)<=0)?statusPill('Out of stock'):statusPill('Active')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-edit-product="${safe(p.id)}">Manage</button><button class="admin-small-action danger" data-hide-product="${safe(p.id)}">${p.active===false?'Restore':'Remove'}</button></div></td></tr>`;}).join('');
   $('products-table').innerHTML=table(['Product','Price','Stock','Availability','Listing','Actions'],rows,'No products match this filter.');
 }
 function collectCustomers() {
@@ -163,16 +189,29 @@ function renderDiscounts() {
   $('discounts-table').innerHTML=table(['Code','Offer','Usage','Expiry','Status','Action'],discounts.map(d=>`<tr><td><strong>${safe(d.code||d.id)}</strong></td><td>${d.type==='fixed'?money(d.value):`${Number(d.value)}%`}<small>Min. spend ${money(d.minSpend)}</small></td><td>${Number(d.uses||0)}${d.maxUses?` / ${d.maxUses}`:' / ∞'}</td><td>${d.expiresAt?safe(d.expiresAt):'No expiry'}</td><td>${statusPill(d.active===false?'Inactive':'Active')}</td><td><button class="admin-small-action" data-toggle-discount="${safe(d.id)}">${d.active===false?'Activate':'Pause'}</button> <button class="admin-small-action danger" data-delete-discount="${safe(d.id)}">Delete</button></td></tr>`).join(''),'No discount codes created yet.');
 }
 function renderMessages() {
-  $('messages-table').innerHTML=table(['Received','Customer','Subject','Message','Status'],messages.map(m=>`<tr><td>${dateText(m.createdAt)}</td><td><strong>${safe(m.name)}</strong><small>${safe(m.email)}${m.phone?` · ${safe(m.phone)}`:''}</small></td><td>${safe(m.subject)}</td><td>${safe(m.message).slice(0,110)}${String(m.message||'').length>110?'…':''}</td><td>${statusPill(m.status==='new'?'New':'Read')}</td></tr>`).join(''),'No customer messages yet.');
+  const rows = messages.map(m=>`<tr><td><input class="admin-checkbox message-check" type="checkbox" value="${safe(m.id)}" ${selectedMessages.has(m.id)?'checked':''} aria-label="Select message from ${safe(m.name)}"></td><td>${dateText(m.createdAt)}</td><td><strong>${safe(m.name)}</strong><small>${safe(m.email)}${m.phone?` · ${safe(m.phone)}`:''}</small></td><td>${safe(m.subject)}</td><td>${safe(m.message).slice(0,110)}${String(m.message||'').length>110?'…':''}</td><td>${statusPill(m.status==='new'?'New':'Read')}</td><td><button class="admin-small-action" data-email-message="${safe(m.id)}">Email</button></td></tr>`).join('');
+  $('messages-table').innerHTML=table(['','Received','Customer','Subject','Message','Status','Reply'],rows,'No customer messages yet.');
+  $('selected-messages-count').textContent = `${selectedMessages.size} selected`;
+  $('email-selected-messages').disabled = selectedMessages.size === 0;
 }
 function renderSubscribers() {
-  $('subscribers-table').innerHTML=table(['Email address','Joined','Status'],subscribers.map(s=>`<tr><td><strong>${safe(s.email)}</strong></td><td>${dateText(s.createdAt)}</td><td>${statusPill(s.status||'subscribed')}</td></tr>`).join(''),'No subscribers yet.');
+  const rows = subscribers.map(s=>`<tr><td><input class="admin-checkbox subscriber-check" type="checkbox" value="${safe(s.id)}" ${selectedSubscribers.has(s.id)?'checked':''} aria-label="Select subscriber ${safe(s.email)}"></td><td><strong>${safe(s.email)}</strong></td><td>${dateText(s.createdAt)}</td><td>${statusPill(s.status||'subscribed')}</td></tr>`).join('');
+  $('subscribers-table').innerHTML=table(['','Email address','Joined','Status'],rows,'No subscribers yet.');
+  $('selected-subscribers-count').textContent = `${selectedSubscribers.size} selected`;
+  $('email-selected-subscribers').disabled = selectedSubscribers.size === 0;
 }
-function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); }
+function renderReviews() {
+  const filter = $('review-status-filter')?.value || 'all';
+  const list = reviews.filter(r => filter === 'all' || (r.status || 'pending') === filter);
+  const rows = list.map(r => `<tr><td><strong>${safe(r.productName || r.productId)}</strong><small>${safe(r.orderNumber || '')}</small></td><td><strong>${safe(r.name || 'Customer')}</strong><small>${safe(r.location || '')}</small></td><td><span class="review-admin-stars">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars||0))))}${'☆'.repeat(5-Math.max(0,Math.min(5,Number(r.stars||0))))}</span></td><td class="review-admin-feedback">${safe(r.feedback)}</td><td>${dateText(r.createdAt)}</td><td>${statusPill(r.status || 'pending')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-review-status="approved" data-review-id="${safe(r.id)}">Publish</button><button class="admin-small-action" data-review-status="rejected" data-review-id="${safe(r.id)}">Reject</button><button class="admin-small-action danger" data-review-delete="${safe(r.id)}">Delete</button></div></td></tr>`).join('');
+  $('reviews-table').innerHTML = table(['Product / order','Customer','Rating','Feedback','Submitted','Status','Actions'],rows,'No customer reviews have been submitted yet.');
+}
+function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); }
 function setTab(tab) {
   document.querySelectorAll('.admin-sidebar nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   document.querySelectorAll('.admin-view').forEach(v=>v.classList.toggle('active',v.id===`view-${tab}`));
   history.replaceState(null,'',`#${tab}`);
+  if (window.matchMedia('(max-width: 850px)').matches) toggleMobileSidebar(false);
 }
 function openOrder(reference) {
   const order=orders.find(o=>o.id===reference)||orders.find(o=>o.reference===reference);
@@ -190,7 +229,7 @@ function openOrder(reference) {
       ${details('Delivery method',c.deliveryMethod,true)}${details('Delivery notes',c.notes,true)}${details('Order received',dateText(order.createdAt),true)}
     </div></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Items ordered</h3><span>${(order.items||[]).reduce((n,x)=>n+Number(x.quantity||1),0)} pieces</span></div>${itemHtml||'<p>No item details recorded.</p>'}</section>
-    <section class="drawer-section"><div class="drawer-section-heading"><h3>Payment summary</h3><span>${safe(order.currency||'GHS')}</span></div><div class="drawer-totals"><div class="drawer-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div><div class="drawer-total-line"><span>Discount${order.discountCode?` (${safe(order.discountCode)})`:''}</span><strong>−${money(order.discount)}</strong></div><div class="drawer-total-line"><span>Processing fee</span><strong>${money(order.processingFee)}</strong></div><div class="drawer-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div><div class="drawer-customer-grid" style="margin-top:16px">${details('Payment status',order.paymentStatus)}${details('Paystack channel',order.paystack?.channel)}${details('Payment reference',order.reference||order.id,true)}</div></section>
+    <section class="drawer-section"><div class="drawer-section-heading"><h3>Payment summary</h3><span>${safe(order.currency||'GHS')}</span></div><div class="drawer-totals"><div class="drawer-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div><div class="drawer-total-line"><span>Discount${order.discountCode?` (${safe(order.discountCode)})`:''}</span><strong>−${money(order.discount)}</strong></div><div class="drawer-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div><div class="drawer-customer-grid" style="margin-top:16px">${details('Payment status',order.paymentStatus)}${details('Paystack channel',order.paystack?.channel)}${details('Payment reference',order.reference||order.id,true)}</div></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Update this order</h3><span>Customer will receive an email</span></div><form id="drawer-status-form" class="drawer-status-form"><label>Order status<select name="status">${orderStatuses.map(s=>`<option ${order.orderStatus===s?'selected':''}>${s}</option>`).join('')}</select></label><label>Message to customer (optional)<textarea name="note" placeholder="Add a short delivery or order update…"></textarea></label><button class="admin-primary-button" type="submit">Save order update</button></form></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${(order.statusHistory||[]).length} updates</span></div><ol class="drawer-timeline">${historyHtml||'<li><strong>Order received</strong><small>Payment verified</small></li>'}</ol></section>`;
   $('order-drawer').classList.add('open');$('order-drawer').setAttribute('aria-hidden','false');$('order-drawer-backdrop').classList.add('active');
@@ -214,58 +253,266 @@ async function bulkUpdateOrders(){
   try{for(const reference of selectedOrders)await api('admin-order-status',{reference,status,note:'Order updated by SHOP SEY.'});selectedOrders.clear();await refreshAll();toast('Selected orders have been updated.');}
   catch(error){toast(error.message);}finally{btn.disabled=false;btn.textContent='Apply';renderOrders();}
 }
-function productModal(product=null) {
-  const isEdit=!!product;
-  $('product-modal-content').innerHTML=`<p class="admin-kicker">${isEdit?'Product details':'Add to the collection'}</p><h2>${isEdit?'Manage product':'New product'}</h2><p style="font-size:11px;color:#94877e;line-height:1.6">Add the details customers will see on the shop. Product prices do not include delivery.</p>
-  <form class="admin-product-form" id="admin-product-form">
-    <label>Product name<input name="name" required value="${safe(product?.name||'')}"></label>
-    <label>Category<select name="category">${categories.map(c=>`<option ${product?.category===c?'selected':''}>${c}</option>`).join('')}</select></label>
-    <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price??'')}"></label>
-    <label>Old price / discount price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice??'')}"></label>
-    <label>Availability<select name="availability">${availabilityOptions.map(a=>`<option value="${a.value}" ${product?.availability===a.value?'selected':''}>${a.label}</option>`).join('')}</select></label>
-    <label>Quantity in stock<input name="stock" type="number" min="0" step="1" value="${safe(product?.stock??0)}"></label>
-    <label>Sizes<input name="sizes" value="${safe((product?.sizes||[]).join(', '))}" placeholder="S, M, L, XL"></label>
-    <label>Colours<input name="colours" value="${safe((product?.colours||[]).join(', '))}" placeholder="Black, Cream"></label>
-    <label class="full">Description<textarea name="description" required>${safe(product?.description||'')}</textarea></label>
-    <label class="full">Image URLs<textarea name="images" placeholder="One image URL per line">${safe((product?.images||[]).join('\n'))}</textarea></label>
-    <div class="admin-image-upload full"><label>Upload product images<input type="file" name="imageFiles" id="product-image-files" accept="image/*" multiple></label><small>Images are uploaded securely to SHOP SEY storage. Uploaded links are added to the image list above.</small></div>
-    <label class="full">Product video URL (optional)<input name="videoUrl" value="${safe(product?.videoUrl||'')}" placeholder="https://…"></label>
-    <label>Custom delivery information<input name="delivery" value="${safe(product?.delivery||'')}" placeholder="Optional product note"></label>
-    <label>Low stock alert at<input name="lowStockThreshold" type="number" min="0" value="${safe(product?.lowStockThreshold??3)}"></label>
-    <label class="admin-check-row"><input name="active" type="checkbox" ${product?.active===false?'':'checked'}> Visible in the shop</label>
-    <label class="admin-check-row"><input name="featured" type="checkbox" ${product?.featured?'checked':''}> Feature on homepage</label>
-    <label class="admin-check-row"><input name="bestseller" type="checkbox" ${product?.bestseller?'checked':''}> Mark as bestseller</label>
-    <button class="admin-primary-button" type="submit">${isEdit?'Save product':'Add product'}</button>
+const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d' };
+function imageValue(value) { return typeof value === 'string' ? value : (value?.url || value?.src || ''); }
+function createDraftVariants(product) {
+  if (Array.isArray(product?.variants) && product.variants.length) return product.variants.map((variant, index) => {
+    const images = (variant.images || []).map(imageValue).filter(Boolean);
+    const imageKeys = variant.imageKeys || (variant.images || []).map(image => typeof image === 'object' ? image.key || '' : '');
+    return { name: variant.name || `Colour ${index + 1}`, hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
+  });
+  const colours = product?.colours?.length ? product.colours : ['Default'];
+  const sizes = product?.sizes?.length ? product.sizes : ['One size'];
+  return colours.map((name, index) => ({
+    name, hex: swatchDefaults[name] || '#9c8b80', storefront: index === 0,
+    images: index === 0 ? (product?.images || []).map(imageValue).filter(Boolean) : [],
+    imageKeys: index === 0 ? (product?.imageKeys || []) : [], thumbnailIndex: 0,
+    // Legacy aggregate stock is placed in the first size only to avoid duplicating stock across colours.
+    sizes: sizes.map((size, sizeIndex) => ({ size, stock: index === 0 && sizeIndex === 0 ? Number(product?.stock || 0) : 0, reservedStock: index === 0 && sizeIndex === 0 ? Number(product?.reservedStock || 0) : 0 }))
+  }));
+}
+function renderVariantEditor() {
+  const host = $('product-variants-editor'); if (!host) return;
+  const colourCards = productDraftVariants.map((variant, vi) => {
+    const sizeRows = variant.sizes.map((row, si) => {
+      const options = [...new Set([...sizeOptions, row.size])].filter(Boolean).map(size => `<option value="${safe(size)}" ${size === row.size ? 'selected' : ''}>${safe(size)}</option>`).join('');
+      return `<div class="variant-size-row"><select aria-label="Size" data-variant-size="${vi}" data-size-index="${si}">${options}</select><label>Qty<input type="number" min="0" step="1" value="${Number(row.stock || 0)}" data-variant-stock="${vi}" data-size-index="${si}"></label><span class="variant-reserved">${Number(row.reservedStock || 0)} reserved</span><button type="button" class="variant-remove-size" data-remove-size="${vi}" data-size-index="${si}" aria-label="Remove size"><i class="fa-solid fa-xmark"></i></button></div>`;
+    }).join('');
+    const availablePresets = sizeOptions.filter(size => !variant.sizes.some(row => String(row.size).toLowerCase() === size.toLowerCase()));
+    const presetOptions = availablePresets.map(size => `<option value="${safe(size)}">${safe(size)}</option>`).join('');
+    const sizeTools = `<div class="variant-add-size-tools"><select data-size-preset="${vi}" aria-label="Choose a standard size"><option value="">Choose a size</option>${presetOptions}</select><input type="text" data-size-custom="${vi}" maxlength="24" placeholder="Or enter a custom size"><button type="button" class="admin-soft-button variant-add-size" data-add-variant-size="${vi}"><i class="fa-solid fa-plus"></i> Add size</button></div>`;
+    const swatches = Object.entries(swatchDefaults).map(([name, hex]) => `<button type="button" class="variant-swatch ${String(variant.hex).toLowerCase() === hex.toLowerCase() ? 'is-selected' : ''}" data-variant-swatch="${vi}" data-swatch-name="${safe(name)}" data-swatch-hex="${hex}" title="${safe(name)}" aria-label="Choose ${safe(name)}"><i style="--swatch:${hex}"></i><span>${safe(name)}</span></button>`).join('');
+    const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(variant.name)} product view"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as colour thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Storefront thumbnail' : `View ${ii + 1}`}</figcaption></figure>`).join('');
+    return `<article class="product-variant-card" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Colour option ${vi + 1}</span><h3>${safe(variant.name || 'New colour')}</h3></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove colour</button></div><div class="product-variant-fields"><label>Colour name<input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="e.g. Burgundy"></label><label class="variant-colour-picker">Custom colour<input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as main storefront colour</label></div><div class="variant-swatch-picker"><div><h4>Choose a colour swatch</h4><p>Select a close shade, then give it the name customers will see.</p></div><div class="variant-swatch-grid">${swatches}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Set the available quantity for each size in this colour.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photographs</h4><p>Upload several views for this colour. Choose the storefront thumbnail with the star.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
+  }).join('');
+  host.innerHTML = colourCards || '<p class="variant-empty">Add a colour to begin organising its images and stock.</p>';
+  bindVariantEditor(host);
+}
+function bindVariantEditor(host) {
+  host._variantEvents?.abort();
+  const controller = new AbortController();
+  host._variantEvents = controller;
+  const listenerOptions = { signal: controller.signal };
+  host.addEventListener('click', async event => {
+    const removeVariant = event.target.closest('[data-remove-variant]');
+    const addSize = event.target.closest('[data-add-variant-size]');
+    const removeSize = event.target.closest('[data-remove-size]');
+    const removeImage = event.target.closest('[data-remove-image]');
+    const makeThumbnail = event.target.closest('[data-make-thumbnail]');
+    const choose = event.target.closest('[data-choose-variant-files]');
+    const swatch = event.target.closest('[data-variant-swatch]');
+    if (swatch) {
+      const index = Number(swatch.dataset.variantSwatch);
+      productDraftVariants[index].hex = swatch.dataset.swatchHex;
+      productDraftVariants[index].name = swatch.dataset.swatchName;
+      renderVariantEditor();
+    } else if (removeVariant) {
+      if (productDraftVariants.length <= 1) return toast('Keep at least one colour option.');
+      const index = Number(removeVariant.dataset.removeVariant);
+      const removed = productDraftVariants.splice(index, 1)[0];
+      removed.imageKeys?.forEach(key => { if (key) removedImageKeys.push(key); });
+      if (!productDraftVariants.some(v => v.storefront)) productDraftVariants[0].storefront = true;
+      renderVariantEditor();
+    } else if (addSize) {
+      const index = Number(addSize.dataset.addVariantSize);
+      const custom = host.querySelector(`[data-size-custom="${index}"]`)?.value.trim();
+      const preset = host.querySelector(`[data-size-preset="${index}"]`)?.value.trim();
+      const value = custom || preset;
+      if (!value) return toast('Choose a size or enter a custom size first.');
+      if (productDraftVariants[index].sizes.some(row => row.size.toLowerCase() === value.toLowerCase())) return toast('That size is already in this colour.');
+      productDraftVariants[index].sizes.push({ size: value.slice(0, 24), stock: 0, reservedStock: 0 }); renderVariantEditor();
+    } else if (removeSize) {
+      const vi = Number(removeSize.dataset.removeSize), si = Number(removeSize.dataset.sizeIndex);
+      const row = productDraftVariants[vi].sizes[si];
+      if (Number(row?.reservedStock || 0) > 0) return toast('This size has quantities reserved in open checkouts and cannot be removed yet.');
+      productDraftVariants[vi].sizes.splice(si, 1); renderVariantEditor();
+    } else if (makeThumbnail) {
+      const vi = Number(makeThumbnail.dataset.makeThumbnail), ii = Number(makeThumbnail.dataset.imageIndex);
+      const variant = productDraftVariants[vi];
+      const [image] = variant.images.splice(ii, 1); const [key] = variant.imageKeys.splice(ii, 1);
+      variant.images.unshift(image); variant.imageKeys.unshift(key || ''); variant.thumbnailIndex = 0; renderVariantEditor();
+    } else if (removeImage) {
+      const vi = Number(removeImage.dataset.removeImage), ii = Number(removeImage.dataset.imageIndex);
+      const key = productDraftVariants[vi].imageKeys[ii]; if (key) removedImageKeys.push(key);
+      productDraftVariants[vi].images.splice(ii, 1); productDraftVariants[vi].imageKeys.splice(ii, 1); productDraftVariants[vi].thumbnailIndex = Math.min(Number(productDraftVariants[vi].thumbnailIndex || 0), Math.max(0, productDraftVariants[vi].images.length - 1)); renderVariantEditor();
+    } else if (choose) {
+      host.querySelector(`[data-variant-files="${choose.dataset.chooseVariantFiles}"]`)?.click();
+    }
+  }, listenerOptions);
+  host.addEventListener('change', async event => {
+    const name = event.target.closest('[data-variant-name]');
+    const hex = event.target.closest('[data-variant-hex]');
+    const storefront = event.target.closest('[data-storefront-variant]');
+    const size = event.target.closest('[data-variant-size]');
+    const stock = event.target.closest('[data-variant-stock]');
+    const files = event.target.closest('[data-variant-files]');
+    if (name) { productDraftVariants[Number(name.dataset.variantName)].name = name.value.trim(); name.closest('.product-variant-card').querySelector('h3').textContent = name.value.trim() || 'New colour'; }
+    if (hex) productDraftVariants[Number(hex.dataset.variantHex)].hex = hex.value;
+    if (storefront) { const index = Number(storefront.dataset.storefrontVariant); productDraftVariants.forEach((v, i) => v.storefront = i === index); renderVariantEditor(); }
+    if (size) productDraftVariants[Number(size.dataset.variantSize)].sizes[Number(size.dataset.sizeIndex)].size = size.value;
+    if (stock) productDraftVariants[Number(stock.dataset.variantStock)].sizes[Number(stock.dataset.sizeIndex)].stock = Math.max(0, Math.floor(Number(stock.value || 0)));
+    if (files?.files?.length) await uploadFilesToVariant(Number(files.dataset.variantFiles), [...files.files]);
+  }, listenerOptions);
+  host.addEventListener('dragover', event => { if (event.target.closest('[data-drop-variant]')) { event.preventDefault(); event.target.closest('[data-drop-variant]').classList.add('is-dragging'); } }, listenerOptions);
+  host.addEventListener('dragleave', event => event.target.closest('[data-drop-variant]')?.classList.remove('is-dragging'), listenerOptions);
+  host.addEventListener('drop', async event => {
+    const zone = event.target.closest('[data-drop-variant]'); if (!zone) return;
+    event.preventDefault(); zone.classList.remove('is-dragging');
+    const files = [...(event.dataTransfer?.files || [])].filter(file => file.type.startsWith('image/'));
+    if (files.length) await uploadFilesToVariant(Number(zone.dataset.dropVariant), files);
+  }, listenerOptions);
+  host.addEventListener('paste', async event => {
+    const zone = event.target.closest('[data-drop-variant]'); if (!zone) return;
+    const files = [...(event.clipboardData?.items || [])].filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean);
+    if (files.length) { event.preventDefault(); await uploadFilesToVariant(Number(zone.dataset.dropVariant), files); }
+  }, listenerOptions);
+}
+async function uploadFilesToVariant(index, files) {
+  const progress = document.querySelector(`[data-upload-progress="${index}"]`);
+  if (progress) progress.textContent = `Uploading ${files.length} ${files.length === 1 ? 'photo' : 'photos'}…`;
+  try {
+    const uploaded = await uploadImages(files);
+    productDraftVariants[index].images.push(...uploaded.map(item => item.url));
+    productDraftVariants[index].imageKeys.push(...uploaded.map(item => item.key));
+    renderVariantEditor();
+    toast(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`);
+  } catch (error) { if (progress) progress.textContent = error.message; toast(error.message); }
+}
+function productModal(product = null) {
+  const isEdit = Boolean(product);
+  productDraftVariants = createDraftVariants(product);
+  removedImageKeys = [];
+  $('product-modal-content').innerHTML = `<p class="admin-kicker">${isEdit ? 'Product details' : 'Add to the collection'}</p><h2>${isEdit ? 'Manage product' : 'New product'}</h2><p class="product-editor-intro">Set the details, colour options, photographs and size-by-size stock. Product prices exclude delivery.</p>
+  <form class="admin-product-form product-editor-form" id="admin-product-form">
+    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">The listing</span><h3>Product information</h3></div></div><div class="product-editor-grid">
+      <label class="full">Product name<input name="name" required maxlength="120" value="${safe(product?.name || '')}" placeholder="e.g. The Everyday Shirt"></label>
+      <label>Category<select name="category">${categories.map(c => `<option ${product?.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label>Availability<select name="availability">${availabilityOptions.map(a => `<option value="${a.value}" ${product?.availability === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
+      <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"></label>
+      <label>Previous price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice ?? '')}" placeholder="Optional sale price"></label>
+      <label class="full">Description<textarea name="description" rows="4" required maxlength="3000" placeholder="Describe the fit, fabric and details…">${safe(product?.description || '')}</textarea></label>
+      <label>Product video URL<input name="videoUrl" type="url" value="${safe(product?.videoUrl || product?.video || '')}" placeholder="Optional hosted video URL"></label>
+      <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
+    </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
+    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><button type="button" class="admin-primary-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button></div><div id="product-variants-editor"></div></section>
+    <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
+    <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
+  renderVariantEditor();
+  $('add-product-colour').addEventListener('click', () => {
+    productDraftVariants.forEach(v => v.storefront = false);
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
+    productDraftVariants.push({ name: `Colour ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes });
+    renderVariantEditor();
+  });
   $('product-modal-backdrop').classList.add('active');
-  $('admin-product-form').addEventListener('submit',event=>saveProduct(event,product));
+  $('admin-product-form').addEventListener('submit', event => saveProduct(event, product));
 }
-function closeProductModal(){ $('product-modal-backdrop').classList.remove('active'); }
+function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; removedImageKeys = []; }
 async function uploadImages(files) {
-  const urls=[];
-  const allowedTypes=new Set(['image/jpeg','image/png','image/webp','image/avif','image/gif']);
-  for(const file of files){
-    if(!allowedTypes.has(file.type))throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
-    if(file.size>12*1024*1024)throw new Error(`${file.name}: image must be 12 MB or smaller.`);
-    const config=await api('r2-upload-url',{fileName:file.name,contentType:file.type,size:file.size});
-    const response=await fetch(config.uploadUrl,{method:'PUT',headers:{'Content-Type':file.type},body:file});
-    if(!response.ok)throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
-    urls.push(config.publicUrl);
+  const uploads = [];
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
+  for (const file of files) {
+    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: image must be 12 MB or smaller.`);
+    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
+    const response = await fetch(config.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
+    uploads.push({ url: config.publicUrl, key: config.key, name: file.name });
   }
-  return urls;
+  return uploads;
 }
-async function saveProduct(event,existing) {
-  event.preventDefault();const form=event.currentTarget;const btn=form.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Saving…';
-  try{
-    const data=new FormData(form);let images=String(data.get('images')||'').split('\n').map(x=>x.trim()).filter(Boolean);
-    const files=[...($('product-image-files')?.files||[])];if(files.length)images=[...images,...await uploadImages(files)];
-    const id=existing?.id||String(data.get('name')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString().slice(-5);
-    const product={id,name:String(data.get('name')).trim(),category:String(data.get('category')),price:Number(data.get('price')),oldPrice:data.get('oldPrice')?Number(data.get('oldPrice')):null,availability:String(data.get('availability')),stock:Math.max(0,Number(data.get('stock')||0)),reservedStock:Number(existing?.reservedStock||0),sizes:String(data.get('sizes')||'').split(',').map(x=>x.trim()).filter(Boolean),colours:String(data.get('colours')||'').split(',').map(x=>x.trim()).filter(Boolean),description:String(data.get('description')).trim(),images,videoUrl:String(data.get('videoUrl')||'').trim(),delivery:String(data.get('delivery')||'').trim(),lowStockThreshold:Number(data.get('lowStockThreshold')||3),active:data.has('active'),featured:data.has('featured'),bestseller:data.has('bestseller'),updatedAt:fs.serverTimestamp()};
-    if(!product.images.length)throw new Error('Add at least one product image URL or upload a photo.');
-    if(product.stock<product.reservedStock)throw new Error(`There are currently ${product.reservedStock} units reserved in open checkouts. Stock cannot be reduced below that amount until those payment sessions expire.`);
-    if(!existing)product.createdAt=fs.serverTimestamp();
-    await fs.setDoc(fs.doc(db,'products',id),product,{merge:true});closeProductModal();await refreshAll();toast('Product saved to the SHOP SEY catalogue.');
-  }catch(error){toast(error.message);}finally{btn.disabled=false;btn.textContent=existing?'Save product':'Add product';}
+async function deleteRemovedR2Images(savedProduct) {
+  const usedKeys = new Set();
+  products.filter(p => p.id !== savedProduct.id).forEach(p => (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })));
+  (savedProduct.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); }));
+  const toDelete = [...new Set(removedImageKeys)].filter(key => key && !usedKeys.has(key));
+  for (const key of toDelete) await api('r2-delete-object', { key }).catch(error => console.warn('Could not remove old R2 image:', error.message));
+}
+async function saveProduct(event, existing) {
+  event.preventDefault(); const form = event.currentTarget; const btn = form.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Saving product…';
+  try {
+    const data = new FormData(form);
+    const name = String(data.get('name') || '').trim();
+    const variants = productDraftVariants.map(variant => ({
+      name: String(variant.name || '').trim(), hex: variant.hex || '#9c8b80', storefront: Boolean(variant.storefront),
+      images: [...variant.images], imageKeys: [...variant.imageKeys], thumbnailIndex: 0,
+      sizes: variant.sizes.map(row => ({ size: String(row.size || '').trim(), stock: Math.max(0, Math.floor(Number(row.stock || 0))), reservedStock: Math.max(0, Number(row.reservedStock || 0)) }))
+    }));
+    if (!name) throw new Error('Enter a product name.');
+    if (!variants.length) throw new Error('Add at least one colour option.');
+    if (variants.some(v => !v.name)) throw new Error('Give every colour a name.');
+    if (new Set(variants.map(v => v.name.toLowerCase())).size !== variants.length) throw new Error('Each colour name must be unique.');
+    if (variants.some(v => !v.images.length)) throw new Error('Upload at least one photo for every colour option.');
+    if (variants.some(v => !v.sizes.length)) throw new Error('Add at least one size to every colour option.');
+    if (variants.some(v => v.sizes.some(row => !row.size))) throw new Error('Choose a size for every stock row.');
+    if (variants.some(v => new Set(v.sizes.map(row => row.size.toLowerCase())).size !== v.sizes.length)) throw new Error('Each size can only appear once per colour.');
+    const storefrontVariant = variants.find(v => v.storefront) || variants[0];
+    variants.forEach((v, i) => v.storefront = v === storefrontVariant);
+    const orderedVariants = [storefrontVariant, ...variants.filter(v => v !== storefrontVariant)];
+    const stock = orderedVariants.reduce((total, v) => total + v.sizes.reduce((n, row) => n + row.stock, 0), 0);
+    const reservedStock = orderedVariants.reduce((total, v) => total + v.sizes.reduce((n, row) => n + row.reservedStock, 0), 0);
+    const allImages = orderedVariants.flatMap(v => v.images);
+    const imageKeys = orderedVariants.flatMap(v => v.imageKeys);
+    const availability = String(data.get('availability'));
+    const outOfStock = data.has('outOfStock') || (availability === 'ready' && stock <= 0);
+    const id = existing?.id || name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString().slice(-5);
+    const product = {
+      id, name, category: String(data.get('category')), price: Number(data.get('price')),
+      oldPrice: data.get('oldPrice') ? Number(data.get('oldPrice')) : null, availability,
+      stock, reservedStock, outOfStock, variants,
+      sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.name),
+      images: allImages, imageKeys, description: String(data.get('description') || '').trim(),
+      videoUrl: String(data.get('videoUrl') || '').trim(), delivery: existing?.delivery || '',
+      lowStockThreshold: Number(data.get('lowStockThreshold') || 3), active: data.has('active'),
+      featured: data.has('featured'), bestseller: data.has('bestseller'), updatedAt: fs.serverTimestamp()
+    };
+    if (!Number.isFinite(product.price) || product.price <= 0) throw new Error('Enter a valid product price.');
+    if (!product.images.length) throw new Error('Upload at least one product photo.');
+    if (!existing) product.createdAt = fs.serverTimestamp();
+    // Read the latest inventory inside a Firestore transaction. A checkout may reserve stock
+    // while this editor is open, so never overwrite fresh reservations with stale form values.
+    let savedProduct = product;
+    await fs.runTransaction(db, async transaction => {
+      const ref = fs.doc(db, 'products', id);
+      const latestSnap = await transaction.get(ref);
+      const latest = latestSnap.exists() ? latestSnap.data() : null;
+      const nextVariants = variants.map(variant => ({
+        ...variant,
+        sizes: variant.sizes.map(row => ({ ...row }))
+      }));
+      const latestVariants = Array.isArray(latest?.variants) && latest.variants.length
+        ? latest.variants
+        : (latest && Number(latest.reservedStock || 0) > 0 ? [{
+            name: nextVariants[0]?.name,
+            sizes: [{ size: nextVariants[0]?.sizes?.[0]?.size || latest.sizes?.[0] || 'One size', reservedStock: Number(latest.reservedStock || 0) }]
+          }] : []);
+
+      for (const oldVariant of latestVariants) {
+        const nextVariant = nextVariants.find(row => row.name.toLowerCase() === String(oldVariant.name || '').trim().toLowerCase());
+        for (const oldSize of oldVariant.sizes || []) {
+          const reserved = Math.max(0, Number(typeof oldSize === 'string' ? 0 : oldSize.reservedStock || 0));
+          if (!reserved) continue;
+          if (!nextVariant) throw new Error(`Cannot remove or rename ${oldVariant.name} while ${reserved} unit(s) are reserved in checkout.`);
+          const sizeName = typeof oldSize === 'string' ? oldSize : oldSize.size;
+          const nextSize = nextVariant.sizes.find(row => row.size.toLowerCase() === String(sizeName).toLowerCase());
+          if (!nextSize) throw new Error(`Cannot remove or rename size ${sizeName} in ${oldVariant.name} while ${reserved} unit(s) are reserved in checkout.`);
+          if (Number(nextSize.stock || 0) < reserved) throw new Error(`${oldVariant.name} / ${sizeName} has ${reserved} unit(s) reserved in checkout. Keep at least that quantity in stock.`);
+          nextSize.reservedStock = reserved;
+        }
+      }
+
+      const nextStock = nextVariants.reduce((total, variant) => total + variant.sizes.reduce((sum, row) => sum + Math.max(0, Number(row.stock || 0)), 0), 0);
+      const nextReserved = nextVariants.reduce((total, variant) => total + variant.sizes.reduce((sum, row) => sum + Math.max(0, Number(row.reservedStock || 0)), 0), 0);
+      if (nextStock < nextReserved) throw new Error(`There are ${nextReserved} units reserved in open checkouts. Stock cannot be reduced below this quantity.`);
+      const finalProduct = { ...product, variants: nextVariants, stock: nextStock, reservedStock: nextReserved };
+      transaction.set(ref, finalProduct, { merge: true });
+      savedProduct = { id, ...finalProduct };
+    });
+    await deleteRemovedR2Images(savedProduct);
+    closeProductModal(); await refreshAll(); toast('Product saved. Colour, size and stock options are up to date.');
+  } catch (error) { toast(error.message || 'The product could not be saved.'); }
+  finally { btn.disabled = false; btn.textContent = existing ? 'Save product' : 'Add product to shop'; }
 }
 async function hideProduct(id) {
   const p=products.find(x=>x.id===id);if(!p)return;
@@ -286,15 +533,55 @@ async function loadSettings() {
   const [delivery,store]=await Promise.all([fs.getDoc(fs.doc(db,'settings','delivery')),fs.getDoc(fs.doc(db,'settings','store'))]);
   if(delivery.exists())Object.entries(delivery.data()).forEach(([key,value])=>{const input=$('delivery-settings-form').elements.namedItem(key);if(input)input.value=value??'';});
   if(store.exists())Object.entries(store.data()).forEach(([key,value])=>{const input=$('store-settings-form').elements.namedItem(key);if(input)input.value=value??'';});
+  $('admin-account-form').elements.namedItem('email').value = currentUser?.email || '';
+  const notificationSnap = await fs.getDoc(fs.doc(db,'settings','notifications'));
+  if(notificationSnap.exists())Object.entries(notificationSnap.data()).forEach(([key,value])=>{const input=$('admin-notification-settings-form').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=Boolean(value);else input.value=value??'';}});
 }
 async function saveSettings(form,docId){
   const data=Object.fromEntries(new FormData(form).entries());
   Object.keys(data).forEach(key=>{if(['dispatchFee','outsideAccraFee','busFee'].includes(key))data[key]=data[key]===''?null:Number(data[key]);});
   await fs.setDoc(fs.doc(db,'settings',docId),{...data,updatedAt:fs.serverTimestamp()},{merge:true});toast('Store settings saved.');
 }
+
+function openEmailComposer(mode='custom', ids=[]) {
+  emailComposeMode=mode; emailComposeIds=[...ids];
+  const input=$('admin-email-form').elements.namedItem('customEmails');
+  input.value=''; input.required=mode==='custom'; input.placeholder=mode==='custom'?'name@example.com, another@example.com':'Optional extra email addresses';
+  const labels={messages:`${ids.length} selected customer message${ids.length===1?'':'s'}`,subscribers:`${ids.length} selected subscriber${ids.length===1?'':'s'}`,allSubscribers:'All subscribed customers',custom:'Enter one or more email addresses'};
+  $('admin-email-recipient-summary').textContent=labels[mode]||'Email recipients';
+  $('admin-email-feedback').textContent=''; $('admin-email-form').elements.namedItem('subject').value=''; $('admin-email-form').elements.namedItem('message').value='';
+  $('admin-email-modal').classList.add('active'); document.body.classList.add('admin-modal-open');
+}
+function closeEmailComposer(){ $('admin-email-modal').classList.remove('active'); document.body.classList.remove('admin-modal-open'); }
+async function sendAdminEmail(event){
+  event.preventDefault(); const form=event.currentTarget; const button=form.querySelector('button[type="submit"]'); const data=new FormData(form); button.disabled=true; button.textContent='Sending…'; $('admin-email-feedback').textContent='';
+  try {
+    const result=await api('admin-send-email',{mode:emailComposeMode,ids:emailComposeIds,emails:String(data.get('customEmails')||''),subject:data.get('subject'),message:data.get('message')});
+    $('admin-email-feedback').textContent=`Sent to ${result.sent} recipient${result.sent===1?'':'s'}${result.failed?`; ${result.failed} failed`:''}.`;
+    toast(`Email sent to ${result.sent} recipient${result.sent===1?'':'s'}.`);
+    if(!result.failed) setTimeout(closeEmailComposer,900);
+  } catch(error){ $('admin-email-feedback').textContent=error.message; toast(error.message); }
+  finally{button.disabled=false;button.textContent='Send email';}
+}
+async function saveAdminProfile(event){
+  event.preventDefault(); const form=event.currentTarget; const data=new FormData(form); const email=String(data.get('email')||'').trim(); const password=String(data.get('password')||''); const confirm=String(data.get('confirmPassword')||'');
+  if(password&&password!==confirm)return toast('The new passwords do not match.');
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Updating…';
+  try{const result=await api('admin-profile-update',{email,password});if(result.requiresReauth){await authSdk.signOut(auth);currentUser=null;showLogin();showLoginError('Your password has been updated. Sign in again with your new password.');return;}await firebase.authSdk.reload(currentUser);currentUser=firebase.auth.currentUser||currentUser;$('admin-account-label').textContent=currentUser.email||result.email;$('admin-account-form').elements.namedItem('email').value=currentUser.email||result.email;$('admin-account-form').elements.namedItem('password').value='';$('admin-account-form').elements.namedItem('confirmPassword').value='';toast('Administrator email address updated.');}
+  catch(error){toast(error.message);}finally{button.disabled=false;button.textContent='Update sign-in details';}
+}
+async function saveNotificationSettings(event){
+  event.preventDefault(); const form=event.currentTarget; const data=Object.fromEntries(new FormData(form).entries());
+  data.lowStockAlerts=form.elements.namedItem('lowStockAlerts').checked; data.newOrderAlerts=form.elements.namedItem('newOrderAlerts').checked;
+  try{await fs.setDoc(fs.doc(db,'settings','notifications'),{...data,updatedAt:fs.serverTimestamp()},{merge:true});toast('Email notification settings saved.');}catch(error){toast(error.message);}
+}
+async function moderateReview(id,status){try{await api('admin-review-status',{reviewId:id,status});await refreshAll();toast(status==='approved'?'Review published.':status==='rejected'?'Review rejected.':'Review moved to pending.');}catch(error){toast(error.message);}}
+async function deleteReview(id){if(!confirm('Delete this review permanently?'))return;try{await fs.deleteDoc(fs.doc(db,'reviews',id));await refreshAll();toast('Review deleted.');}catch(error){toast(error.message);}}
+function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=`<i class="fa-solid ${open?'fa-xmark':'fa-bars'}"></i>`;}
+
 function bind() {
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
-  $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-app').hidden=true;$('admin-login-screen').hidden=false;$('admin-signout').hidden=true;$('admin-account-label').textContent='Not signed in';});
+  $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
   document.querySelectorAll('[data-go-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.goTab)));
   $('refresh-data').addEventListener('click',refreshAll);
@@ -307,12 +594,28 @@ function bind() {
   $('overview-orders').addEventListener('click',e=>{const b=e.target.closest('[data-open-order]');if(b){setTab('orders');openOrder(b.dataset.openOrder);}});
   $('bulk-order-status').addEventListener('change',renderOrders);$('bulk-update-orders').addEventListener('click',bulkUpdateOrders);
   $('export-orders').addEventListener('click',exportOrders);$('export-transactions').addEventListener('click',exportTransactions);$('export-subscribers').addEventListener('click',exportSubscribers);
-  $('add-product').addEventListener('click',()=>productModal());$('products-table').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-product]');const hide=e.target.closest('[data-hide-product]');if(edit)productModal(products.find(p=>p.id===edit.dataset.editProduct));if(hide)hideProduct(hide.dataset.hideProduct);});
+  $('add-product').addEventListener('click',()=>productModal());$('products-table').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-product]');const hide=e.target.closest('[data-hide-product]');if(hide){e.stopPropagation();hideProduct(hide.dataset.hideProduct);return;}const row=e.target.closest('[data-product-row]');if(row)productModal(products.find(p=>p.id===(edit?.dataset.editProduct||row.dataset.productRow)));});$('products-table').addEventListener('keydown',e=>{const row=e.target.closest('[data-product-row]');if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();productModal(products.find(p=>p.id===row.dataset.productRow));}});
   $('close-product-modal').addEventListener('click',closeProductModal);$('product-modal-backdrop').addEventListener('click',e=>{if(e.target.id==='product-modal-backdrop')closeProductModal();});
   $('close-order-drawer').addEventListener('click',closeOrder);$('order-drawer-backdrop').addEventListener('click',closeOrder);document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeOrder();closeProductModal();}});
   $('discount-form').addEventListener('submit',saveDiscount);$('discounts-table').addEventListener('click',e=>{const t=e.target.closest('[data-toggle-discount]'),d=e.target.closest('[data-delete-discount]');if(t)toggleDiscount(t.dataset.toggleDiscount);if(d)deleteDiscount(d.dataset.deleteDiscount);});
   $('delivery-settings-form').addEventListener('submit',e=>{e.preventDefault();saveSettings(e.currentTarget,'delivery').catch(err=>toast(err.message));});
   $('store-settings-form').addEventListener('submit',e=>{e.preventDefault();saveSettings(e.currentTarget,'store').catch(err=>toast(err.message));});
+  $('admin-sidebar-toggle').addEventListener('click',()=>toggleMobileSidebar()); $('admin-sidebar-backdrop').addEventListener('click',()=>toggleMobileSidebar(false));
+  $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTimeout(()=>toggleMobileSidebar(false),0);});
+  $('messages-table').addEventListener('change',e=>{const c=e.target.closest('.message-check');if(!c)return;c.checked?selectedMessages.add(c.value):selectedMessages.delete(c.value);renderMessages();});
+  $('messages-table').addEventListener('click',e=>{const b=e.target.closest('[data-email-message]');if(b)openEmailComposer('messages',[b.dataset.emailMessage]);});
+  $('clear-message-selection').addEventListener('click',()=>{selectedMessages.clear();renderMessages();});
+  $('email-selected-messages').addEventListener('click',()=>openEmailComposer('messages',[...selectedMessages]));
+  $('subscribers-table').addEventListener('change',e=>{const c=e.target.closest('.subscriber-check');if(!c)return;c.checked?selectedSubscribers.add(c.value):selectedSubscribers.delete(c.value);renderSubscribers();});
+  $('clear-subscriber-selection').addEventListener('click',()=>{selectedSubscribers.clear();renderSubscribers();});
+  $('email-selected-subscribers').addEventListener('click',()=>openEmailComposer('subscribers',[...selectedSubscribers]));
+  $('email-all-subscribers').addEventListener('click',()=>openEmailComposer('allSubscribers',[]));
+  $('compose-customer-email').addEventListener('click',()=>openEmailComposer('custom',[]));
+  $('admin-email-form').addEventListener('submit',sendAdminEmail); $('close-admin-email').addEventListener('click',closeEmailComposer);
+  $('admin-email-modal').addEventListener('click',e=>{if(e.target.id==='admin-email-modal')closeEmailComposer();});
+  $('admin-account-form').addEventListener('submit',saveAdminProfile); $('admin-notification-settings-form').addEventListener('submit',saveNotificationSettings);
+  $('review-status-filter').addEventListener('change',renderReviews); $('reviews-table').addEventListener('click',e=>{const action=e.target.closest('[data-review-status]');const del=e.target.closest('[data-review-delete]');if(action)moderateReview(action.dataset.reviewId,action.dataset.reviewStatus);if(del)deleteReview(del.dataset.reviewDelete);});
+  $('email-selected-messages').disabled=true;
 }
 
 bind();
@@ -320,14 +623,59 @@ if (!firebase?.db) {
   showLoginError('Firebase public configuration could not be loaded. Add your Firebase web app values and Firebase Admin service account to Netlify, then redeploy.');
   $('admin-login-submit').disabled=true;
 } else {
-  firebase.authSdk.onAuthStateChanged(firebase.auth, async user=>{
-    if(!user){currentUser=null;$('admin-app').hidden=true;$('admin-login-screen').hidden=false;$('admin-signout').hidden=true;return;}
-    if(currentUser?.uid===user.uid && !$('admin-app').hidden)return;
+  let activatingUid = '';
+  let authRun = 0;
+  firebase.authSdk.onAuthStateChanged(firebase.auth, async user => {
+    const run = ++authRun;
+    if (!user) { currentUser = null; activatingUid = ''; showLogin(); return; }
+    if (activatingUid === user.uid && !$('admin-app').hidden) return;
+    activatingUid = user.uid;
+    auth = firebase.auth; db = firebase.db; fs = firebase.firestore; authSdk = firebase.authSdk;
+
+    let adminSnap;
     try {
-      const adminSnap=await firebase.firestore.getDoc(firebase.firestore.doc(firebase.db,'admins',user.uid));
-      if(!adminSnap.exists()||adminSnap.data().active===false||adminSnap.data().role!=='admin'){await firebase.authSdk.signOut(firebase.auth);showLoginError('This account is not authorised to manage SHOP SEY.');return;}
-      currentUser=user;auth=firebase.auth;db=firebase.db;fs=firebase.firestore;authSdk=firebase.authSdk;showApp();await seedInitialData();await loadSettings();await refreshAll();
-    }catch(error){showLoginError(error.message);}
+      adminSnap = await fs.getDoc(fs.doc(db, 'admins', user.uid));
+    } catch (authError) {
+      if (run !== authRun) return;
+      // Do not falsely sign the user out when the authorization check is temporarily unavailable.
+      showLogin();
+      showLoginError(`We could not verify administrator access. Check your connection and try again. ${authError.message || ''}`.trim());
+      return;
+    }
+    if (run !== authRun) return;
+    if (!adminSnap.exists() || adminSnap.data().active === false || adminSnap.data().role !== 'admin') {
+      currentUser = null;
+      await authSdk.signOut(auth).catch(() => {});
+      showLogin();
+      showLoginError('This account is not authorised to manage SHOP SEY.');
+      return;
+    }
+
+    // Authorization is complete. Switch to the real dashboard immediately.
+    currentUser = user;
+    showApp();
+    const requestedTab = location.hash.replace('#', '');
+    try {
+      setTab(requestedTab && document.getElementById(`view-${requestedTab}`) ? requestedTab : 'overview');
+    } catch (tabError) {
+      console.warn('[SHOP SEY admin] Could not restore the requested tab:', tabError);
+      setTab('overview');
+    }
+
+    const [seedResult, settingsResult] = await Promise.allSettled([seedInitialData(), loadSettings()]);
+    if (run !== authRun) return;
+    if (seedResult.status === 'rejected') console.warn('[SHOP SEY admin] Initial catalogue setup skipped:', seedResult.reason);
+    if (settingsResult.status === 'rejected') console.warn('[SHOP SEY admin] Store settings could not be loaded:', settingsResult.reason);
+    try {
+      await refreshAll();
+    } catch (dashboardError) {
+      // Keep the authorized dashboard on screen. A Refresh action can be used after rules or
+      // connectivity are corrected; the sign-in screen is never shown for a data-load failure.
+      console.error('[SHOP SEY admin] Dashboard data could not be rendered:', dashboardError);
+      toast(`You're signed in. The dashboard needs a refresh: ${dashboardError.message || 'Some data could not load.'}`);
+    }
+    if (seedResult.status === 'rejected' || settingsResult.status === 'rejected') {
+      toast('Dashboard opened. Some store settings or initial catalogue data could not be loaded.');
+    }
   });
-  const requestedTab=location.hash.replace('#','');if(requestedTab&&document.getElementById(`view-${requestedTab}`))setTab(requestedTab);
 }

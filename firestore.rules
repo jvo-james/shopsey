@@ -39,6 +39,9 @@ service cloud.firestore {
     match /subscribers/{subscriberId} {
       allow read, write: if isAdmin();
     }
+    match /reviews/{reviewId} {
+      allow read, write: if isAdmin();
+    }
     match /settings/{settingId} {
       allow read, write: if isAdmin();
     }

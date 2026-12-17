@@ -1,13 +1,20 @@
-SHOP SEY targeted additions
+SHOP SEY PATCH INSTALLATION
 
-This patch starts from the previously approved SHOP SEY storefront (the version before the oversized integration patch). It restores those approved customer-facing page layouts and styling, then adds only the requested operational features. It does not replace the image library.
+This is an incremental patch for the current SHOP SEY repository. Extract it into the existing project root and overwrite matching files. It is not a replacement storefront.
 
-Apply: extract this ZIP into the project root and replace matching files. Keep your existing images/ folder. Do not extract into a nested subfolder.
+1. Keep the existing images/ folder and all existing environment variables.
+2. Add the new Netlify function files under netlify/functions and new helpers under netlify/lib exactly as packaged.
+3. Keep the Cloudflare R2 variables already configured in Netlify: R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME and R2_PUBLIC_BASE_URL.
+4. Keep Firebase Admin and web configuration variables, PAYSTACK_SECRET_KEY, SITE_URL, RESEND_API_KEY and SHOPSEY_FROM_EMAIL configured.
+5. Publish the included firestore.rules in Firebase Console (Firestore Database > Rules) before using the Reviews tab.
+6. Deploy the site and Netlify Functions. Run npm run check:functions locally before deployment.
+7. Test: open a newly added product from the storefront, sign in to /admin.html, open a product by clicking anywhere on its row, upload/replace a colour image, adjust size stock, submit a verified review test and place a Paystack test order.
 
-New pages: contact.html, confirmation.html, admin.html.
-Backend: netlify/functions/, netlify/lib/, firestore.rules, netlify.toml and package.json.
+SECURITY
+- Never place R2 secret keys, Firebase service-account private keys, Paystack secret keys or Resend API keys in browser files.
+- Product/customer/admin data access is controlled by Firestore rules and Netlify functions.
+- A product review is only published after admin approval.
+- Inventory is reserved when checkout starts and consumed only after verified Paystack success. Failed/expired payment reservations are released by the existing cleanup function.
 
-Follow SHOP_SEY_SETUP.md before taking real payments. The patch does not contain account keys.
-
-
-Cloudflare R2 follow-up: replace the matching files in this patch, install dependencies with `npm install`, and set the R2 variables in Netlify. Remove the obsolete `netlify/functions/cloudinary-signature.mjs` file from your deployed project after confirming R2 uploads work. See the R2 section in SHOP_SEY_SETUP.md.
+IMAGE REGISTRY
+- Static site photography is centralised in images.js. Change a URL or local filename there to update the corresponding static image. Dynamic product image URLs are saved in Firebase from Cloudflare R2 and are managed through the admin product editor.

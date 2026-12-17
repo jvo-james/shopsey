@@ -8,7 +8,7 @@
   let cart = read(CART_KEY, []).filter(line => productFor(line.id));
   let activeDiscountCode = '';
   let discountRate = 0;
-  let subtotal = 0, discount = 0, fee = 0, amountDue = 0;
+  let subtotal = 0, discount = 0, amountDue = 0;
   let deliverySettings = null;
 
   function accraDate() {
@@ -27,15 +27,14 @@
   function calculate() {
     subtotal = cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0);
     discount = Math.min(subtotal, subtotal * discountRate);
-    fee = Math.round((subtotal - discount) * 0.0295 * 100) / 100;
-    amountDue = Math.round((subtotal - discount + fee) * 100) / 100;
+    amountDue = Math.round((subtotal - discount) * 100) / 100;
   }
   function render() {
     const list = $('checkout-items');
     if (!cart.length) {
-      list.innerHTML = '<div class="checkout-empty"><p>Your shopping bag is empty.</p><a href="shop.html">Return to the shop</a></div>';
+      list.innerHTML = '<div class="checkout-empty"><p>Your cart is empty.</p><a href="shop.html">Return to the shop</a></div>';
       $('pay-button').disabled = true;
-      $('checkout-error').textContent = 'Add a piece to your bag before continuing.';
+      $('checkout-error').textContent = 'Add a piece to your cart before continuing.';
       return;
     }
     list.innerHTML = cart.map(line => {
@@ -47,7 +46,6 @@
     $('checkout-subtotal').textContent = money(subtotal);
     $('checkout-discount').textContent = `−${money(discount)}`;
     $('discount-row').hidden = discount <= 0;
-    $('checkout-fee').textContent = money(fee);
     $('checkout-total').textContent = money(amountDue);
     $('payment-explainer').textContent = 'Full payment is required for readily available items, custom-made items and China orders. Product prices exclude delivery fees.';
     const groups = { ready:[], handmade:[], china:[] };
@@ -94,7 +92,7 @@
   }
   async function submitOrder(event) {
     event.preventDefault(); setError('');
-    if (!cart.length) return setError('Your bag is empty.');
+    if (!cart.length) return setError('Your cart is empty.');
     if (!$('checkout-form').reportValidity()) return;
     const form = new FormData($('checkout-form'));
     const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';
