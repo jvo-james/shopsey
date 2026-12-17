@@ -52,13 +52,3 @@ export function refundFailedEmail(order, reason = '') {
   const body = `${p(`Hello ${escapeHtml(order.customer?.firstName || 'there')}, the payment provider could not complete the refund for your SHOP SEY order ${escapeHtml(order.orderNumber)} yet.`)}${reason ? p(`Update from the payment provider: ${escapeHtml(reason)}`) : ''}${p('Our team has been notified and will review the refund status. Please contact SHOP SEY on WhatsApp if you need an update.')}`;
   return { subject: `Refund update · ${order.orderNumber}`, html: shell('Refund update', 'Your refund needs attention.', body), text: `The refund for ${order.orderNumber} could not be completed yet. SHOP SEY has been notified.` };
 }
-
-export function adminCampaignEmail({subject,message}) {
-  const safeMessage=escapeHtml(message).replace(/\n/g,'<br>');
-  const body=`${p('A message from SHOP SEY.') }<div style="background:#f8f5f2;padding:20px 22px;margin:22px 0;font-size:14px;line-height:1.8;color:#514740">${safeMessage}</div>${p('Thank you for being part of SHOP SEY.')}`;
-  return {subject,html:shell('A note from SHOP SEY',escapeHtml(subject),body),text:`${subject}\n\n${message}\n\nSHOP SEY`};
-}
-export function reviewReceivedEmail({name,productName,orderNumber,stars}) {
-  const body=`${p(`Hello ${escapeHtml(name)}, thank you for sharing your thoughts about ${escapeHtml(productName)}.`)}${p(`Your purchase has been verified and your review is waiting for approval. Rating: ${Number(stars)} out of 5 stars.`)}${p(`Order number: <strong>${escapeHtml(orderNumber)}</strong>.`)}`;
-  return {subject:'We received your SHOP SEY review',html:shell('Customer review', 'Thank you for your feedback.', body),text:`Thank you ${name}. Your review for ${productName} has been received and is awaiting approval.`};
-}
