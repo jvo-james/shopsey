@@ -1,21 +1,14 @@
-SHOP SEY TARGETED LOGO, VIDEO AND CATALOGUE PATCH
+SHOP SEY SNAPCHAT LINK PREVIEW FIX
 
-1. Extract this ZIP into the root of the current SHOP SEY repository.
-2. Replace matching files when prompted. Keep all existing folders and images.
-3. Before deployment, replace YOUR-SHOPSEY-DOMAIN in the Open Graph and Twitter image URLs inside the customer-facing HTML files with the actual public host, for example your-shop.netlify.app. Do not include https:// in place of the placeholder; the metadata already includes it.
-4. Commit and redeploy through Netlify.
+This small patch fixes the missing SHOP SEY link thumbnail on Snapchat and adds the SHOP SEY favicon across the site.
 
-Cloudflare R2 video upload:
-- Uses the existing R2 environment variables and bucket.
-- No new environment variables are required.
-- Videos are MP4, WebM or MOV, up to 100 MB each.
-- Videos are stored under products/videos/ and appear in the product gallery.
-- The existing R2 bucket CORS policy allowing PUT and Content-Type is sufficient for these uploads.
+Files in this patch are intended to be extracted into your existing website repository root. Merge the included images/ folder into your existing images/ folder; do not remove product images.
 
-The supplied logo is included as:
-- images/shopsey-logo.webp
-- images/shopsey-social.jpg
-- images/shopsey-favicon.png
-- images/shopsey-favicon.ico
+The public preview artwork is served from:
+https://shopsey.co/images/shopsey-social.jpg
 
-The logo is used only for the favicon and share metadata. It is not added visibly to the storefront.
+The HTML head includes absolute Open Graph and X/Twitter metadata on public pages. The image is 1200x630 JPEG. The metadata is static HTML so Snapchat's preview bot does not need to run JavaScript.
+
+After deployment, test by sharing https://shopsey.co/ in a new Snapchat chat. Snap says URL previews use og:title and og:image and cache each URL for 30 minutes. A previously shared raw URL may show its old preview until the cache expires.
+
+No API keys, Firebase rules, Paystack, Resend, Cloudflare R2 credentials or store data are changed.
