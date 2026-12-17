@@ -138,9 +138,9 @@
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:line.size || 'One size', colour:line.colour || '' }));
     try {
       const headers = {'Content-Type':'application/json'};
+      // Guest checkout and account checkout both accept the customer's chosen contact email.
+      // The backend links the order to a signed-in customer account only when the emails match.
       if (window.SHOPSEY_FIREBASE?.auth?.currentUser) {
-        const accountEmail = String(window.SHOPSEY_FIREBASE.auth.currentUser.email || '').toLowerCase();
-        if (accountEmail && accountEmail !== String(customer.email || '').toLowerCase()) throw new Error('Please enter the email address linked to your SHOP SEY account.');
         headers.Authorization = `Bearer ${await window.SHOPSEY_FIREBASE.auth.currentUser.getIdToken()}`;
       }
       const response = await fetch('/.netlify/functions/create-payment', {

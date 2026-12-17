@@ -1,9 +1,23 @@
-SHOP SEY visual polish patch
+SHOP SEY - Checkout email and admin row interaction patch
 
 Files included:
-- styles.css: refines the homepage hero subheading and supporting text.
-- checkout.css: rebuilds the delivery method cards, selected/focus states, note styling and mobile layout.
+- checkout.js
+- admin.js
+- admin.css
+- netlify/functions/create-payment.mjs
 
-No checkout JavaScript or delivery fee calculations are changed. Accra Dispatch, outside-Accra delivery company and GH₵25 bus delivery logic remain as currently implemented.
+Install:
+1. Extract this archive into the root of your existing SHOP SEY repository.
+2. Replace the matching files, preserving the netlify/functions folder path.
+3. Commit/push and deploy on Netlify.
 
-Install: extract into your existing repository root and replace the matching CSS files, then redeploy on Netlify.
+Changes:
+- Checkout accepts any syntactically valid contact email address. The address no longer has to match the currently signed-in Firebase user's email.
+- If a signed-in user checks out with a different contact email, the order is treated as a guest checkout for account-history association; the chosen email is still used for Paystack and customer notifications.
+- The Netlify payment function independently enforces that behaviour and still validates email format.
+- Entire rows open the appropriate detail drawer for orders, transactions, customers, discounts, messages, subscribers and reviews.
+- Product rows continue to open the existing product editor.
+- Checkbox, email, publish/reject/delete, discount and other row actions remain independently clickable.
+- Added pointer, hover and keyboard focus affordances for interactive rows.
+
+No environment variables or Firestore rules need to change.

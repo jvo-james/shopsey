@@ -99,7 +99,7 @@ function statusPill(status) {
 }
 function orderRow(order, withCheck = false) {
   const customer = order.customer || {};
-  return `<tr>
+  return `<tr data-record-kind="order" data-record-id="${safe(order.id)}" tabindex="0" aria-label="Open order ${safe(order.orderNumber || order.id)}">
     <td>${withCheck?`<input class="admin-checkbox order-check" type="checkbox" value="${safe(order.id)}" ${selectedOrders.has(order.id)?'checked':''} aria-label="Select ${safe(order.orderNumber)}">`:''}</td>
     <td><button class="admin-order-link" data-open-order="${safe(order.id)}">${safe(order.orderNumber || '—')}</button><small>${dateText(order.createdAt)}</small></td>
     <td><strong>${safe(customer.firstName||'')} ${safe(customer.lastName||'')}</strong><small>${safe(customer.email||'')}</small></td>
@@ -150,7 +150,7 @@ function filteredTransactions() {
   return transactions.filter(t=>(f==='all'||t.status===f)&&(!q||[t.reference,t.orderNumber,t.customerEmail,t.customerName,t.channel].join(' ').toLowerCase().includes(q)));
 }
 function renderTransactions() {
-  const rows=filteredTransactions().map(t=>`<tr><td><strong>${safe(t.orderNumber||'—')}</strong><small>${safe(t.reference)}</small></td><td>${dateText(t.paidAt||t.createdAt)}</td><td>${safe(t.customerName||'—')}<small>${safe(t.customerEmail||'')}</small></td><td>${safe(t.channel||'—')}</td><td><strong>${money(t.amount)}</strong></td><td>${statusPill(t.status)}${t.refundStatus?`<small>Refund: ${safe(t.refundStatus)}</small>`:''}</td></tr>`).join('');
+  const rows=filteredTransactions().map(t=>`<tr data-record-kind="transaction" data-record-id="${safe(t.reference || t.id)}" tabindex="0" aria-label="Open transaction ${safe(t.reference || t.orderNumber || '')}"><td><strong>${safe(t.orderNumber||'—')}</strong><small>${safe(t.reference)}</small></td><td>${dateText(t.paidAt||t.createdAt)}</td><td>${safe(t.customerName||'—')}<small>${safe(t.customerEmail||'')}</small></td><td>${safe(t.channel||'—')}</td><td><strong>${money(t.amount)}</strong></td><td>${statusPill(t.status)}${t.refundStatus?`<small>Refund: ${safe(t.refundStatus)}</small>`:''}</td></tr>`).join('');
   $('transactions-table').innerHTML=table(['Order / payment reference','Date','Customer','Channel','Amount','Payment status'],rows,'No transactions have been recorded.');
 }
 function renderProducts() {
@@ -183,19 +183,19 @@ function dateValue(value){const d=value?.toDate?value.toDate():new Date(value||0
 function renderCustomers() {
   const q=($('customer-search')?.value||'').trim().toLowerCase();
   const list=collectCustomers().filter(c=>!q||[c.name,c.email,c.phone,c.country].join(' ').toLowerCase().includes(q));
-  $('customers-table').innerHTML=table(['Customer','Email / phone','Country','Orders','Total spent','Last order'],list.map(c=>`<tr><td><strong>${safe(c.name||'Customer')}</strong></td><td>${safe(c.email)}<small>${safe(c.phone)}</small></td><td>${safe(c.country)}</td><td>${c.orders}</td><td><strong>${money(c.spent)}</strong></td><td>${dateText(c.lastOrder)}</td></tr>`).join(''),'No customer records yet.');
+  $('customers-table').innerHTML=table(['Customer','Email / phone','Country','Orders','Total spent','Last order'],list.map(c=>`<tr data-record-kind="customer" data-record-id="${safe(c.email)}" tabindex="0" aria-label="Open customer ${safe(c.email)}"><td><strong>${safe(c.name||'Customer')}</strong></td><td>${safe(c.email)}<small>${safe(c.phone)}</small></td><td>${safe(c.country)}</td><td>${c.orders}</td><td><strong>${money(c.spent)}</strong></td><td>${dateText(c.lastOrder)}</td></tr>`).join(''),'No customer records yet.');
 }
 function renderDiscounts() {
-  $('discounts-table').innerHTML=table(['Code','Offer','Usage','Expiry','Status','Action'],discounts.map(d=>`<tr><td><strong>${safe(d.code||d.id)}</strong></td><td>${d.type==='fixed'?money(d.value):`${Number(d.value)}%`}<small>Min. spend ${money(d.minSpend)}</small></td><td>${Number(d.uses||0)}${d.maxUses?` / ${d.maxUses}`:' / ∞'}</td><td>${d.expiresAt?safe(d.expiresAt):'No expiry'}</td><td>${statusPill(d.active===false?'Inactive':'Active')}</td><td><button class="admin-small-action" data-toggle-discount="${safe(d.id)}">${d.active===false?'Activate':'Pause'}</button> <button class="admin-small-action danger" data-delete-discount="${safe(d.id)}">Delete</button></td></tr>`).join(''),'No discount codes created yet.');
+  $('discounts-table').innerHTML=table(['Code','Offer','Usage','Expiry','Status','Action'],discounts.map(d=>`<tr data-record-kind="discount" data-record-id="${safe(d.id)}" tabindex="0" aria-label="Open discount ${safe(d.code||d.id)}"><td><strong>${safe(d.code||d.id)}</strong></td><td>${d.type==='fixed'?money(d.value):`${Number(d.value)}%`}<small>Min. spend ${money(d.minSpend)}</small></td><td>${Number(d.uses||0)}${d.maxUses?` / ${d.maxUses}`:' / ∞'}</td><td>${d.expiresAt?safe(d.expiresAt):'No expiry'}</td><td>${statusPill(d.active===false?'Inactive':'Active')}</td><td><button class="admin-small-action" data-toggle-discount="${safe(d.id)}">${d.active===false?'Activate':'Pause'}</button> <button class="admin-small-action danger" data-delete-discount="${safe(d.id)}">Delete</button></td></tr>`).join(''),'No discount codes created yet.');
 }
 function renderMessages() {
-  const rows = messages.map(m=>`<tr><td><input class="admin-checkbox message-check" type="checkbox" value="${safe(m.id)}" ${selectedMessages.has(m.id)?'checked':''} aria-label="Select message from ${safe(m.name)}"></td><td>${dateText(m.createdAt)}</td><td><strong>${safe(m.name)}</strong><small>${safe(m.email)}${m.phone?` · ${safe(m.phone)}`:''}</small></td><td>${safe(m.subject)}</td><td>${safe(m.message).slice(0,110)}${String(m.message||'').length>110?'…':''}</td><td>${statusPill(m.status==='new'?'New':'Read')}</td><td><button class="admin-small-action" data-email-message="${safe(m.id)}">Email</button></td></tr>`).join('');
+  const rows = messages.map(m=>`<tr data-record-kind="message" data-record-id="${safe(m.id)}" tabindex="0" aria-label="Open message from ${safe(m.name)}"><td><input class="admin-checkbox message-check" type="checkbox" value="${safe(m.id)}" ${selectedMessages.has(m.id)?'checked':''} aria-label="Select message from ${safe(m.name)}"></td><td>${dateText(m.createdAt)}</td><td><strong>${safe(m.name)}</strong><small>${safe(m.email)}${m.phone?` · ${safe(m.phone)}`:''}</small></td><td>${safe(m.subject)}</td><td>${safe(m.message).slice(0,110)}${String(m.message||'').length>110?'…':''}</td><td>${statusPill(m.status==='new'?'New':'Read')}</td><td><button class="admin-small-action" data-email-message="${safe(m.id)}">Email</button></td></tr>`).join('');
   $('messages-table').innerHTML=table(['','Received','Customer','Subject','Message','Status','Reply'],rows,'No customer messages yet.');
   $('selected-messages-count').textContent = `${selectedMessages.size} selected`;
   $('email-selected-messages').disabled = selectedMessages.size === 0;
 }
 function renderSubscribers() {
-  const rows = subscribers.map(s=>`<tr><td><input class="admin-checkbox subscriber-check" type="checkbox" value="${safe(s.id)}" ${selectedSubscribers.has(s.id)?'checked':''} aria-label="Select subscriber ${safe(s.email)}"></td><td><strong>${safe(s.email)}</strong></td><td>${dateText(s.createdAt)}</td><td>${statusPill(s.status||'subscribed')}</td></tr>`).join('');
+  const rows = subscribers.map(s=>`<tr data-record-kind="subscriber" data-record-id="${safe(s.id)}" tabindex="0" aria-label="Open subscriber ${safe(s.email)}"><td><input class="admin-checkbox subscriber-check" type="checkbox" value="${safe(s.id)}" ${selectedSubscribers.has(s.id)?'checked':''} aria-label="Select subscriber ${safe(s.email)}"></td><td><strong>${safe(s.email)}</strong></td><td>${dateText(s.createdAt)}</td><td>${statusPill(s.status||'subscribed')}</td></tr>`).join('');
   $('subscribers-table').innerHTML=table(['','Email address','Joined','Status'],rows,'No subscribers yet.');
   $('selected-subscribers-count').textContent = `${selectedSubscribers.size} selected`;
   $('email-selected-subscribers').disabled = selectedSubscribers.size === 0;
@@ -203,7 +203,7 @@ function renderSubscribers() {
 function renderReviews() {
   const filter = $('review-status-filter')?.value || 'all';
   const list = reviews.filter(r => filter === 'all' || (r.status || 'pending') === filter);
-  const rows = list.map(r => `<tr><td><strong>${safe(r.productName || r.productId)}</strong><small>${safe(r.orderNumber || '')}</small></td><td><strong>${safe(r.name || 'Customer')}</strong><small>${safe(r.location || '')}</small></td><td><span class="review-admin-stars">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars||0))))}${'☆'.repeat(5-Math.max(0,Math.min(5,Number(r.stars||0))))}</span></td><td class="review-admin-feedback">${safe(r.feedback)}</td><td>${dateText(r.createdAt)}</td><td>${statusPill(r.status || 'pending')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-review-status="approved" data-review-id="${safe(r.id)}">Publish</button><button class="admin-small-action" data-review-status="rejected" data-review-id="${safe(r.id)}">Reject</button><button class="admin-small-action danger" data-review-delete="${safe(r.id)}">Delete</button></div></td></tr>`).join('');
+  const rows = list.map(r => `<tr data-record-kind="review" data-record-id="${safe(r.id)}" tabindex="0" aria-label="Open review for ${safe(r.productName || r.productId)}"><td><strong>${safe(r.productName || r.productId)}</strong><small>${safe(r.orderNumber || '')}</small></td><td><strong>${safe(r.name || 'Customer')}</strong><small>${safe(r.location || '')}</small></td><td><span class="review-admin-stars">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars||0))))}${'☆'.repeat(5-Math.max(0,Math.min(5,Number(r.stars||0))))}</span></td><td class="review-admin-feedback">${safe(r.feedback)}</td><td>${dateText(r.createdAt)}</td><td>${statusPill(r.status || 'pending')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-review-status="approved" data-review-id="${safe(r.id)}">Publish</button><button class="admin-small-action" data-review-status="rejected" data-review-id="${safe(r.id)}">Reject</button><button class="admin-small-action danger" data-review-delete="${safe(r.id)}">Delete</button></div></td></tr>`).join('');
   $('reviews-table').innerHTML = table(['Product / order','Customer','Rating','Feedback','Submitted','Status','Actions'],rows,'No customer reviews have been submitted yet.');
 }
 function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); }
@@ -217,6 +217,7 @@ function openOrder(reference) {
   const order=orders.find(o=>o.id===reference)||orders.find(o=>o.reference===reference);
   if(!order)return;
   activeOrder=order;
+  $('order-drawer').querySelector('.admin-kicker').textContent='Order record';
   $('drawer-order-number').textContent=order.orderNumber||'Order details';
   const c=order.customer||{};
   const details=(label,value,full=false)=>`<div class="drawer-detail ${full?'full':''}"><small>${label}</small><strong>${safe(value||'Not provided')}</strong></div>`;
@@ -239,6 +240,104 @@ function openOrder(reference) {
     catch(error){toast(error.message);} finally{btn.disabled=false;}
   });
 }
+function openRecordDrawer(kicker, title, content) {
+  activeOrder = null;
+  $('order-drawer').querySelector('.admin-kicker').textContent = kicker;
+  $('drawer-order-number').textContent = title || 'Record details';
+  $('order-drawer-content').innerHTML = content;
+  $('order-drawer').classList.add('open');
+  $('order-drawer').setAttribute('aria-hidden','false');
+  $('order-drawer-backdrop').classList.add('active');
+}
+function detailBlock(label, value, full = false) {
+  return `<div class="drawer-detail ${full?'full':''}"><small>${safe(label)}</small><strong>${safe(value || 'Not provided')}</strong></div>`;
+}
+function openTransaction(reference) {
+  const transaction = transactions.find(item => item.reference === reference || item.id === reference);
+  if (!transaction) return;
+  const linkedOrder = orders.find(order => order.reference === transaction.reference || order.id === transaction.orderId || order.orderNumber === transaction.orderNumber);
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Payment details</h3>${statusPill(transaction.status || 'Pending')}</div><div class="drawer-customer-grid">
+    ${detailBlock('Order number',transaction.orderNumber)}${detailBlock('Payment reference',transaction.reference,true)}
+    ${detailBlock('Customer',transaction.customerName)}${detailBlock('Customer email',transaction.customerEmail)}
+    ${detailBlock('Payment channel',transaction.channel)}${detailBlock('Payment date',dateText(transaction.paidAt || transaction.createdAt))}
+    ${detailBlock('Amount',money(transaction.amount))}${detailBlock('Currency',transaction.currency || 'GHS')}
+    ${detailBlock('Delivery fee',money(transaction.deliveryFee))}${detailBlock('Refund status',transaction.refundStatus || 'Not refunded')}
+    ${detailBlock('Gateway status',transaction.gatewayStatus || transaction.status)}
+  </div></section>
+  ${linkedOrder ? `<section class="drawer-section"><div class="drawer-section-heading"><h3>Related order</h3><button type="button" class="admin-text-button" data-open-related-order="${safe(linkedOrder.id)}">Open ${safe(linkedOrder.orderNumber || 'order')}</button></div><p>View the full customer details, items and delivery tracking for this payment.</p></section>` : ''}`;
+  openRecordDrawer('Transaction record', transaction.reference || transaction.orderNumber || 'Transaction', html);
+}
+function openCustomer(email) {
+  const customer = collectCustomers().find(item => item.email.toLowerCase() === String(email).toLowerCase());
+  if (!customer) return;
+  const related = orders.filter(order => String(order.customer?.email || '').toLowerCase() === customer.email.toLowerCase());
+  const orderRows = related.length ? related.map(order => `<div class="drawer-related-row"><div><strong>${safe(order.orderNumber || 'Order')}</strong><small>${dateText(order.createdAt)} · ${safe(order.orderStatus || 'Order received')}</small></div><strong>${money(order.amountPaid || order.amountDue)}</strong><button type="button" class="admin-small-action" data-open-related-order="${safe(order.id)}">View</button></div>`).join('') : '<p>No completed orders are linked to this customer.</p>';
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Customer profile</h3>${customer.uid ? '<span>Registered account</span>' : '<span>Guest customer</span>'}</div><div class="drawer-customer-grid">
+    ${detailBlock('Name',customer.name)}${detailBlock('Email',customer.email)}${detailBlock('Phone',customer.phone)}${detailBlock('Country',customer.country)}
+    ${detailBlock('Orders',customer.orders)}${detailBlock('Total spent',money(customer.spent))}${detailBlock('Last order',dateText(customer.lastOrder))}${detailBlock('Customer since',dateText(customer.createdAt))}
+  </div></section><section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${related.length} order(s)</span></div>${orderRows}</section>`;
+  openRecordDrawer('Customer record', customer.name || customer.email, html);
+}
+function openDiscount(id) {
+  const discount = discounts.find(item => item.id === id);
+  if (!discount) return;
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Offer details</h3>${statusPill(discount.active === false ? 'Inactive' : 'Active')}</div><div class="drawer-customer-grid">
+    ${detailBlock('Code',discount.code || discount.id)}${detailBlock('Discount type',discount.type === 'fixed' ? 'Fixed amount' : 'Percentage')}
+    ${detailBlock('Value',discount.type === 'fixed' ? money(discount.value) : `${Number(discount.value || 0)}%`)}${detailBlock('Minimum spend',money(discount.minSpend))}
+    ${detailBlock('Uses',`${Number(discount.uses || 0)}${discount.maxUses ? ` / ${discount.maxUses}` : ' / Unlimited'}`)}${detailBlock('Expiry',discount.expiresAt || 'No expiry')}
+  </div></section><section class="drawer-section"><div class="drawer-section-heading"><h3>Actions</h3></div><button type="button" class="admin-small-action" data-toggle-discount="${safe(discount.id)}">${discount.active === false ? 'Activate code' : 'Pause code'}</button> <button type="button" class="admin-small-action danger" data-delete-discount="${safe(discount.id)}">Delete code</button></section>`;
+  openRecordDrawer('Discount record', discount.code || discount.id, html);
+}
+function openMessage(id) {
+  const message = messages.find(item => item.id === id);
+  if (!message) return;
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Customer enquiry</h3>${statusPill(message.status === 'new' ? 'New' : 'Read')}</div><div class="drawer-customer-grid">
+    ${detailBlock('Customer',message.name)}${detailBlock('Email',message.email)}${detailBlock('Phone',message.phone)}${detailBlock('Received',dateText(message.createdAt))}
+    ${detailBlock('Subject',message.subject,true)}${detailBlock('Message',message.message,true)}
+  </div><button type="button" class="admin-primary-button" data-reply-message="${safe(message.id)}"><i class="fa-regular fa-envelope"></i> Reply by email</button></section>`;
+  openRecordDrawer('Customer message', message.name || message.email, html);
+}
+function openSubscriber(id) {
+  const subscriber = subscribers.find(item => item.id === id);
+  if (!subscriber) return;
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Subscription details</h3>${statusPill(subscriber.status || 'subscribed')}</div><div class="drawer-customer-grid">${detailBlock('Email address',subscriber.email,true)}${detailBlock('Joined',dateText(subscriber.createdAt))}${detailBlock('Status',subscriber.status || 'subscribed')}</div><button type="button" class="admin-primary-button" data-email-subscriber="${safe(subscriber.email)}"><i class="fa-regular fa-paper-plane"></i> Email subscriber</button></section>`;
+  openRecordDrawer('Subscriber record', subscriber.email, html);
+}
+function openReview(id) {
+  const review = reviews.find(item => item.id === id);
+  if (!review) return;
+  const stars = Math.max(0,Math.min(5,Number(review.stars || 0)));
+  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Customer review</h3>${statusPill(review.status || 'pending')}</div><div class="drawer-customer-grid">
+    ${detailBlock('Product',review.productName || review.productId)}${detailBlock('Order number',review.orderNumber)}
+    ${detailBlock('Customer',review.name)}${detailBlock('Customer email',review.email)}${detailBlock('Location',review.location)}
+    ${detailBlock('Rating',`${stars} out of 5 stars`)}${detailBlock('Submitted',dateText(review.createdAt))}${detailBlock('Feedback',review.feedback,true)}
+  </div><div class="admin-product-actions"><button type="button" class="admin-small-action" data-review-status="approved" data-review-id="${safe(review.id)}">Publish</button><button type="button" class="admin-small-action" data-review-status="rejected" data-review-id="${safe(review.id)}">Reject</button><button type="button" class="admin-small-action danger" data-review-delete="${safe(review.id)}">Delete</button></div></section>`;
+  openRecordDrawer('Review record', review.productName || 'Customer review', html);
+}
+function bindRecordRows(containerId) {
+  const container = $(containerId);
+  if (!container) return;
+  const activate = event => {
+    const row = event.target.closest('tr[data-record-kind]');
+    if (!row || !container.contains(row)) return;
+    if (event.type === 'keydown' && !['Enter',' '].includes(event.key)) return;
+    if (event.target.closest('button,a,input,select,textarea,label,[contenteditable="true"]')) return;
+    if (event.type === 'keydown') event.preventDefault();
+    const id = row.dataset.recordId;
+    switch (row.dataset.recordKind) {
+      case 'order': openOrder(id); break;
+      case 'transaction': openTransaction(id); break;
+      case 'customer': openCustomer(id); break;
+      case 'discount': openDiscount(id); break;
+      case 'message': openMessage(id); break;
+      case 'subscriber': openSubscriber(id); break;
+      case 'review': openReview(id); break;
+    }
+  };
+  container.addEventListener('click',activate);
+  container.addEventListener('keydown',activate);
+}
+
 function closeOrder() { $('order-drawer').classList.remove('open');$('order-drawer').setAttribute('aria-hidden','true');$('order-drawer-backdrop').classList.remove('active');activeOrder=null; }
 function csvDownload(filename, rows) {
   const csv=rows.map(row=>row.map(value=>`"${String(value??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
@@ -592,12 +691,22 @@ function bind() {
   $('orders-table').addEventListener('change',e=>{const c=e.target.closest('.order-check');if(!c)return;c.checked?selectedOrders.add(c.value):selectedOrders.delete(c.value);renderOrders();});
   $('orders-table').addEventListener('click',e=>{const b=e.target.closest('[data-open-order]');if(b)openOrder(b.dataset.openOrder);});
   $('overview-orders').addEventListener('click',e=>{const b=e.target.closest('[data-open-order]');if(b){setTab('orders');openOrder(b.dataset.openOrder);}});
+  ['orders-table','overview-orders','transactions-table','customers-table','discounts-table','messages-table','subscribers-table','reviews-table'].forEach(bindRecordRows);
+  $('order-drawer-content').addEventListener('click',e=>{
+    const related=e.target.closest('[data-open-related-order]');
+    const reply=e.target.closest('[data-reply-message]');
+    const emailSubscriber=e.target.closest('[data-email-subscriber]');
+    if(related)openOrder(related.dataset.openRelatedOrder);
+    if(reply)openEmailComposer('messages',[reply.dataset.replyMessage]);
+    if(emailSubscriber){openEmailComposer('custom',[]);$('admin-email-form').elements.namedItem('customEmails').value=emailSubscriber.dataset.emailSubscriber;}
+  });
   $('bulk-order-status').addEventListener('change',renderOrders);$('bulk-update-orders').addEventListener('click',bulkUpdateOrders);
   $('export-orders').addEventListener('click',exportOrders);$('export-transactions').addEventListener('click',exportTransactions);$('export-subscribers').addEventListener('click',exportSubscribers);
   $('add-product').addEventListener('click',()=>productModal());$('products-table').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-product]');const hide=e.target.closest('[data-hide-product]');if(hide){e.stopPropagation();hideProduct(hide.dataset.hideProduct);return;}const row=e.target.closest('[data-product-row]');if(row)productModal(products.find(p=>p.id===(edit?.dataset.editProduct||row.dataset.productRow)));});$('products-table').addEventListener('keydown',e=>{const row=e.target.closest('[data-product-row]');if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();productModal(products.find(p=>p.id===row.dataset.productRow));}});
   $('close-product-modal').addEventListener('click',closeProductModal);$('product-modal-backdrop').addEventListener('click',e=>{if(e.target.id==='product-modal-backdrop')closeProductModal();});
   $('close-order-drawer').addEventListener('click',closeOrder);$('order-drawer-backdrop').addEventListener('click',closeOrder);document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeOrder();closeProductModal();}});
   $('discount-form').addEventListener('submit',saveDiscount);$('discounts-table').addEventListener('click',e=>{const t=e.target.closest('[data-toggle-discount]'),d=e.target.closest('[data-delete-discount]');if(t)toggleDiscount(t.dataset.toggleDiscount);if(d)deleteDiscount(d.dataset.deleteDiscount);});
+  $('order-drawer-content').addEventListener('click',e=>{const t=e.target.closest('[data-toggle-discount]'),d=e.target.closest('[data-delete-discount]');if(t)toggleDiscount(t.dataset.toggleDiscount);if(d)deleteDiscount(d.dataset.deleteDiscount);});
   $('delivery-settings-form').addEventListener('submit',e=>{e.preventDefault();saveSettings(e.currentTarget,'delivery').catch(err=>toast(err.message));});
   $('store-settings-form').addEventListener('submit',e=>{e.preventDefault();saveSettings(e.currentTarget,'store').catch(err=>toast(err.message));});
   $('admin-sidebar-toggle').addEventListener('click',()=>toggleMobileSidebar()); $('admin-sidebar-backdrop').addEventListener('click',()=>toggleMobileSidebar(false));
@@ -615,6 +724,7 @@ function bind() {
   $('admin-email-modal').addEventListener('click',e=>{if(e.target.id==='admin-email-modal')closeEmailComposer();});
   $('admin-account-form').addEventListener('submit',saveAdminProfile); $('admin-notification-settings-form').addEventListener('submit',saveNotificationSettings);
   $('review-status-filter').addEventListener('change',renderReviews); $('reviews-table').addEventListener('click',e=>{const action=e.target.closest('[data-review-status]');const del=e.target.closest('[data-review-delete]');if(action)moderateReview(action.dataset.reviewId,action.dataset.reviewStatus);if(del)deleteReview(del.dataset.reviewDelete);});
+  $('order-drawer-content').addEventListener('click',e=>{const action=e.target.closest('[data-review-status]');const del=e.target.closest('[data-review-delete]');if(action)moderateReview(action.dataset.reviewId,action.dataset.reviewStatus);if(del)deleteReview(del.dataset.reviewDelete);});
   $('email-selected-messages').disabled=true;
 }
 
