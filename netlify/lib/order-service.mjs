@@ -165,7 +165,7 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     }, { merge: true });
     tx.set(orderRef, finalOrder);
     tx.set(transactionRef, {
-      reference, orderNumber, status: 'success', amount: Number(verified.amount) / 100,
+      reference, orderNumber, status: 'success', amount: Number(verified.amount) / 100, deliveryFee: Number(pending.deliveryFee || 0),
       currency: verified.currency || 'GHS', channel: verified.channel || '', customerEmail: pending.customer?.email || verified.customer?.email || '',
       paidAt: verified.paid_at || null, createdAt: FieldValue.serverTimestamp(), customerName: `${pending.customer?.firstName || ''} ${pending.customer?.lastName || ''}`.trim()
     });
