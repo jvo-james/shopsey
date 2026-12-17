@@ -6,9 +6,11 @@ import { json, fail, methodNotAllowed, parseBody } from '../lib/http.mjs';
 
 const ALLOWED_TYPES = new Map([
   ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'],
-  ['image/avif', 'avif'], ['image/gif', 'gif']
+  ['image/avif', 'avif'], ['image/gif', 'gif'],
+  ['video/mp4', 'mp4'], ['video/webm', 'webm'], ['video/quicktime', 'mov']
 ]);
-const MAX_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 function r2Client() {
   const { R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
@@ -29,16 +31,18 @@ export async function handler(event) {
     const { fileName = '', contentType = '', size = 0 } = parseBody(event);
     const extension = ALLOWED_TYPES.get(String(contentType).toLowerCase());
     const bytes = Number(size);
-    if (!extension) return json(400, { error: 'Use a JPG, PNG, WebP, AVIF or GIF image.' });
-    if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES) {
-      return json(400, { error: 'Images must be larger than zero and no more than 12 MB.' });
+    if (!extension) return json(400, { error: 'Use JPG, PNG, WebP, AVIF or GIF images, or MP4, WebM or MOV videos.' });
+    const isVideo = String(contentType).toLowerCase().startsWith('video/');
+    const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+    if (!Number.isFinite(bytes) || bytes <= 0 || bytes > maxBytes) {
+      return json(400, { error: isVideo ? 'Videos must be larger than zero and no more than 100 MB.' : 'Images must be larger than zero and no more than 12 MB.' });
     }
     const bucket = process.env.R2_BUCKET_NAME;
     const publicBase = (process.env.R2_PUBLIC_BASE_URL || '').replace(/\/$/, '');
     if (!bucket || !publicBase) {
       return json(503, { error: 'Set R2_BUCKET_NAME and R2_PUBLIC_BASE_URL in Netlify before uploading images.' });
     }
-    const key = `products/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    const key = `${isVideo ? 'product-videos' : 'products'}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,

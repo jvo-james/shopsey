@@ -1,7 +1,6 @@
 import { db, auth, FieldValue } from '../lib/firebase.mjs';
 import { json, parseBody, text, required, fail, methodNotAllowed } from '../lib/http.mjs';
 import { releaseOrderReservations } from '../lib/order-service.mjs';
-import { adjustInventory, imageForLine } from '../lib/inventory.mjs';
 
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
 
@@ -35,40 +34,45 @@ export async function handler(event) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new Error('Enter a valid email address.');
 
     const requestedItems = Array.isArray(body.items) ? body.items : [];
-    if (!requestedItems.length || requestedItems.length > 30) throw new Error('Your cart is empty or contains too many different items.');
+    if (!requestedItems.length || requestedItems.length > 30) throw new Error('Your bag is empty or contains too many different items.');
     const normalized = requestedItems.map(requested => {
       const quantity = Math.floor(Number(requested.quantity || 1));
       if (!Number.isFinite(quantity) || quantity < 1 || quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
-      return { id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
+      return {
+        id: required(requested.id, 'Product'), quantity,
+        size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60)
+      };
     });
-    const linesByProduct = new Map();
-    normalized.forEach(line => {
-      if (!linesByProduct.has(line.id)) linesByProduct.set(line.id, []);
-      linesByProduct.get(line.id).push(line);
-    });
-
-    const reference = `SEYPAY-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const quantityByProduct = new Map();
+    normalized.forEach(item => quantityByProduct.set(item.id, (quantityByProduct.get(item.id) || 0) + item.quantity));
+    const reference = `SEYPAY-${Date.now()}-${Math.random().toString(36).slice(2,8).toUpperCase()}`;
     const siteUrl = (process.env.SITE_URL || process.env.URL || '').replace(/\/$/, '');
     if (!siteUrl) throw new Error('Set SITE_URL in Netlify so Paystack can return customers to SHOP SEY.');
     const submittedCode = text(body.discountCode, 40).toUpperCase();
     const pendingRef = db.collection('pendingOrders').doc(reference);
     const transactionRef = db.collection('transactions').doc(reference);
 
+    // Read, price and reserve all products atomically. This also handles the same product
+    // appearing on multiple bag lines in different sizes or colours.
     const totals = await db.runTransaction(async tx => {
-      const productRefs = [...linesByProduct.keys()].map(id => db.collection('products').doc(id));
+      const productRefs = [...quantityByProduct.keys()].map(id => db.collection('products').doc(id));
       const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
       const productMap = new Map(productSnaps.map(snap => [snap.id, snap]));
       const discountRef = submittedCode ? db.collection('discounts').doc(submittedCode) : null;
       const discountSnap = discountRef ? await tx.get(discountRef) : null;
       const productById = new Map();
-      const inventoryUpdates = new Map();
 
-      for (const id of linesByProduct.keys()) {
+      for (const id of quantityByProduct.keys()) {
         const snap = productMap.get(id);
-        if (!snap?.exists || snap.data().active === false) throw new Error('One of the items in your cart is no longer available. Refresh the shop and try again.');
+        if (!snap?.exists || snap.data().active === false) throw new Error('One of the items in your bag is no longer available. Refresh the shop and try again.');
         const product = snap.data();
         const availability = product.availability || 'ready';
-        if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
+        if (availability === 'ready') {
+          const stock = Number(product.stock || 0);
+          const reserved = Number(product.reservedStock || 0);
+          const requested = quantityByProduct.get(id);
+          if (stock - reserved < requested) throw new Error(`${product.name} does not have enough available stock for this quantity.`);
+        }
         const price = Number(product.price || 0);
         if (!Number.isFinite(price) || price <= 0) throw new Error(`The price for ${product.name} is not set correctly.`);
         productById.set(id, { ...product, availability, price });
@@ -78,7 +82,7 @@ export async function handler(event) {
         const product = productById.get(line.id);
         return {
           id: line.id, name: product.name, category: product.category || '',
-          image: imageForLine(product, line), price: product.price, quantity: line.quantity,
+          image: product.images?.[0] || '', price: product.price, quantity: line.quantity,
           size: line.size, colour: line.colour, availability: product.availability,
           delivery: product.delivery || ''
         };
@@ -89,7 +93,8 @@ export async function handler(event) {
       if (submittedCode) {
         if (!discountSnap?.exists || discountSnap.data().active === false) throw new Error('That discount code is not available.');
         const offer = discountSnap.data();
-        if (offer.expiresAt && new Date(offer.expiresAt).getTime() < Date.now()) throw new Error('That discount code has expired.');
+        const now = Date.now();
+        if (offer.expiresAt && new Date(offer.expiresAt).getTime() < now) throw new Error('That discount code has expired.');
         if (Number(offer.minSpend || 0) > subtotal) throw new Error(`This code requires a minimum spend of GH₵${Number(offer.minSpend).toFixed(2)}.`);
         const uses = Number(offer.uses || 0) + Number(offer.reservedUses || 0);
         if (Number(offer.maxUses || 0) > 0 && uses >= Number(offer.maxUses)) throw new Error('That discount code has reached its usage limit.');
@@ -97,18 +102,24 @@ export async function handler(event) {
         discount = money2(Math.max(0, Math.min(subtotal, discount)));
         discountCode = submittedCode;
       }
-      const amountDue = money2(subtotal - discount);
+      const discountedSubtotal = money2(subtotal - discount);
+      const processingFee = 0;
+      const amountDue = money2(discountedSubtotal);
       const amountKobo = Math.round(amountDue * 100);
       const pending = {
         reference, customer, customerUid, items, subtotal, discount, discountCode,
-        amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
-        orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,
-        stockReservationsReleased: false, discountReserved: Boolean(discountCode),
-        discountReservationReleased: false, reservationExpiresAt: Date.now() + 6 * 60 * 60 * 1000,
+        processingFee, amountDue, amountKobo, currency: 'GHS',
+        paymentStatus: 'pending', status: 'pending', orderStatus: 'Awaiting payment', source: 'website',
+        stockReserved: true, stockReservationsReleased: false,
+        discountReserved: Boolean(discountCode), discountReservationReleased: false,
+        reservationExpiresAt: Date.now() + 6 * 60 * 60 * 1000,
         createdAt: FieldValue.serverTimestamp()
       };
 
-      for (const [id, update] of inventoryUpdates.entries()) tx.update(productMap.get(id).ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
+      for (const [id, quantity] of quantityByProduct.entries()) {
+        const product = productById.get(id);
+        if (product.availability === 'ready') tx.update(productMap.get(id).ref, { reservedStock: FieldValue.increment(quantity), updatedAt: FieldValue.serverTimestamp() });
+      }
       if (discountRef) tx.update(discountRef, { reservedUses: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       tx.set(pendingRef, pending);
       tx.set(transactionRef, {
@@ -124,7 +135,8 @@ export async function handler(event) {
       paystackResponse = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
+        body: JSON.stringify({
+          email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
           callback_url: `${siteUrl}/confirmation.html?reference=${encodeURIComponent(reference)}`,
           metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod }
         })
