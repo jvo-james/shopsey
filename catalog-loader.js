@@ -31,4 +31,5 @@
   window.SHOPSEY_FIREBASE_READY = ready;
   await ready;
   window.dispatchEvent(new CustomEvent('shopsey-firebase-ready'));
+  window.dispatchEvent(new CustomEvent('shopsey-catalog-ready'));
 })();

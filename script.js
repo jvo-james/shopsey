@@ -62,19 +62,13 @@
 
   function cardMarkup(product) {
     const image = product.images?.[0] || '';
-    const availableUnits = Number(product.stock || 0) - Number(product.reservedStock || 0);
-    const outOfStock = product.availability === 'ready' && availableUnits <= 0;
-    const availability = outOfStock ? 'Out of stock' : product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
-    const colour = product.colours?.length ? product.colours.slice(0,2).join(' / ') : '';
-    const category = product.category || 'Clothing';
+    const availability = product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
+    const firstSize = product.sizes?.[0] || 'One size';
+    const firstColour = product.colours?.[0] || '';
     const saved = getWishlist().includes(product.id);
-    return `<article class="product-card home-editorial-card" data-product-id="${safe(product.id)}">
+    return `<article class="product-card" data-product-id="${safe(product.id)}">
       <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80'"></a>
-      <div class="product-card-info">
-        <div class="home-card-kicker"><span>${safe(category)}</span><span class="home-card-availability ${outOfStock ? 'is-out-of-stock' : ''}"><i class="fa-${outOfStock ? 'solid fa-circle-exclamation' : 'regular fa-circle-check'}"></i>${availability}</span></div>
-        <div class="home-card-mainline"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div></div>
-        <div class="home-card-subline"><span>${colour ? safe(colour) : 'SHOP SEY collection'}</span><a href="product.html?id=${encodeURIComponent(product.id)}">View piece <i class="fa-solid fa-arrow-right"></i></a></div>
-      </div>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><span class="availability-text">${availability}</span><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}">Add to bag</button></div></div></div>
     </article>`;
   }
 
@@ -94,8 +88,7 @@
       container.innerHTML = cart.map(line => {
         const product = getProduct(line.id);
         if (!product) return '';
-        const outOfStock = product.availability === 'ready' && Number(product.stock || 0) - Number(product.reservedStock || 0) <= 0;
-        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${outOfStock ? 'Out of stock' : product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(product.price * line.quantity)}</div></div>`;
+        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(product.price * line.quantity)}</div></div>`;
       }).join('');
     }
     const subtotal = cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0);
@@ -112,15 +105,6 @@
     const product = getProduct(id);
     if (!product) return;
     const cart = getCart();
-    if (product.availability === 'ready') {
-      const alreadyInBag = cart.filter(line => line.id === id).reduce((sum, line) => sum + Number(line.quantity || 0), 0);
-      const availableUnits = Math.max(0, Number(product.stock || 0) - Number(product.reservedStock || 0));
-      if (alreadyInBag + Number(quantity || 1) > availableUnits) {
-        showModal(`<p class="eyebrow">Stock update</p><h2>${safe(product.name)}</h2><p>There ${availableUnits === 1 ? 'is' : 'are'} only ${availableUnits} ${availableUnits === 1 ? 'piece' : 'pieces'} available right now. Please adjust the quantity before adding this item.</p><button type="button" class="button button-dark" data-close-stock-modal>Continue</button>`);
-        document.querySelector('[data-close-stock-modal]')?.addEventListener('click', closeModal);
-        return;
-      }
-    }
     const chinaItems = cart.map(line => getProduct(line.id)).filter(item => item?.availability === 'china');
     if (product.availability === 'china' && chinaItems.some(item => item.preorderWindow !== product.preorderWindow)) {
       showModal(`<p class="eyebrow">China order timing</p><h2>Separate arrival windows</h2><p>This item has a different estimated arrival window from the China orders already in your bag. Please place it as a separate order so the delivery timing stays clear.</p><a href="shop.html" class="button button-dark">Continue shopping</a>`);
@@ -210,19 +194,17 @@
     });
     document.querySelectorAll('.newsletter-form').forEach(form => form.addEventListener('submit', async event => {
       event.preventDefault();
-      const feedback = document.getElementById('newsletter-feedback');
-      const email = form.querySelector('input[type=email]')?.value.trim();
+      const feedback = form.querySelector('.form-feedback') || document.getElementById('newsletter-feedback');
+      const email = form.querySelector('input[type="email"]')?.value.trim();
       if (!email) return;
       if (feedback) feedback.textContent = 'Adding your email…';
       try {
         const response = await fetch('/.netlify/functions/newsletter-subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ email }) });
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Please try again.');
         if (feedback) feedback.textContent = 'Thank you. You are on the SHOP SEY mailing list.';
         form.reset();
-      } catch (error) {
-        if (feedback) feedback.textContent = error.message || 'We could not save your email just now. Please try again.';
-      }
+      } catch (error) { if (feedback) feedback.textContent = error.message || 'Please try again later.'; }
     }));
     document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeSurfaces(); closeModal(); } });
   }
@@ -263,13 +245,12 @@
     const container = document.getElementById('home-products');
     const featured = all.filter(product => product.featured).slice(0,6);
     if (container) container.innerHTML = (featured.length ? featured : all.slice(0,4)).map(cardMarkup).join('');
-    const bestsellerContainer = document.getElementById('bestseller-products');
-    if (bestsellerContainer) {
-      const bestsellers = all.filter(product => product.bestseller).slice(0,4);
-      bestsellerContainer.innerHTML = (bestsellers.length ? bestsellers : all.slice(4,8)).map(cardMarkup).join('');
-    }
     if (container) setupHomeArrivalsCarousel(container);
   }
+
+  window.addEventListener('shopsey-catalog-ready', () => {
+    renderHomeProducts();
+  });
 
   document.addEventListener('DOMContentLoaded', () => {
     setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts();
@@ -277,10 +258,4 @@
   });
 
   window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
-
-  // Replace the local fallback cards as soon as the live Firebase catalogue arrives.
-  window.addEventListener('shopsey-firebase-ready', () => {
-    updateCartUI();
-    renderHomeProducts();
-  });
 })();

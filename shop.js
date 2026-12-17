@@ -20,9 +20,7 @@
       const categoryValue = category?.value || 'all';
       const availValue = availability?.value || 'all';
       const matchesCategory = categoryValue === 'all' || product.category === categoryValue || categoryValue === 'Clothing';
-      const availableUnits = Number(product.stock || 0) - Number(product.reservedStock || 0);
-      const isOutOfStock = product.availability === 'ready' && availableUnits <= 0;
-      const matchesAvailability = availValue === 'all' || (availValue === 'ready' ? product.availability === 'ready' && !isOutOfStock : availValue === 'out' ? isOutOfStock : product.availability === availValue);
+      const matchesAvailability = availValue === 'all' || product.availability === availValue;
       const searchText = `${product.name} ${product.category} ${product.colours?.join(' ') || ''}`.toLowerCase();
       const matchesSearch = !searchParam || searchText.includes(searchParam.toLowerCase());
       return matchesCategory && matchesAvailability && matchesSearch;
@@ -44,6 +42,6 @@
       history.replaceState({}, '', 'shop.html'); renderShop();
     });
     renderShop();
+    window.addEventListener('shopsey-catalog-ready', renderShop);
   });
-  window.addEventListener('shopsey-firebase-ready', renderShop);
 })();

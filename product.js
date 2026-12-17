@@ -29,18 +29,16 @@
     $('breadcrumb-product').textContent = currentProduct.name;
     selectedSize = currentProduct.sizes?.[0] || 'One size';
     selectedColour = currentProduct.colours?.[0] || '';
-    const availableUnits = Number(currentProduct.stock || 0) - Number(currentProduct.reservedStock || 0);
-    const outOfStock = currentProduct.availability === 'ready' && availableUnits <= 0;
-    const status = outOfStock ? 'Out of stock' : currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : 'Readily available';
-    const infoIcon = outOfStock ? 'fa-circle-exclamation' : currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : 'fa-box-open';
+    const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : 'Readily available';
+    const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : 'fa-box-open';
     const imageList = currentProduct.images || [];
     $('product-detail').innerHTML = `
       <div class="product-gallery"><div class="gallery-main"><img id="product-main-image" src="${imageList[0]}" alt="${currentProduct.name}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1000&q=80'"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${imageList.map((src,i)=>`<button type="button" class="${i===0?'active':''}" data-gallery-index="${i}" aria-label="View product image ${i+1}"><img src="${src}" alt=""></button>`).join('')}${currentProduct.video?`<button type="button" data-gallery-index="${imageList.length}" aria-label="View product video" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video</span></button>`:''}</div></div>
       <div class="product-info"><span class="product-category">${currentProduct.category}</span><h1>${currentProduct.name}</h1><p class="product-price">${currentProduct.oldPrice?`<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> `:''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${currentProduct.description || ''}</p>
       <div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger">Size guide</button></div><div class="size-options">${(currentProduct.sizes || ['One size']).map((size,i)=>`<button type="button" data-size-option="${size}" class="${i===0?'active':''}">${size}</button>`).join('')}</div></div>
       ${currentProduct.colours?.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${selectedColour}</span></div><div class="colour-options">${currentProduct.colours.map((colour,i)=>`<button type="button" data-colour-option="${colour}" class="${i===0?'active':''}" aria-label="${colour}"><span style="--swatch:${swatches[colour] || '#b4aaa0'}"></span></button>`).join('')}</div></div>` : ''}
-      <div class="product-stock ${outOfStock ? 'is-out-of-stock' : ''}"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p>${outOfStock ? 'This item is not available at the moment. Please check back or contact SHOP SEY on WhatsApp.' : currentProduct.delivery || ''}</p></div></div>
-      <div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity" ${outOfStock ? 'disabled' : ''}>−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity" ${outOfStock ? 'disabled' : ''}>+</button></div><button type="button" class="button button-dark product-add" id="product-add" ${outOfStock ? 'disabled' : ''}>${outOfStock ? 'Out of stock' : 'Add to bag'}</button></div>
+      <div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p>${currentProduct.delivery || ''}</p></div></div>
+      <div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to bag</button></div>
       <div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div>
       <div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
     $('tab-details').innerHTML = `<h3>Product details</h3><p>${currentProduct.description || ''}</p><p><strong>Availability:</strong> ${status}. ${currentProduct.delivery || ''} Product prices exclude delivery.</p><p><strong>Payment:</strong> Full payment is required at checkout.</p>`;
@@ -59,9 +57,9 @@
     $('size-guide-trigger').addEventListener('click',()=>{document.querySelector('[data-tab="size"]').click();document.querySelector('.product-extra').scrollIntoView({behavior:'smooth'});});
     const isSaved=window.SHOPSEY.getWishlist().includes(currentProduct.id);$('product-wishlist').innerHTML=`<i class="${isSaved?'fa-solid':'fa-regular'} fa-heart"></i> ${isSaved?'Saved to wishlist':'Save to wishlist'}`;
   }
-  function setupTabs() {
+  document.addEventListener('DOMContentLoaded',()=>{
+    render();
+    window.addEventListener('shopsey-catalog-ready', () => { quantity = 1; render(); });
     document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.tab-panel').forEach(panel=>{const active=panel.id===`tab-${button.dataset.tab}`;panel.hidden=!active;panel.classList.toggle('active',active);});}));
-  }
-  document.addEventListener('DOMContentLoaded',()=>{ render(); setupTabs(); });
-  window.addEventListener('shopsey-firebase-ready', render);
+  });
 })();

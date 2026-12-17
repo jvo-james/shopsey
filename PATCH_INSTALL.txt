@@ -1,13 +1,10 @@
-SHOP SEY INTEGRATION PATCH
+SHOP SEY targeted additions
 
-INSTALLATION
-1. Back up the current SHOP SEY website folder.
-2. Extract this ZIP into the existing website project root.
-3. Preserve the folder structure and replace matching files when prompted.
-4. Keep the existing images folder and other stylesheets that are not included here.
-5. Read SHOP_SEY_SETUP.md before deploying.
+This patch starts from the previously approved SHOP SEY storefront (the version before the oversized integration patch). It restores those approved customer-facing page layouts and styling, then adds only the requested operational features. It does not replace the image library.
 
-This is an update patch, not a complete website export. It contains only files added or changed for the Contact page, Firebase customer/admin integration, Paystack payment flow, Cloudinary image uploads, Resend email templates, order tracking, inventory display and supporting Netlify configuration.
+Apply: extract this ZIP into the project root and replace matching files. Keep your existing images/ folder. Do not extract into a nested subfolder.
 
-LIVE SERVICE NOTE
-The code is prepared for the services, but live payments, Firebase data and email delivery cannot be tested until the SHOP SEY accounts are configured, credentials are entered in Netlify and the site is deployed. Follow the setup guide and test with Paystack test keys before switching to live mode.
+New pages: contact.html, confirmation.html, admin.html.
+Backend: netlify/functions/, netlify/lib/, firestore.rules, netlify.toml and package.json.
+
+Follow SHOP_SEY_SETUP.md before taking real payments. The patch does not contain account keys.
