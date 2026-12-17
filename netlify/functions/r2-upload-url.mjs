@@ -4,10 +4,13 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireAdmin } from '../lib/firebase.mjs';
 import { json, fail, methodNotAllowed, parseBody } from '../lib/http.mjs';
 
-const ALLOWED_TYPES = new Map([
+const IMAGE_TYPES = new Map([
   ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'],
-  ['image/avif', 'avif'], ['image/gif', 'gif'],
-  ['video/mp4', 'mp4'], ['video/webm', 'webm'], ['video/quicktime', 'mov']
+  ['image/avif', 'avif'], ['image/gif', 'gif']
+]);
+const VIDEO_TYPES = new Map([
+  ['video/mp4', 'mp4'], ['video/webm', 'webm'],
+  ['video/quicktime', 'mov'], ['video/x-m4v', 'm4v']
 ]);
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -28,11 +31,12 @@ export async function handler(event) {
   if (event.httpMethod !== 'POST') return methodNotAllowed(['POST']);
   try {
     await requireAdmin(event);
-    const { fileName = '', contentType = '', size = 0 } = parseBody(event);
-    const extension = ALLOWED_TYPES.get(String(contentType).toLowerCase());
+    const { fileName = '', contentType = '', size = 0, mediaKind = 'image' } = parseBody(event);
+    const type = String(contentType).toLowerCase();
+    const isVideo = mediaKind === 'video';
+    const extension = (isVideo ? VIDEO_TYPES : IMAGE_TYPES).get(type);
     const bytes = Number(size);
-    if (!extension) return json(400, { error: 'Use JPG, PNG, WebP, AVIF or GIF images, or MP4, WebM or MOV videos.' });
-    const isVideo = String(contentType).toLowerCase().startsWith('video/');
+    if (!extension) return json(400, { error: isVideo ? 'Use an MP4, WebM or MOV video.' : 'Use a JPG, PNG, WebP, AVIF or GIF image.' });
     const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
     if (!Number.isFinite(bytes) || bytes <= 0 || bytes > maxBytes) {
       return json(400, { error: isVideo ? 'Videos must be larger than zero and no more than 100 MB.' : 'Images must be larger than zero and no more than 12 MB.' });
@@ -42,11 +46,12 @@ export async function handler(event) {
     if (!bucket || !publicBase) {
       return json(503, { error: 'Set R2_BUCKET_NAME and R2_PUBLIC_BASE_URL in Netlify before uploading images.' });
     }
-    const key = `${isVideo ? 'product-videos' : 'products'}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    const prefix = isVideo ? 'products/videos' : 'products/images';
+    const key = `${prefix}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
-      ContentType: contentType,
+      ContentType: type,
       CacheControl: 'public, max-age=31536000, immutable'
     });
     const uploadUrl = await getSignedUrl(r2Client(), command, { expiresIn: 300 });
@@ -54,7 +59,9 @@ export async function handler(event) {
       uploadUrl,
       publicUrl: `${publicBase}/${key}`,
       key,
-      originalName: String(fileName).slice(0, 160)
+      originalName: String(fileName).slice(0, 160),
+      mediaKind: isVideo ? 'video' : 'image',
+      maxBytes
     });
   } catch (error) {
     return fail(error, error.statusCode || 400);
