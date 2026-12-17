@@ -10,7 +10,7 @@ export async function handler(event) {
     return json(200, { confirmed: true, order: {
       orderNumber: order.orderNumber, reference: order.reference, paymentStatus: order.paymentStatus,
       orderStatus: order.orderStatus, amountPaid: order.amountPaid, subtotal: order.subtotal,
-      processingFee: order.processingFee, customer: order.customer, items: order.items,
+      customer: order.customer, items: order.items,
       createdAt: order.createdAt?.toDate ? order.createdAt.toDate().toISOString() : new Date().toISOString()
     } });
   } catch (error) { return fail(error, 400); }
