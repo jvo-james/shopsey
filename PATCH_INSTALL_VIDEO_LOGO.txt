@@ -1,0 +1,12 @@
+SHOP SEY targeted patch: logo, product videos and catalogue optimisation
+
+1. Extract this ZIP into the existing repository root, preserving the shopsey-main/ folder structure, and replace matching files.
+2. Deploy the updated Netlify Functions with the site.
+3. No new environment variables are required. The existing R2 credentials and bucket are reused.
+4. Product videos: MP4, WebM and MOV, maximum 100 MB each. Uploads use the existing authenticated Netlify signing function and R2 bucket.
+5. Ensure the R2 bucket CORS policy allows PUT from the exact Netlify/custom website origin and allows the Content-Type request header. Existing image-upload CORS normally already does this.
+6. Firebase public catalogue data is cached in sessionStorage for three minutes to reduce repeated Firestore reads. Admin product saves invalidate the current browser's cache. Other visitors may see catalogue changes after their short cache expires.
+7. Logo is installed at images/shopsey-logo.webp and referenced by favicon/apple-touch-icon and social metadata. For social preview cards, set og:image and twitter:image to the absolute public URL, for example https://YOUR-DOMAIN/images/shopsey-logo.webp. The final domain was not present in the supplied repo, so no domain has been guessed.
+8. The checkout stamp and processing fee are removed from the customer checkout/payment calculation. Historical order records may still contain a processingFee field; old records are not rewritten.
+
+Validation performed: JavaScript and Netlify function syntax checks passed. Test a new video upload and playback on a real deployed site before using it for all products.

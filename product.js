@@ -1,260 +1,67 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const imageUrl = value => typeof value === 'string' ? value : (value?.url || value?.src || '');
-  let currentProduct = null;
+  let currentProduct;
   let selectedSize = '';
   let selectedColour = '';
   let quantity = 1;
   let activeImage = 0;
-  let reviewRows = [];
-  const swatches = { Burgundy:'#6f1d32', Black:'#171717', Champagne:'#c9b18e', Cream:'#eee5d8', Olive:'#687052', Chocolate:'#5b4035', Ivory:'#f3eee4', Stone:'#b6a999', Wine:'#69263a', Oatmeal:'#c7bba8', Grey:'#888888', Tan:'#ae7d50', 'Washed Blue':'#7997b3', 'Dark Indigo':'#28364a', 'Blue Stripe':'#a9c0cd', White:'#f7f7f5', Tortoise:'#7b5135', Natural:'#d9c7a9', Sky:'#a4c4dc', Gold:'#c5a46d', Blue:'#7997b3', Red:'#9e2932', Brown:'#6b4935', Silver:'#bfc3c7' };
-
-  function variantsFor(product) {
-    return Array.isArray(product?.variants) && product.variants.length
-      ? [...product.variants].sort((a,b) => Number(Boolean(b.storefront)) - Number(Boolean(a.storefront)))
-      : (product?.colours || []).map((name, index) => ({ name, hex: swatches[name] || '#b4aaa0', images: index === 0 ? (product.images || []) : [], sizes: (product.sizes || ['One size']).map((size, sizeIndex) => ({ size, stock: index === 0 && sizeIndex === 0 ? Number(product.stock || 0) : 0, reservedStock: index === 0 && sizeIndex === 0 ? Number(product.reservedStock || 0) : 0 })) }));
-  }
-  function selectedVariant() {
-    const list = variantsFor(currentProduct);
-    return list.find(v => String(v.name).toLowerCase() === String(selectedColour).toLowerCase()) || list[0] || null;
-  }
-  function activeImages() {
-    const variantImages = (selectedVariant()?.images || []).map(imageUrl).filter(Boolean);
-    const images = variantImages.length ? variantImages : (currentProduct?.images || []).map(imageUrl).filter(Boolean);
-    return images;
-  }
-  function selectedSizeRecord() {
-    const row = (selectedVariant()?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
-    return typeof row === 'string' ? { size: row, stock: 0, reservedStock: 0 } : row || null;
-  }
-  function availableStock() {
-    if (!currentProduct || currentProduct.availability !== 'ready') return Infinity;
-    if (currentProduct.outOfStock) return 0;
-    const row = selectedSizeRecord();
-    if (Array.isArray(currentProduct.variants) && currentProduct.variants.length) return Math.max(0, Number(row?.stock || 0) - Number(row?.reservedStock || 0));
-    return Math.max(0, Number(currentProduct.stock || 0) - Number(currentProduct.reservedStock || 0));
-  }
-  function stockText() {
-    if (currentProduct.availability === 'china') return 'China order · full payment required';
-    if (currentProduct.availability === 'handmade') return 'Custom made · 5–7 working days';
-    const count = availableStock();
-    return count <= 0 ? 'Currently out of stock' : `${count} ${count === 1 ? 'piece' : 'pieces'} available`;
-  }
-  function updateBuyControls() {
-    const stock = availableStock();
-    const add = $('product-add');
-    if (add) {
-      add.disabled = stock <= 0 || currentProduct?.outOfStock === true;
-      add.textContent = add.disabled ? 'Out of stock' : 'Add to cart';
-    }
-    const up = $('quantity-up');
-    if (up) up.disabled = Number.isFinite(stock) && quantity >= Math.max(1, stock);
-    if ($('product-quantity')) $('product-quantity').textContent = String(quantity);
-    const status = $('product-stock-text');
-    if (status) status.textContent = stockText();
-  }
+  const swatches = { Burgundy:'#6f1d32', Black:'#171717', Champagne:'#c9b18e', Cream:'#eee5d8', Olive:'#687052', Chocolate:'#5b4035', Ivory:'#f3eee4', Stone:'#b6a999', Wine:'#69263a', Oatmeal:'#c7bba8', Grey:'#888888', Tan:'#ae7d50', 'Washed Blue':'#7997b3', 'Dark Indigo':'#28364a', 'Blue Stripe':'#a9c0cd', White:'#f7f7f5', Tortoise:'#7b5135', Natural:'#d9c7a9', Sky:'#a4c4dc' };
   function showImage(index) {
-    const images = activeImages();
-    const video = currentProduct?.video || currentProduct?.videoUrl || '';
-    const mediaCount = images.length + (video ? 1 : 0);
+    const images = currentProduct?.images || [];
+    const videos = currentProduct?.videoUrls || (currentProduct?.video ? [currentProduct.video] : []);
+    const mediaCount = images.length + videos.length;
     if (!mediaCount) return;
     activeImage = (index + mediaCount) % mediaCount;
     const mainWrap = document.querySelector('.gallery-main');
-    if (!mainWrap) return;
     if (activeImage < images.length) {
-      mainWrap.innerHTML = `<img id="product-main-image" src="${safe(images[activeImage])}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+      mainWrap.innerHTML = `<img id="product-main-image" src="${images[activeImage]}" alt="${currentProduct.name}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1000&q=80'"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     } else {
-      mainWrap.innerHTML = `<video class="product-video" src="${safe(video)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+      mainWrap.innerHTML = `<video class="product-video" src="${videos[activeImage-images.length]}" controls playsinline preload="metadata" aria-label="${currentProduct.name} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     }
-    document.querySelectorAll('.gallery-thumbs button').forEach((button, i) => button.classList.toggle('active', i === activeImage));
-    $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
-    $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
+    document.querySelectorAll('.gallery-thumbs button').forEach((button,i) => button.classList.toggle('active',i===activeImage));
+    $('gallery-prev')?.addEventListener('click',()=>showImage(activeImage-1));
+    $('gallery-next')?.addEventListener('click',()=>showImage(activeImage+1));
   }
-  function renderGallery() {
-    const images = activeImages();
-    const video = currentProduct.video || currentProduct.videoUrl || '';
-    const mediaCount = images.length + (video ? 1 : 0);
-    activeImage = 0;
-    const thumbs = images.map((src, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-gallery-index="${i}" aria-label="View product image ${i + 1}"><img src="${safe(src)}" alt=""></button>`).join('') + (video ? `<button type="button" data-gallery-index="${images.length}" aria-label="View product video" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video</span></button>` : '');
-    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main"><img id="product-main-image" src="${safe(images[0] || '')}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
-    $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
-    $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
-    document.querySelectorAll('[data-gallery-index]').forEach(button => button.addEventListener('click', () => showImage(Number(button.dataset.galleryIndex))));
-    if (!mediaCount) document.querySelector('.gallery-main').innerHTML = '<div class="product-image-empty">Product photographs will be added shortly.</div>';
-  }
-  function renderOptionControls() {
-    const variants = variantsFor(currentProduct);
-    const variant = selectedVariant();
-    const rawSizes = (variant?.sizes?.length ? variant.sizes : currentProduct.sizes || ['One size']).map(item => typeof item === 'string' ? { size: item, stock: 0 } : item);
-    const usableSizes = rawSizes.length ? rawSizes : [{ size: 'One size', stock: Number(currentProduct.stock || 0) }];
-    if (!usableSizes.some(item => String(item.size) === String(selectedSize))) selectedSize = usableSizes[0].size;
-    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0 ? 'data-unavailable-size="true"' : ''}>${safe(item.size)}</button>`).join('');
-    const colours = variants.map((item, index) => `<button type="button" data-colour-option="${safe(item.name)}" class="${String(item.name).toLowerCase() === String(selectedColour).toLowerCase() ? 'active' : ''}" aria-label="${safe(item.name)}"><span style="--swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span></button>`).join('');
-    $('product-options').innerHTML = `<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div></div>${variants.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${safe(selectedColour)}</span></div><div class="colour-options">${colours}</div></div>` : ''}`;
-    document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
-      if (button.dataset.unavailableSize === 'true' && currentProduct.availability === 'ready') return;
-      selectedSize = button.dataset.sizeOption; quantity = 1;
-      document.querySelectorAll('[data-size-option]').forEach(item => item.classList.toggle('active', item === button));
-      updateBuyControls();
-    }));
-    document.querySelectorAll('[data-colour-option]').forEach(button => button.addEventListener('click', () => {
-      selectedColour = button.dataset.colourOption; quantity = 1; activeImage = 0;
-      const next = selectedVariant();
-      const nextSizes = (next?.sizes || []).map(item => typeof item === 'string' ? item : item.size);
-      if (nextSizes.length && !nextSizes.includes(selectedSize)) selectedSize = nextSizes[0];
-      renderGallery(); renderOptionControls(); updateBuyControls();
-      const label = $('selected-colour-label'); if (label) label.textContent = selectedColour;
-    }));
-    $('size-guide-trigger')?.addEventListener('click', () => { document.querySelector('[data-tab="size"]')?.click(); document.querySelector('.product-extra')?.scrollIntoView({ behavior: 'smooth' }); });
-  }
-  function render(productRecord = null) {
+  function render() {
     const id = new URLSearchParams(location.search).get('id');
-    if (!id) { showNotFound('Choose a product from the shop to view its details.'); return; }
-    currentProduct = productRecord || window.SHOPSEY?.getProduct(id) || null;
-    if (!currentProduct || currentProduct.active === false) { showNotFound('This product is not available.'); return; }
+    currentProduct = window.SHOPSEY?.getProduct(id) || window.SHOPSEY?.getProducts()?.[0];
+    if (!currentProduct) return;
     document.title = `${currentProduct.name} | SHOP SEY`;
     $('breadcrumb-product').textContent = currentProduct.name;
-    const variants = variantsFor(currentProduct);
-    selectedColour = variants[0]?.name || currentProduct.colours?.[0] || '';
-    selectedSize = (variants[0]?.sizes?.[0]?.size || variants[0]?.sizes?.[0] || currentProduct.sizes?.[0] || 'One size');
-    quantity = 1;
-    const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : currentProduct.outOfStock ? 'Out of stock' : 'Readily available';
+    selectedSize = currentProduct.sizes?.[0] || 'One size';
+    selectedColour = currentProduct.colours?.[0] || '';
+    const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : 'Readily available';
     const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : 'fa-box-open';
-    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
-    renderGallery(); renderOptionControls(); updateBuyControls();
-    $('product-stock-text').textContent = `${stockText()}. ${currentProduct.delivery || ''}`;
-    $('quantity-down').addEventListener('click', () => { quantity = Math.max(1, quantity - 1); updateBuyControls(); });
-    $('quantity-up').addEventListener('click', () => { quantity = Math.min(20, quantity + 1, Number.isFinite(availableStock()) ? Math.max(1, availableStock()) : 20); updateBuyControls(); });
-    $('product-add').addEventListener('click', () => {
-      if (availableStock() <= 0 && currentProduct.availability === 'ready') return;
-      window.SHOPSEY.addToCart(currentProduct.id, selectedSize, selectedColour, quantity);
-    });
-    $('product-wishlist').addEventListener('click', () => {
-      window.SHOPSEY.toggleWishlist(currentProduct.id);
-      const saved = window.SHOPSEY.getWishlist().includes(currentProduct.id);
-      $('product-wishlist').innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i> ${saved ? 'Saved to wishlist' : 'Save to wishlist'}`;
-    });
-    const saved = window.SHOPSEY.getWishlist().includes(currentProduct.id);
-    $('product-wishlist').innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i> ${saved ? 'Saved to wishlist' : 'Save to wishlist'}`;
-    $('tab-details').innerHTML = `<h3>Product details</h3><p>${safe(currentProduct.description || '')}</p><p><strong>Availability:</strong> ${safe(status)}. ${safe(currentProduct.delivery || '')} Product prices exclude delivery.</p><p><strong>Payment:</strong> Full payment is required at checkout.</p>`;
-    const related = window.SHOPSEY.getProducts().filter(p => p.id !== currentProduct.id && p.category === currentProduct.category && p.active !== false).slice(0, 4);
-    $('related-products').innerHTML = (related.length ? related : window.SHOPSEY.getProducts().filter(p => p.id !== currentProduct.id && p.active !== false).slice(0, 4)).map(window.SHOPSEY.cardMarkup).join('');
-    loadReviews();
+    const imageList = currentProduct.images || [];
+    const videoList = currentProduct.videoUrls || (currentProduct.video ? [currentProduct.video] : []);
+    $('product-detail').innerHTML = `
+      <div class="product-gallery"><div class="gallery-main"><img id="product-main-image" src="${imageList[0]}" alt="${currentProduct.name}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1000&q=80'"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${imageList.map((src,i)=>`<button type="button" class="${i===0?'active':''}" data-gallery-index="${i}" aria-label="View product image ${i+1}"><img src="${src}" alt=""></button>`).join('')}${videoList.map((url,i)=>`<button type="button" data-gallery-index="${imageList.length+i}" aria-label="View product video ${i+1}" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video</span></button>`).join('')}</div></div>
+      <div class="product-info"><span class="product-category">${currentProduct.category}</span><h1>${currentProduct.name}</h1><p class="product-price">${currentProduct.oldPrice?`<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> `:''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${currentProduct.description || ''}</p>
+      <div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger">Size guide</button></div><div class="size-options">${(currentProduct.sizes || ['One size']).map((size,i)=>`<button type="button" data-size-option="${size}" class="${i===0?'active':''}">${size}</button>`).join('')}</div></div>
+      ${currentProduct.colours?.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${selectedColour}</span></div><div class="colour-options">${currentProduct.colours.map((colour,i)=>`<button type="button" data-colour-option="${colour}" class="${i===0?'active':''}" aria-label="${colour}"><span style="--swatch:${swatches[colour] || '#b4aaa0'}"></span></button>`).join('')}</div></div>` : ''}
+      <div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p>${currentProduct.delivery || ''}</p></div></div>
+      <div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to bag</button></div>
+      <div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div>
+      <div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
+    $('tab-details').innerHTML = `<h3>Product details</h3><p>${currentProduct.description || ''}</p><p><strong>Availability:</strong> ${status}. ${currentProduct.delivery || ''} Product prices exclude delivery.</p><p><strong>Payment:</strong> Full payment is required at checkout.</p>`;
+    const related = window.SHOPSEY.getProducts().filter(p => p.id !== currentProduct.id && p.category === currentProduct.category).slice(0,4);
+    $('related-products').innerHTML = (related.length ? related : window.SHOPSEY.getProducts().filter(p=>p.id!==currentProduct.id).slice(0,4)).map(window.SHOPSEY.cardMarkup).join('');
+
+    $('gallery-prev').addEventListener('click',()=>showImage(activeImage-1));
+    $('gallery-next').addEventListener('click',()=>showImage(activeImage+1));
+    document.querySelectorAll('[data-gallery-index]').forEach(button=>button.addEventListener('click',()=>showImage(Number(button.dataset.galleryIndex))));
+    document.querySelectorAll('[data-size-option]').forEach(button=>button.addEventListener('click',()=>{selectedSize=button.dataset.sizeOption;document.querySelectorAll('[data-size-option]').forEach(item=>item.classList.toggle('active',item===button));}));
+    document.querySelectorAll('[data-colour-option]').forEach(button=>button.addEventListener('click',()=>{selectedColour=button.dataset.colourOption;document.querySelectorAll('[data-colour-option]').forEach(item=>item.classList.toggle('active',item===button));$('selected-colour-label').textContent=selectedColour;}));
+    $('quantity-down').addEventListener('click',()=>{quantity=Math.max(1,quantity-1);$('product-quantity').textContent=quantity;});
+    $('quantity-up').addEventListener('click',()=>{quantity=Math.min(20,quantity+1);$('product-quantity').textContent=quantity;});
+    $('product-add').addEventListener('click',()=>window.SHOPSEY.addToCart(currentProduct.id,selectedSize,selectedColour,quantity));
+    $('product-wishlist').addEventListener('click',()=>{window.SHOPSEY.toggleWishlist(currentProduct.id);const saved=window.SHOPSEY.getWishlist().includes(currentProduct.id);$('product-wishlist').innerHTML=`<i class="${saved?'fa-solid':'fa-regular'} fa-heart"></i> ${saved?'Saved to wishlist':'Save to wishlist'}`;});
+    $('size-guide-trigger').addEventListener('click',()=>{document.querySelector('[data-tab="size"]').click();document.querySelector('.product-extra').scrollIntoView({behavior:'smooth'});});
+    const isSaved=window.SHOPSEY.getWishlist().includes(currentProduct.id);$('product-wishlist').innerHTML=`<i class="${isSaved?'fa-solid':'fa-regular'} fa-heart"></i> ${isSaved?'Saved to wishlist':'Save to wishlist'}`;
   }
-  function showNotFound(message) {
-    const detail = $('product-detail');
-    if (detail) detail.innerHTML = `<div class="product-loading-state"><p class="eyebrow">SHOP SEY</p><h1>Piece not found</h1><p>${safe(message)}</p><a href="shop.html" class="button button-dark">Back to the shop</a></div>`;
-    if ($('related-products')) $('related-products').innerHTML = '';
-  }
-  function stars(count) { return `<span class="review-stars" aria-label="${Number(count)} out of 5 stars">${[1,2,3,4,5].map(i => `<i class="fa-${i <= Number(count) ? 'solid' : 'regular'} fa-star"></i>`).join('')}</span>`; }
-  async function loadReviews() {
-    const panel = $('tab-reviews'); if (!panel) return;
-    panel.innerHTML = '<p class="reviews-loading">Loading customer reviews…</p>';
-    try {
-      const response = await fetch(`/.netlify/functions/product-reviews?productId=${encodeURIComponent(currentProduct.id)}`);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Reviews could not be loaded.');
-      reviewRows = Array.isArray(result.reviews) ? result.reviews : [];
-    } catch (error) { reviewRows = []; }
-    const average = reviewRows.length ? reviewRows.reduce((sum, row) => sum + Number(row.stars || 0), 0) / reviewRows.length : 0;
-    panel.innerHTML = `<div class="reviews-heading"><div><span class="reviews-average">${reviewRows.length ? average.toFixed(1) : '—'}</span><div>${stars(Math.round(average))}<small>${reviewRows.length} ${reviewRows.length === 1 ? 'review' : 'reviews'}</small></div></div><button class="button button-dark review-open-form" id="open-review-form">Write a review</button></div><div class="review-list">${reviewRows.length ? reviewRows.map(review => `<article class="review-item"><div class="review-item-top"><div>${stars(review.stars)}<h4>${safe(review.name)}</h4><small>${safe(review.location || 'SHOP SEY customer')}</small></div><time>${safe(review.createdAtLabel || '')}</time></div><p>${safe(review.feedback)}</p><span class="verified-review"><i class="fa-solid fa-circle-check"></i> Verified purchase</span></article>`).join('') : '<div class="reviews-empty"><h3>No reviews yet</h3><p>Purchased this piece? Be the first to share your experience.</p></div>'}</div><div class="review-form-wrap" id="review-form-wrap" hidden><div class="review-form-heading"><h3>Your experience matters</h3><p>Only customers who purchased this product can leave a review.</p></div><form id="product-review-form" class="product-review-form"><label>Your name<input name="name" autocomplete="name" required maxlength="90"></label><label>Email used at checkout<input name="email" type="email" autocomplete="email" required></label><label>Order number<input name="orderNumber" placeholder="SEY-0000001" required></label><label>Your location<input name="location" placeholder="e.g. East Legon, Accra" required maxlength="100"></label><label class="review-rating-field">Your rating<select name="stars" required><option value="">Choose a rating</option><option value="5">★★★★★ · Excellent</option><option value="4">★★★★☆ · Very good</option><option value="3">★★★☆☆ · Good</option><option value="2">★★☆☆☆ · Fair</option><option value="1">★☆☆☆☆ · Poor</option></select></label><label class="review-feedback-field">Your review<textarea name="feedback" rows="5" maxlength="1500" required placeholder="Tell others what you thought about the piece…"></textarea></label><p class="review-form-feedback" id="review-form-feedback" role="status"></p><button type="submit" class="button button-dark">Submit review</button></form></div>`;
-    $('open-review-form').addEventListener('click', () => { $('review-form-wrap').hidden = !$('review-form-wrap').hidden; if (!$('review-form-wrap').hidden) $('review-form-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    $('product-review-form').addEventListener('submit', submitReview);
-  }
-  async function submitReview(event) {
-    event.preventDefault();
-    const form = event.currentTarget; const button = form.querySelector('button[type="submit"]'); const feedback = $('review-form-feedback');
-    const data = new FormData(form);
-    const payload = { productId: currentProduct.id, name: data.get('name'), email: data.get('email'), orderNumber: data.get('orderNumber'), location: data.get('location'), stars: Number(data.get('stars')), feedback: data.get('feedback') };
-    button.disabled = true; button.textContent = 'Checking purchase…'; feedback.textContent = '';
-    try {
-      const response = await fetch('/.netlify/functions/submit-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Your review could not be submitted.');
-      feedback.textContent = 'Thank you. Your purchase has been verified and your review is awaiting approval.';
-      form.reset(); button.textContent = 'Review submitted';
-    } catch (error) { feedback.textContent = error.message; button.disabled = false; button.textContent = 'Submit review'; }
-  }
-  function waitForResolvedCatalogue(timeoutMs = 20000) {
-    if (window.SHOPSEY_CATALOG_READY) return Promise.resolve(true);
-    const readyPromise = window.SHOPSEY_FIREBASE_READY;
-    if (readyPromise) return new Promise(resolve => {
-      let settled = false;
-      const finish = value => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(Boolean(value));
-      };
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      Promise.resolve(readyPromise).then(
-        () => finish(window.SHOPSEY_CATALOG_READY),
-        () => finish(false)
-      );
-    });
-    return new Promise(resolve => {
-      let settled = false;
-      const done = ok => {
-        if (settled) return;
-        settled = true;
-        window.removeEventListener('shopsey-catalog-ready', onReady);
-        clearTimeout(timer);
-        resolve(Boolean(ok));
-      };
-      const onReady = () => done(true);
-      const timer = setTimeout(() => done(false), timeoutMs);
-      window.addEventListener('shopsey-catalog-ready', onReady, { once: true });
-      if (window.SHOPSEY_CATALOG_READY) done(true);
-    });
-  }
-  async function fetchExactProduct(id) {
-    const firebase = window.SHOPSEY_FIREBASE;
-    const firestore = firebase?.firestore;
-    if (firebase?.db && firestore?.doc && firestore?.getDoc) {
-      const snapshot = await firestore.getDoc(firestore.doc(firebase.db, 'products', id));
-      if (!snapshot.exists()) return null;
-      const data = snapshot.data();
-      if (data.active === false) return null;
-      return { id: snapshot.id, ...data, video: data.video || data.videoUrl || '' };
-    }
-    // Local sample products are permitted only when Firebase is genuinely not configured.
-    if (window.SHOPSEY_CATALOG_SOURCE === 'local') return window.SHOPSEY?.getProduct(id) || null;
-    return null;
-  }
-  function registerResolvedProduct(product) {
-    const rows = Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
-    const next = rows.filter(item => item.id !== product.id);
-    next.push(product);
-    window.SHOPSEY_PRODUCTS = next;
-  }
-  document.addEventListener('DOMContentLoaded', async () => {
-    const detail = $('product-detail');
-    if (detail) detail.innerHTML = '<div class="product-loading-state"><span class="product-loading-mark"></span><p>Loading this piece…</p></div>';
-    $('breadcrumb-product').textContent = '';
-    const id = new URLSearchParams(location.search).get('id');
-    if (!id) { showNotFound('Choose a product from the shop to view its details.'); return; }
-    const catalogueReady = await waitForResolvedCatalogue();
-    if (!catalogueReady) {
-      showNotFound('The product catalogue is taking longer than expected. Please refresh the page and try again.');
-      return;
-    }
-    if (!window.SHOPSEY) { showNotFound('The shop catalogue could not be loaded. Please refresh the page.'); return; }
-    try {
-      // Fetch the exact Firestore document requested by the URL. This prevents a sample product
-      // or the first product in the catalogue from flashing while the live product is resolving.
-      const product = await fetchExactProduct(id);
-      if (!product) { showNotFound('This product is not available. It may have been removed or is no longer listed.'); return; }
-      registerResolvedProduct(product);
-      render(product);
-    } catch (error) {
-      console.error('[SHOP SEY] Could not load the requested product:', error);
-      showNotFound('We could not load this product right now. Please refresh the page and try again.');
-      return;
-    }
-    document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
-      document.querySelectorAll('[data-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
-      document.querySelectorAll('.tab-panel').forEach(panel => { const active = panel.id === `tab-${button.dataset.tab}`; panel.hidden = !active; panel.classList.toggle('active', active); });
-    }));
+  document.addEventListener('DOMContentLoaded',()=>{
+    render();
+    window.addEventListener('shopsey-catalog-ready', () => { quantity = 1; render(); });
+    document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.tab-panel').forEach(panel=>{const active=panel.id===`tab-${button.dataset.tab}`;panel.hidden=!active;panel.classList.toggle('active',active);});}));
   });
 })();

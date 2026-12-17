@@ -50,7 +50,7 @@ Never add `FIREBASE_PRIVATE_KEY`, `PAYSTACK_SECRET_KEY`, `R2_SECRET_ACCESS_KEY` 
 
 ## Paystack
 
-1. Add the Paystack secret key to Netlify. Checkout calls `create-payment`; the server recalculates product prices and discounts from Firestore. Delivery is confirmed separately and is not added to the product subtotal.
+1. Add the Paystack secret key to Netlify. Checkout calls `create-payment`; the server recalculates prices and discounts from Firestore.
 2. Set the Paystack webhook URL to `https://YOUR-DOMAIN/.netlify/functions/paystack-webhook`.
 3. Enable `charge.success`, `charge.failed` and the refund events available on your Paystack account. Standard Paystack `x-paystack-signature` verification uses `PAYSTACK_SECRET_KEY`; set `PAYSTACK_WEBHOOK_SECRET` only if your account or webhook proxy supplies a separate timestamped signing secret.
 4. The callback goes to `confirmation.html`. That page calls the server verification endpoint; only verified payments create a sequential order such as `SEY-0000001`.
@@ -92,16 +92,3 @@ Custom-made estimates are 5–7 working days. China orders are estimated at 4–
 - Test contact form, newsletter, account registration, order tracking and a full mobile checkout.
 
 This patch supplies the code and templates. It cannot connect to merchant accounts or accept live payments until those external accounts and keys are configured.
-
-
-## Latest storefront/admin additions
-
-- Product details wait for the Firebase catalogue-ready signal before resolving the URL product ID. This prevents the local sample catalogue from flashing over a newly added Firebase product.
-- Admin authorization is separated from dashboard data loading. Once the Firebase `admins/{uid}` record is verified, the sign-in screen is hidden and a transient collection error will not send the administrator back to login.
-- Product variants are maintained by colour and size. Successful Paystack verification consumes the exact reserved colour/size quantities; abandoned or failed payments release reservations.
-- R2 images are uploaded through signed URLs. Image deletion is handled by the authenticated `r2-delete-object` function.
-- Customer reviews are accepted only when the submitted order number is paid, the checkout email matches and the order contains that product. Reviews remain pending until an administrator publishes them. Review acknowledgement emails go only to the customer.
-- Admin email campaigns can target selected message senders, selected subscribers, all subscribed customers or manually entered addresses. Configure `RESEND_API_KEY` and `SHOPSEY_FROM_EMAIL` in Netlify.
-- `images.js` is the central registry for the site's static campaign, category and sample catalogue image paths. Dynamic R2 product images remain stored in Firebase product records.
-
-After overlaying this patch, publish the included `firestore.rules` in Firebase Console if you have not already done so. Deploy the new Netlify functions with the site. Run `npm run check:functions` before deployment.
