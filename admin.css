@@ -2,3 +2,22 @@
 @media(max-width:900px){.admin-main{grid-template-columns:170px 1fr}.admin-content{padding:30px 22px}.metric-grid{grid-template-columns:repeat(2,1fr)}.admin-panel{padding:16px 12px}}
 @media(max-width:650px){.admin-header{height:66px;padding:0 17px}.admin-header .wordmark{font-size:25px}.admin-header>div{gap:10px;font-size:8px}.admin-view-store{font-size:8px}.admin-main{display:block}.admin-side{padding:10px 12px;flex-direction:row;gap:3px;overflow:auto}.admin-side .eyebrow{display:none}.admin-side a{font-size:8px;white-space:nowrap;padding:9px 10px;gap:6px}.admin-side a i{font-size:9px}.admin-content{padding:27px 14px 60px}.admin-title{align-items:flex-start}.admin-title h1,.admin-title h2{font-size:40px}.demo-label{font-size:7px}.metric-grid{gap:8px}.metric-card{padding:15px 12px}.metric-card strong{font-size:29px}.admin-title .button{padding:0 13px;font-size:8px}.admin-panel{padding:13px 9px}.admin-table{min-width:580px}.admin-modal{padding:34px 19px 22px}.new-product-form{grid-template-columns:1fr}.new-product-form label:nth-last-child(2),.new-product-form button{grid-column:auto}}
 .new-product-form input[type="file"]{height:auto;padding:9px}
+
+/* SHOP SEY type size refinement */
+.admin-header>div{font-size:13px}
+.admin-view-store{font-size:12px}
+.admin-side a{font-size:14px}
+.demo-label{font-size:11px}
+.admin-title .button{font-size:12px}
+.metric-card span{font-size:12px}
+.metric-card small{font-size:12px}
+.admin-table th{font-size:11px}
+.admin-table td{font-size:13px}
+.admin-table td strong{font-size:14px}
+.admin-table td small{font-size:11px}
+.admin-table select,.stock-input{font-size:12px}
+.save-stock,.status-pill,.low-stock,.stock-ok{font-size:11px}
+.panel-heading .text-link{font-size:12px}
+.new-product-form label{font-size:13px}
+.new-product-form input,.new-product-form select,.new-product-form textarea{font-size:13px}
+@media(max-width:650px){.admin-side a{font-size:12px}.admin-view-store{font-size:11px}.demo-label{font-size:10px}.admin-header>div{font-size:11px}}

@@ -5,3 +5,77 @@
 @media(max-width:600px){.confirmation-main{padding:28px 14px 45px}.confirmation-card{padding:30px 17px}.receipt-box{padding:15px 12px}.confirmation-actions{flex-direction:column}.confirmation-actions .button{width:100%}}
 @media print{.checkout-header,.checkout-footer,.confirmation-actions,.confirmation-note{display:none!important}.checkout-body{background:white}.confirmation-main{padding:0;min-height:0}.confirmation-card{border:0;width:100%;padding:0}.receipt-box{background:white;border:1px solid #aaa}}
 .discount-entry{margin:12px 0 8px;padding:13px;background:#faf7f3}.discount-entry>label{display:block;font-size:9px;font-weight:700;color:#6e655f;margin-bottom:7px}.discount-entry>div{display:flex;gap:7px}.discount-entry input{height:35px;min-width:0;flex:1;border:1px solid #e1d9d2;background:white;padding:0 9px;font-size:10px;outline:0}.discount-entry button{border:0;background:#302522;color:white;padding:0 12px;font-size:8px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}.discount-entry p{font-size:9px;color:#9d3c47;min-height:13px;margin:5px 0 0}.discount-entry p.success{color:#54704f}.product-card-price s,.product-price s{color:#a59b94;font-size:.85em;font-weight:400;margin-right:4px}
+
+.checkout-body{font-family:var(--sans);font-size:15px}
+.checkout-grid{display:block}
+.checkout-form{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(320px,.82fr);gap:0 42px;align-items:start}
+.checkout-section:nth-of-type(1){grid-column:1;grid-row:1}
+.checkout-section:nth-of-type(2){grid-column:1;grid-row:2}
+.checkout-section:nth-of-type(3){grid-column:1;grid-row:3}
+.order-summary{grid-column:2;grid-row:1 / span 4;position:sticky;top:24px;align-self:start}
+.checkout-error,.pay-button,.secure-note,.payment-disclaimer{grid-column:1}
+.checkout-header{height:82px}
+.checkout-wordmark{font:500 25px/1 var(--sans);letter-spacing:.2em}
+.back-to-shop{font-size:12px}
+.checkout-main{padding-top:40px}
+.checkout-title h1{font:400 clamp(42px,5vw,60px)/1 var(--sans);letter-spacing:-.03em}
+.checkout-title>p:last-child{font-size:15px}
+.checkout-section{padding:27px 28px}
+.checkout-section-heading h2{font:400 25px/1.1 var(--sans)}
+.checkout-section-heading p{font-size:13px}
+.field{font-size:13px}
+.field input,.field select,.field textarea{font-size:14px;height:48px}
+.delivery-note strong{font-size:13px}
+.delivery-note p,.terms-check{font-size:13px}
+.pay-button{font-size:13px;height:60px}
+.secure-note{font-size:13px}
+.payment-disclaimer{font-size:12px}
+.order-summary{padding:25px}
+.summary-heading h2{font:400 27px/1 var(--sans)}
+.summary-heading a{font-size:12px}
+.checkout-item-info h3{font:400 17px/1.2 var(--sans)}
+.checkout-item-info p{font-size:12px}
+.checkout-item-price,.summary-line,.summary-line strong{font-size:13px}
+.summary-total strong{font:500 23px var(--sans)}
+.summary-small,.summary-shipping-note{font-size:12px;line-height:1.7}
+.summary-shipping-note{padding:12px 13px;background:#f7f4ef;color:#6f675f;margin:12px 0}
+.delivery-method-note{font-size:13px;color:#6f675f;margin:0;line-height:1.65}
+.delivery-method-note a{color:var(--burgundy);text-decoration:underline;text-underline-offset:3px}
+.discount-entry>label{font-size:12px}
+.discount-entry input{font-size:13px;height:40px}
+.discount-entry button{font-size:11px}
+.discount-entry p{font-size:11px}
+.checkout-footer{font-size:12px}
+@media(max-width:700px){
+  .checkout-header{height:70px;padding:0 17px}
+  .checkout-wordmark{font-size:22px}
+  .back-to-shop{font-size:11px}
+  .checkout-main{width:calc(100% - 28px);padding:27px 0 48px}
+  .checkout-title h1{font-size:43px}
+  .checkout-title>p:last-child{font-size:14px}
+  .checkout-grid{display:flex;flex-direction:column;gap:0}
+  .checkout-form{display:contents}
+  .checkout-section:nth-of-type(1){order:1}
+  .checkout-section:nth-of-type(2){order:2}
+  .checkout-section:nth-of-type(3){order:3}
+  .checkout-error{order:4}
+  .order-summary{position:static;width:100%;order:5;margin:8px 0 12px;padding:19px 16px}
+  .pay-button{order:6}
+  .secure-note{order:7}
+  .payment-disclaimer{order:8}
+  .checkout-section{padding:20px 16px;margin-bottom:12px}
+  .checkout-section-heading h2{font-size:23px}
+  .checkout-section-heading p{font-size:12px}
+  .field{font-size:12px}
+  .field input,.field select,.field textarea{font-size:13px;height:45px}
+  .delivery-note strong{font-size:12px}
+  .delivery-note p,.terms-check{font-size:12px}
+  .summary-heading h2{font-size:25px}
+  .checkout-item-info h3{font-size:16px}
+  .checkout-item-info p{font-size:11px}
+  .summary-line,.summary-line strong{font-size:12px}
+  .summary-small,.summary-shipping-note{font-size:11px}
+  .pay-button{font-size:12px}
+  .secure-note{font-size:12px}
+  .payment-disclaimer{font-size:11px}
+}

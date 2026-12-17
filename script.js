@@ -17,7 +17,7 @@
     return [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
   };
   const getProduct = id => getProducts().find(product => product.id === id);
-  const getCart = () => readStore(CART_KEY, []);
+  const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
   const saveCart = cart => { writeStore(CART_KEY, cart); updateCartUI(); };
   const getWishlist = () => readStore(WISHLIST_KEY, []);
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -62,7 +62,7 @@
 
   function cardMarkup(product) {
     const image = product.images?.[0] || '';
-    const availability = product.availability === 'ready' ? 'Ready to dispatch' : product.availability === 'handmade' ? 'Made to order' : 'China pre-order';
+    const availability = product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
     const firstSize = product.sizes?.[0] || 'One size';
     const firstColour = product.colours?.[0] || '';
     const saved = getWishlist().includes(product.id);
@@ -88,14 +88,14 @@
       container.innerHTML = cart.map(line => {
         const product = getProduct(line.id);
         if (!product) return '';
-        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China pre-order · 70% deposit' : product.availability === 'handmade' ? 'Made to order · full payment' : 'Ready to dispatch'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(product.price * line.quantity)}</div></div>`;
+        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(product.price * line.quantity)}</div></div>`;
       }).join('');
     }
     const subtotal = cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0);
     const subtotalNode = document.getElementById('drawer-subtotal');
     if (subtotalNode) subtotalNode.textContent = money(subtotal);
     const checkout = document.getElementById('drawer-checkout');
-    if (checkout) checkout.style.opacity = cart.length ? '1' : '.45';
+    if (checkout) { checkout.style.opacity = cart.length ? '1' : '.45'; checkout.setAttribute('aria-disabled', cart.length ? 'false' : 'true'); checkout.style.pointerEvents = cart.length ? 'auto' : 'none'; }
     updateBagCount();
   }
 
@@ -107,7 +107,7 @@
     const cart = getCart();
     const chinaItems = cart.map(line => getProduct(line.id)).filter(item => item?.availability === 'china');
     if (product.availability === 'china' && chinaItems.some(item => item.preorderWindow !== product.preorderWindow)) {
-      showModal(`<p class="eyebrow">Pre-order timing</p><h2>Separate arrival windows</h2><p>This item has a different estimated arrival window from the China pre-orders already in your bag. Please place it as a separate order so the delivery timing stays clear.</p><a href="shop.html" class="button button-dark">Continue shopping</a>`);
+      showModal(`<p class="eyebrow">China order timing</p><h2>Separate arrival windows</h2><p>This item has a different estimated arrival window from the China orders already in your bag. Please place it as a separate order so the delivery timing stays clear.</p><a href="shop.html" class="button button-dark">Continue shopping</a>`);
       return;
     }
     const match = cart.find(line => line.id === id && line.size === size && line.colour === colour);
@@ -138,18 +138,20 @@
   function setupHeader() {
     const header = document.getElementById('site-header');
     if (!header) return;
+    const isHome = document.body.classList.contains('home-page');
     let previousY = window.scrollY;
     let ticking = false;
+    if (!isHome) header.classList.add('is-scrolled');
     window.addEventListener('scroll', () => {
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(() => {
         const currentY = window.scrollY;
-        if (currentY <= 24) {
+        if (isHome && currentY <= 24) {
           header.classList.remove('is-scrolled','is-hidden');
         } else {
           header.classList.add('is-scrolled');
-          if (currentY > previousY + 3 && currentY > 130) header.classList.add('is-hidden');
+          if (currentY > previousY + 3 && currentY > 105) header.classList.add('is-hidden');
           else if (currentY < previousY - 3) header.classList.remove('is-hidden');
         }
         previousY = currentY;
@@ -157,7 +159,6 @@
       });
     }, { passive:true });
   }
-
   function setupEvents() {
     document.getElementById('menu-toggle')?.addEventListener('click', () => {
       const drawer = document.getElementById('menu-drawer');
@@ -201,10 +202,13 @@
   }
 
   function renderHomeProducts() {
+    const all = getProducts();
     const container = document.getElementById('home-products');
-    if (container) container.innerHTML = getProducts().slice(0,4).map(cardMarkup).join('');
+    const featured = all.filter(product => product.featured).slice(0,4);
+    if (container) container.innerHTML = (featured.length ? featured : all.slice(0,4)).map(cardMarkup).join('');
     const bestsellers = document.getElementById('bestseller-products');
-    if (bestsellers) bestsellers.innerHTML = [...getProducts()].sort((a,b)=>(b.reviews||0)-(a.reviews||0)).slice(0,4).map(cardMarkup).join('');
+    const popular = all.filter(product => product.bestseller);
+    if (bestsellers) bestsellers.innerHTML = (popular.length ? popular : all.slice(4,8)).slice(0,4).map(cardMarkup).join('');
   }
 
   document.addEventListener('DOMContentLoaded', () => {
