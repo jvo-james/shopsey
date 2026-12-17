@@ -34,81 +34,12 @@
 .drawer-related-row small{font-size:10px;color:#847970;}
 @media(max-width:560px){.drawer-related-row{grid-template-columns:minmax(0,1fr) auto;}.drawer-related-row>.admin-small-action{grid-column:1/-1;width:100%;}}
 
-
-/* SHOP SEY | Refined admin record drawers */
-.admin-order-drawer{width:min(760px,100vw);background:#f7f4f0;border-left:1px solid #e7ddd5;box-shadow:-24px 0 70px rgba(37,24,20,.19)}
-.admin-drawer-head{padding:23px clamp(19px,3vw,32px);background:linear-gradient(115deg,#fff 0%,#fff 68%,#fbf4f3 100%);border-bottom:1px solid #e8ded6;box-shadow:0 5px 18px rgba(53,36,29,.035)}
-.admin-drawer-head .admin-kicker{font-size:9px;letter-spacing:.19em;color:#936d69;margin-bottom:7px}
-.admin-drawer-head h2{font-size:clamp(27px,4vw,36px);line-height:1.05;letter-spacing:-.02em;overflow-wrap:anywhere}
-.admin-icon-button{width:44px;height:44px;border-radius:50%;border-color:#e8ded7;box-shadow:0 3px 10px rgba(45,33,27,.06);transition:transform .18s ease,background .18s ease}
-.admin-icon-button:hover{background:#f8f0ef;transform:rotate(4deg)}
-.admin-drawer-body{padding:24px clamp(15px,3vw,30px) 58px;display:flex;flex-direction:column;gap:15px;scroll-behavior:smooth}
-.drawer-section{position:relative;background:#fff;border:1px solid #e9e0d9;border-radius:15px;padding:21px clamp(15px,2.5vw,23px);margin:0;box-shadow:0 7px 24px rgba(56,39,30,.045);overflow:hidden}
-.drawer-section:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#8b5260,#d7b79f);opacity:.7}
-.drawer-section-heading{align-items:center;padding-bottom:13px;margin-bottom:16px;border-bottom:1px solid #f0eae5}
-.drawer-section-heading h3{font-size:clamp(21px,2.5vw,25px);line-height:1.1;color:#392f2a}
-.drawer-section-heading>span{font-size:8px;line-height:1.5;letter-spacing:.1em;text-align:right}
-.drawer-customer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.drawer-detail{min-height:67px;padding:11px 13px;border:1px solid #eee8e2;border-radius:9px;background:linear-gradient(145deg,#fdfcfa,#f8f5f1);gap:6px;justify-content:center}
-.drawer-detail small{font-size:8px;letter-spacing:.13em;color:#938279}
-.drawer-detail strong{font-size:12px;line-height:1.55;color:#392f2b;font-weight:600}
-.drawer-detail.full{grid-column:1/-1;min-height:58px;background:#fbf8f5}
-.drawer-item{grid-template-columns:76px minmax(0,1fr) auto;gap:15px;padding:14px 0;border-bottom:1px solid #eee8e2}
-.drawer-item img{width:76px;height:94px;border-radius:7px;box-shadow:0 3px 12px rgba(30,20,15,.08)}
-.drawer-item-info strong{font-size:21px;line-height:1.1;color:#3b2e29}
-.drawer-item-info small{font-size:10px;line-height:1.7;color:#81746c}
-.drawer-item-price{font-size:12px;color:#6f1d32;font-weight:700}
-.drawer-totals{max-width:100%;padding:12px 15px;border-radius:10px;background:#f8f4f0}
-.drawer-total-line{font-size:11px;padding:8px 0;color:#71655e}
-.drawer-total-line.total{margin-top:7px;padding-top:13px;border-top:1px solid #e1d5cc;font-size:15px;color:#6f1d32}
-.drawer-status-form{gap:15px;padding:16px;border-radius:11px;background:#faf7f3;border:1px solid #eee6df}
-.drawer-status-form label{font-size:9px;letter-spacing:.12em;color:#786960;gap:8px}
-.drawer-status-form select,.drawer-status-form textarea,.drawer-status-form input[type=date],.drawer-status-form input[type=text]{border:1px solid #e4d9d0;border-radius:7px;background:#fff;padding:12px 13px;font:12px/1.5 var(--sans);color:#382f2a;min-height:44px;transition:border-color .18s,box-shadow .18s}
-.drawer-status-form textarea{min-height:108px;resize:vertical}
-.drawer-status-form select:focus,.drawer-status-form textarea:focus,.drawer-status-form input:focus{outline:0;border-color:#945b6a;box-shadow:0 0 0 3px rgba(111,29,50,.08)}
-.drawer-status-form button{width:100%;min-height:48px;border-radius:7px;font-size:9px;letter-spacing:.12em;box-shadow:0 6px 15px rgba(111,29,50,.14)}
-.drawer-timeline{position:relative;gap:0;padding-left:3px}
-.drawer-timeline li{position:relative;margin-left:8px;padding:0 0 20px 22px;border-left:1px solid #d8c6bd}
-.drawer-timeline li:last-child{border-left-color:transparent;padding-bottom:0}
-.drawer-timeline li:before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;left:-5px;top:2px;background:#8a4b5d;border:2px solid #f4e9e7;box-shadow:0 0 0 2px #fff}
-.drawer-timeline strong{font-size:12px;color:#433731;margin-bottom:4px}
-.drawer-timeline small{font-size:9px;color:#988980}
-.drawer-timeline p{font-size:11px;line-height:1.65;color:#75675e}
-.drawer-related-row{padding:14px 0;border-bottom:1px solid #eee7e1}
-.drawer-related-row strong{font-size:12px;color:#433731}
-.drawer-related-row small{font-size:10px;line-height:1.5}
-.drawer-related-row .admin-small-action{border-radius:5px;padding:8px 12px}
-.drawer-review-rating{display:flex;align-items:center;gap:13px;margin:0 0 16px;padding:15px 17px;background:linear-gradient(120deg,#faf4eb,#fffaf2);border:1px solid #efe3d1;border-radius:11px}
-.drawer-review-rating>strong{font:500 39px/1 var(--serif);color:#8d632a}
-.drawer-review-rating small{font-size:9px;color:#897968;margin-left:auto}
-.drawer-stars{font-size:16px;letter-spacing:3px}
-.drawer-review-feedback{margin-top:15px;padding:16px 18px;background:#faf7f3;border-radius:10px;border:1px solid #eee6df}
-.drawer-review-feedback>span{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#9b8172}
-.drawer-review-feedback p{margin:9px 0 0;font-size:13px;line-height:1.8;color:#4f433d;white-space:pre-wrap;overflow-wrap:anywhere}
-.drawer-review-actions{display:flex;justify-content:flex-end;margin-top:15px}
-.admin-small-action{border-radius:5px;padding:9px 12px;font-size:8px;transition:background .18s,border-color .18s,transform .18s}
-.admin-small-action:hover{background:#f8f1f0;border-color:#d8c3c4;transform:translateY(-1px)}
-.admin-small-action.danger{background:#fff8f7;border-color:#ead2cf;color:#a24f49}
-.admin-small-action.danger:hover{background:#f8e9e7;border-color:#dcb9b4}
-.admin-status{border-radius:30px;padding:5px 9px;font-size:8px;letter-spacing:.08em}
-@media(max-width:600px){
- .admin-order-drawer{width:100vw;border-left:0}
- .admin-drawer-head{padding:17px 16px}
- .admin-drawer-head h2{font-size:27px;max-width:calc(100vw - 90px)}
- .admin-drawer-body{padding:13px 11px 38px;gap:11px}
- .drawer-section{padding:17px 14px;border-radius:12px}
- .drawer-section-heading{align-items:flex-start}
- .drawer-section-heading h3{font-size:21px}
- .drawer-customer-grid{grid-template-columns:1fr 1fr;gap:8px}
- .drawer-detail{padding:10px;min-height:65px}
- .drawer-detail small{font-size:7px}
- .drawer-detail strong{font-size:11px}
- .drawer-item{grid-template-columns:63px minmax(0,1fr);gap:11px}
- .drawer-item img{width:63px;height:79px}
- .drawer-item-price{grid-column:2;justify-self:start;margin-top:-5px}
- .drawer-review-rating{gap:9px;padding:12px}
- .drawer-review-rating>strong{font-size:34px}
- .drawer-stars{font-size:13px;letter-spacing:1px}
- .drawer-review-rating small{font-size:8px}
- .drawer-status-form{padding:12px}
-}
+/* Review drawer: restrained styling that follows the existing SHOP SEY admin system. */
+.drawer-review-rating{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:0 0 15px;padding:0 0 13px;border-bottom:1px solid var(--admin-line);background:transparent;border-radius:0}
+.drawer-review-rating>strong{font:500 27px/1 var(--serif);color:var(--admin-burgundy)}
+.drawer-review-rating small{font-size:10px;color:var(--admin-muted);margin-left:0}
+.drawer-stars{font-size:17px;line-height:1;letter-spacing:2px;color:#b18a4c}
+.drawer-review-feedback{margin-top:13px;padding:0;background:transparent;border:0;border-radius:0}
+.drawer-review-feedback>span{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--admin-muted)}
+.drawer-review-feedback p{margin:7px 0 0;font-size:12px;line-height:1.7;color:var(--admin-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.drawer-review-actions{display:flex;justify-content:flex-end;margin-top:13px}
