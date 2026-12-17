@@ -1,0 +1,54 @@
+import { escapeHtml } from './http.mjs';
+const money = value => `GH₵${Number(value || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shell = (eyebrow, title, body) => `<!doctype html><html><body style="margin:0;background:#f5f1ed;font-family:Arial,sans-serif;color:#292320"><table width="100%" cellpadding="0" cellspacing="0" style="padding:28px 12px"><tr><td align="center"><table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff"><tr><td style="background:#6f1d32;color:#fff;padding:25px 30px;font-size:23px;letter-spacing:3px;font-weight:bold">SHOP SEY</td></tr><tr><td style="padding:34px 32px"><div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8b766b;font-weight:bold">${eyebrow}</div><h1 style="font-family:Georgia,serif;font-weight:normal;font-size:34px;line-height:1.1;margin:12px 0 20px">${title}</h1>${body}<p style="font-size:12px;line-height:1.7;color:#827970;border-top:1px solid #eee7e1;padding-top:18px;margin-top:30px">SHOP SEY · Wholesale & retail<br>WhatsApp: 024 900 1690 · TikTok: @ShopSey · Snapchat: seyr_am</p></td></tr></table></td></tr></table></body></html>`;
+const p = (value) => `<p style="font-size:14px;line-height:1.7;color:#655b55">${value}</p>`;
+export function orderRows(order) {
+  return (order.items || []).map(item => `<tr><td style="padding:11px 0;border-bottom:1px solid #eee7e1"><strong>${escapeHtml(item.name)}</strong><br><span style="font-size:12px;color:#837970">${escapeHtml(item.size || 'One size')} · ${escapeHtml(item.colour || 'Standard')} · Qty ${Number(item.quantity || 1)}</span></td><td align="right" style="padding:11px 0;border-bottom:1px solid #eee7e1">${money(Number(item.price || 0) * Number(item.quantity || 1))}</td></tr>`).join('');
+}
+export function customerOrderEmail(order) {
+  const body = `${p(`Hello ${escapeHtml(order.customer?.firstName || 'there')}, thank you for shopping with SHOP SEY. We have received your payment and your order is confirmed.`)}<div style="background:#f8f5f2;padding:16px 18px;margin:22px 0"><div style="font-size:11px;color:#897c72;text-transform:uppercase;letter-spacing:1.4px">Your order number</div><div style="font-size:24px;color:#6f1d32;font-weight:bold;margin-top:5px">${escapeHtml(order.orderNumber)}</div></div><table width="100%" cellpadding="0" cellspacing="0">${orderRows(order)}<tr><td style="padding:15px 0">Subtotal</td><td align="right">${money(order.subtotal)}</td></tr>${Number(order.discount||0)>0?`<tr><td style="padding:6px 0">Discount${order.discountCode?` (${escapeHtml(order.discountCode)})`:''}</td><td align="right">−${money(order.discount)}</td></tr>`:''}<tr><td style="padding:6px 0">Processing fee</td><td align="right">${money(order.processingFee)}</td></tr><tr><td style="padding:10px 0;font-weight:bold;border-top:1px solid #ddd">Paid</td><td align="right" style="font-weight:bold;border-top:1px solid #ddd">${money(order.amountPaid)}</td></tr></table>${p(`Delivery method: <strong>${escapeHtml(order.customer?.deliveryMethod || 'To be confirmed')}</strong><br>Delivery fees are not included in the product total and will be confirmed separately.`)}${p('You can check your order using the order number above and your checkout email on the SHOP SEY tracking page.')}`;
+  return { subject: `SHOP SEY order confirmed · ${order.orderNumber}`, html: shell('Payment received', 'Your order is confirmed.', body), text: `Your SHOP SEY order ${order.orderNumber} is confirmed. Amount paid: ${money(order.amountPaid)}.` };
+}
+export function adminOrderEmail(order) {
+  const body = `${p(`A new paid order has been received.`)}<h2 style="font-size:20px;color:#6f1d32">${escapeHtml(order.orderNumber)}</h2>${p(`<strong>${escapeHtml(order.customer?.firstName)} ${escapeHtml(order.customer?.lastName)}</strong><br>${escapeHtml(order.customer?.email)}<br>${escapeHtml(order.customer?.phone)}<br>${escapeHtml(order.customer?.country || 'Ghana')} · ${escapeHtml(order.customer?.city || '')} · ${escapeHtml(order.customer?.address || '')}`)}<table width="100%" cellpadding="0" cellspacing="0">${orderRows(order)}</table>${p(`<strong>Paid:</strong> ${money(order.amountPaid)}<br><strong>Delivery:</strong> ${escapeHtml(order.customer?.deliveryMethod || 'Not chosen')}`)}`;
+  return { subject: `New SHOP SEY order · ${order.orderNumber}`, html: shell('New paid order', 'A customer has placed an order.', body), text: `${order.orderNumber} · ${order.customer?.firstName} ${order.customer?.lastName} · ${money(order.amountPaid)}` };
+}
+export function contactCustomerEmail(message) {
+  const body = `${p(`Hello ${escapeHtml(message.name)}, thank you for contacting SHOP SEY. We have received your message and will get back to you as soon as we can.`)}<div style="background:#f8f5f2;padding:16px">${p(`<strong>Subject:</strong> ${escapeHtml(message.subject)}`)}${p(escapeHtml(message.message).replace(/\n/g,'<br>'))}</div>`;
+  return { subject: 'We received your message · SHOP SEY', html: shell('Message received', 'Thanks for getting in touch.', body), text: `We received your message: ${message.subject}.` };
+}
+export function contactAdminEmail(message) {
+  const body = `${p(`A new website enquiry was received.`)}${p(`<strong>${escapeHtml(message.name)}</strong><br>${escapeHtml(message.email)}<br>${escapeHtml(message.phone || 'No phone number')}<br>Order: ${escapeHtml(message.orderNumber || 'Not provided')}`)}${p(`<strong>${escapeHtml(message.subject)}</strong><br>${escapeHtml(message.message).replace(/\n/g,'<br>')}`)}`;
+  return { subject: `Website enquiry · ${message.subject}`, html: shell('New customer message', 'A customer has written to SHOP SEY.', body), text: `${message.name} (${message.email}): ${message.message}` };
+}
+export function orderStatusEmail(order, status, note = '') {
+  const body = `${p(`Hello ${escapeHtml(order.customer?.firstName || 'there')}, there is an update on your SHOP SEY order.`)}<div style="background:#f8f5f2;padding:17px 18px;margin:20px 0"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#8a7c72">${escapeHtml(order.orderNumber)}</div><div style="font-size:22px;font-weight:bold;color:#6f1d32;margin-top:6px">${escapeHtml(status)}</div></div>${note ? p(escapeHtml(note)) : ''}${p('For any questions about delivery, contact us on WhatsApp at 024 900 1690.')}`;
+  return { subject: `Your SHOP SEY order update · ${order.orderNumber}`, html: shell('Order update', 'Your order status has changed.', body), text: `${order.orderNumber}: ${status}. ${note}` };
+}
+
+export function accountWelcomeEmail(customer) {
+  const body = `${p(`Hello ${escapeHtml(customer.firstName || 'there')}, your SHOP SEY account is ready. You can now sign in to view orders placed while using this email address.`)}${p('Guest checkout is always available too. For guest purchases, use the order number and checkout email on the tracking page.')}`;
+  return { subject: 'Welcome to SHOP SEY', html: shell('Your account is ready', 'Welcome to SHOP SEY.', body), text: 'Your SHOP SEY account is ready. Sign in to see orders placed with this account.' };
+}
+
+export function newsletterWelcomeEmail(email) {
+  const body = `${p('Thank you for signing up to hear from SHOP SEY. We will send occasional notes about new arrivals, restocks and special offers.')}${p('In the meantime, take a look through the latest collection.')}`;
+  return { subject: 'Welcome to SHOP SEY', html: shell('A note from SHOP SEY', 'You are on the list.', body), text: `You are subscribed to SHOP SEY updates at ${email}.` };
+}
+export function paymentFailedEmail(pending) {
+  const body = `${p(`Hello ${escapeHtml(pending.customer?.firstName || 'there')}, the payment for your attempted SHOP SEY order was not completed.`)}${p('Your shopping bag has not been cleared. You can return to the shop and try again. If you believe this is an error, contact us on WhatsApp.')}`;
+  return { subject: 'Payment was not completed · SHOP SEY', html: shell('Payment update', 'Your payment was not completed.', body), text: 'Your payment was not completed. Please try again.' };
+}
+export function lowStockEmail(product) {
+  const body = `${p(`The stock level for <strong>${escapeHtml(product.name)}</strong> is now ${Number(product.stock || 0)}.`)}${p('Review the product in the SHOP SEY admin dashboard.')}`;
+  return { subject: `Low stock alert · ${product.name}`, html: shell('Inventory alert', 'A product is running low.', body), text: `${product.name} has ${product.stock} units left.` };
+}
+export function refundEmail(order, amount) {
+  const body = `${p(`A refund has been recorded for order ${escapeHtml(order.orderNumber)}.`)}${p(`Refund amount: <strong>${money(amount)}</strong>. Please allow the processing time shown by your payment provider for the funds to return.`)}`;
+  return { subject: `Refund update · ${order.orderNumber}`, html: shell('Refund update', 'A refund has been processed.', body), text: `Refund of ${money(amount)} processed for ${order.orderNumber}.` };
+}
+
+export function refundFailedEmail(order, reason = '') {
+  const body = `${p(`Hello ${escapeHtml(order.customer?.firstName || 'there')}, the payment provider could not complete the refund for your SHOP SEY order ${escapeHtml(order.orderNumber)} yet.`)}${reason ? p(`Update from the payment provider: ${escapeHtml(reason)}`) : ''}${p('Our team has been notified and will review the refund status. Please contact SHOP SEY on WhatsApp if you need an update.')}`;
+  return { subject: `Refund update · ${order.orderNumber}`, html: shell('Refund update', 'Your refund needs attention.', body), text: `The refund for ${order.orderNumber} could not be completed yet. SHOP SEY has been notified.` };
+}
