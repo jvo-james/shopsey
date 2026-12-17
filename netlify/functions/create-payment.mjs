@@ -11,13 +11,11 @@ export async function handler(event) {
     if (!db) return json(503, { error: 'Firebase is not connected yet. Add the Firebase Admin variables in Netlify and redeploy.' });
     if (!process.env.PAYSTACK_SECRET_KEY) return json(503, { error: 'Paystack is not connected yet. Add the Paystack secret key in Netlify.' });
     const body = parseBody(event);
-    let customerUid = null;
+    let authenticatedCustomer = null;
     const authorization = event.headers?.authorization || event.headers?.Authorization || '';
     if (authorization.startsWith('Bearer ')) {
       if (!auth) throw Object.assign(new Error('Customer sign-in is not available yet.'), { statusCode: 503 });
-      const decoded = await auth.verifyIdToken(authorization.slice(7));
-      if (decoded.email && String(decoded.email).toLowerCase() !== String(body.customer?.email || '').trim().toLowerCase()) throw new Error('Please use the same email address as your SHOP SEY account.');
-      customerUid = decoded.uid;
+      authenticatedCustomer = await auth.verifyIdToken(authorization.slice(7));
     }
 
     const customer = {
@@ -36,6 +34,11 @@ export async function handler(event) {
       notes: text(body.customer?.notes, 1200)
     };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new Error('Enter a valid email address.');
+    // Any valid contact email is accepted. Associate the order with a Firebase customer
+    // account only when the signed-in account email is the same as the checkout email.
+    const customerUid = authenticatedCustomer?.email && String(authenticatedCustomer.email).trim().toLowerCase() === customer.email
+      ? authenticatedCustomer.uid
+      : null;
     const isAccra = customer.region.toLowerCase() === 'greater accra';
     if (isAccra && customer.deliveryMethod !== 'Dispatch') throw new Error('For addresses in Greater Accra, choose Accra dispatch.');
     if (!isAccra && !['Delivery company','Outside Accra delivery companies','Bus delivery'].includes(customer.deliveryMethod)) throw new Error('For addresses outside Greater Accra, choose a delivery company or Bus delivery.');
