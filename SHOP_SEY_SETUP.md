@@ -5,11 +5,11 @@ This is a targeted patch built on the last approved SHOP SEY storefront. Existin
 ## What is added
 
 - `contact.html`: contact form that saves messages to Firestore and sends acknowledgement and admin notification emails.
-- `admin.html`: password-protected dashboard for analytics, order drawer, bulk order status changes, transactions, product/inventory management, Cloudinary image uploads, discounts, delivery settings, customer records, messages and newsletter subscribers.
+- `admin.html`: password-protected dashboard for analytics, order drawer, bulk order status changes, transactions, product/inventory management, Cloudflare R2 image uploads, discounts, delivery settings, customer records, messages and newsletter subscribers.
 - `confirmation.html`: verifies the payment server-side before showing the receipt.
 - `tracking.js`: track orders using the `SEY-0000001` order number and the checkout email.
 - Firebase customer sign-in, account creation, password reset and private order history.
-- Netlify functions for Paystack initialization, verification and webhooks, Cloudinary signing, Resend email events, newsletter, contact messages, delivery settings and order lookup.
+- Netlify functions for Paystack initialization, verification and webhooks, Cloudflare R2 upload signing, Resend email events, newsletter, contact messages, delivery settings and order lookup.
 
 ## Firebase
 
@@ -37,15 +37,17 @@ Add these in Site configuration → Environment variables and redeploy. Do not p
 | `PAYSTACK_WEBHOOK_SECRET` | Optional timestamped webhook signing secret, only if one is provided to your integration |
 | `PROCESSING_FEE_RATE` | `0.0295` (default) |
 | `SITE_URL` | Canonical public HTTPS URL |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| `R2_ENDPOINT` | S3 endpoint shown by Cloudflare, e.g. `https://ACCOUNT_ID.r2.cloudflarestorage.com` |
+| `R2_ACCESS_KEY_ID` | R2 S3 Access Key ID |
+| `R2_SECRET_ACCESS_KEY` | R2 S3 Secret Access Key |
+| `R2_BUCKET_NAME` | `shopsey-products` |
+| `R2_PUBLIC_BASE_URL` | Public bucket URL or production custom image domain, with no trailing slash |
 | `RESEND_API_KEY` | Resend API key |
 | `SHOPSEY_FROM_EMAIL` | Verified sender, e.g. `SHOP SEY <orders@yourdomain.com>` |
 | `SHOPSEY_REPLY_TO` | Optional reply-to address |
 | `SHOPSEY_ADMIN_EMAIL` | Store admin notification email |
 
-Never add `FIREBASE_PRIVATE_KEY`, `PAYSTACK_SECRET_KEY`, `CLOUDINARY_API_SECRET` or `RESEND_API_KEY` to frontend files.
+Never add `FIREBASE_PRIVATE_KEY`, `PAYSTACK_SECRET_KEY`, `R2_SECRET_ACCESS_KEY` or `RESEND_API_KEY` to frontend files.
 
 ## Paystack
 
@@ -57,9 +59,17 @@ Never add `FIREBASE_PRIVATE_KEY`, `PAYSTACK_SECRET_KEY`, `CLOUDINARY_API_SECRET`
 
 The Paystack secret key is server-side only. A browser redirect alone cannot mark an order as paid.
 
-## Cloudinary
+## Cloudflare R2 image storage
 
-Add the Cloudinary cloud name, API key and API secret to Netlify. Admin product image uploads request a short-lived signature from the server and then upload directly to Cloudinary. The API secret is not sent to the browser. Product video URLs can be stored in the product form; direct video-file upload is not part of this patch.
+1. Create an R2 Standard bucket named `shopsey-products`.
+2. Create an Account API token with Object Read & Write access restricted to this bucket. For the S3-compatible upload flow, use the **Access Key ID**, **Secret Access Key** and **S3 API endpoint**. The separate Cloudflare API token value is not used by this S3 upload integration.
+3. Add `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` and `R2_PUBLIC_BASE_URL` to Netlify. Do not put the Access Key ID or Secret Access Key in browser code.
+4. Enable public access for object reads using either the R2 development URL for testing or, preferably, a custom domain for production. Do not enable public writes.
+5. Configure bucket CORS in Bucket → Settings → CORS Policy. Use the dashboard-format JSON array in `R2_CORS_POLICY.json`, replacing both example origins with your actual Netlify site and custom website origins. It permits `PUT`, `GET` and `HEAD`, allows the `Content-Type` request header and exposes `ETag`. Add your Netlify deploy-preview origin if you use preview deployments.
+6. Redeploy the Netlify site. The admin dashboard requests a short-lived presigned PUT URL from a protected Netlify Function, then uploads the image directly from the browser to R2. Credentials remain server-side. Uploads are limited to 12 MB per image and supported image formats are JPG, PNG, WebP, AVIF and GIF.
+7. Product image URLs are stored in Firestore. Removing a URL from a product removes it from the product record; the object remains in R2 until separately deleted, avoiding accidental deletion if an image is reused by another product.
+
+For production, use a custom domain connected directly to the R2 bucket. Cloudflare's `r2.dev` URL is intended for development and is rate-limited. Product video URLs can still be stored in the product form; direct video-file upload is not part of this patch.
 
 ## Resend email templates
 
@@ -79,7 +89,7 @@ Custom-made estimates are 5–7 working days. China orders are estimated at 4–
 - Sign in to `/admin.html`, check the sample catalogue and replace every sample product, price, image and stock count.
 - Set dispatch days and delivery fees in Admin → Delivery & store.
 - Configure Paystack webhook and test paid, failed and refunded transactions.
-- Test Cloudinary image upload and all Resend email types.
+- Test Cloudflare R2 image upload and all Resend email types.
 - Test contact form, newsletter, account registration, order tracking and a full mobile checkout.
 
 This patch supplies the code and templates. It cannot connect to merchant accounts or accept live payments until those external accounts and keys are configured.

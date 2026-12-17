@@ -228,7 +228,7 @@ function productModal(product=null) {
     <label>Colours<input name="colours" value="${safe((product?.colours||[]).join(', '))}" placeholder="Black, Cream"></label>
     <label class="full">Description<textarea name="description" required>${safe(product?.description||'')}</textarea></label>
     <label class="full">Image URLs<textarea name="images" placeholder="One image URL per line">${safe((product?.images||[]).join('\n'))}</textarea></label>
-    <div class="admin-image-upload full"><label>Upload product images<input type="file" name="imageFiles" id="product-image-files" accept="image/*" multiple></label><small>Files are uploaded securely to Cloudinary. Uploaded links are added to the image list above.</small></div>
+    <div class="admin-image-upload full"><label>Upload product images<input type="file" name="imageFiles" id="product-image-files" accept="image/*" multiple></label><small>Images are uploaded securely to SHOP SEY storage. Uploaded links are added to the image list above.</small></div>
     <label class="full">Product video URL (optional)<input name="videoUrl" value="${safe(product?.videoUrl||'')}" placeholder="https://…"></label>
     <label>Custom delivery information<input name="delivery" value="${safe(product?.delivery||'')}" placeholder="Optional product note"></label>
     <label>Low stock alert at<input name="lowStockThreshold" type="number" min="0" value="${safe(product?.lowStockThreshold??3)}"></label>
@@ -242,14 +242,15 @@ function productModal(product=null) {
 }
 function closeProductModal(){ $('product-modal-backdrop').classList.remove('active'); }
 async function uploadImages(files) {
-  const token=await getAuthToken();
-  const signed=await fetch('/.netlify/functions/cloudinary-signature',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({})});
-  const config=await signed.json();if(!signed.ok)throw new Error(config.error||'Cloudinary signing failed.');
   const urls=[];
+  const allowedTypes=new Set(['image/jpeg','image/png','image/webp','image/avif','image/gif']);
   for(const file of files){
-    const form=new FormData();form.append('file',file);form.append('api_key',config.apiKey);form.append('timestamp',String(config.timestamp));form.append('folder',config.folder);form.append('signature',config.signature);
-    const response=await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,{method:'POST',body:form});
-    const payload=await response.json();if(!response.ok)throw new Error(payload.error?.message||'An image could not be uploaded.');urls.push(payload.secure_url);
+    if(!allowedTypes.has(file.type))throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    if(file.size>12*1024*1024)throw new Error(`${file.name}: image must be 12 MB or smaller.`);
+    const config=await api('r2-upload-url',{fileName:file.name,contentType:file.type,size:file.size});
+    const response=await fetch(config.uploadUrl,{method:'PUT',headers:{'Content-Type':file.type},body:file});
+    if(!response.ok)throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
+    urls.push(config.publicUrl);
   }
   return urls;
 }

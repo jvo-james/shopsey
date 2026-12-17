@@ -8,3 +8,6 @@ New pages: contact.html, confirmation.html, admin.html.
 Backend: netlify/functions/, netlify/lib/, firestore.rules, netlify.toml and package.json.
 
 Follow SHOP_SEY_SETUP.md before taking real payments. The patch does not contain account keys.
+
+
+Cloudflare R2 follow-up: replace the matching files in this patch, install dependencies with `npm install`, and set the R2 variables in Netlify. Remove the obsolete `netlify/functions/cloudinary-signature.mjs` file from your deployed project after confirming R2 uploads work. See the R2 section in SHOP_SEY_SETUP.md.
