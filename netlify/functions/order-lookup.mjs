@@ -39,7 +39,9 @@ export async function handler(event) {
     return json(200, { order: {
       orderNumber: data.orderNumber, orderStatus: data.orderStatus, paymentStatus: data.paymentStatus,
       items: (data.items || []).map(item => ({ name: item.name, image: item.image, size: item.size, colour: item.colour, quantity: item.quantity })),
-      deliveryMethod: data.customer?.deliveryMethod || '', city: data.customer?.city || '', country: data.customer?.country || 'Ghana',
+      deliveryMethod: data.customer?.deliveryMethod || '', deliveryDestination: data.customer?.deliveryDestination || '', city: data.customer?.city || '', country: data.customer?.country || 'Ghana',
+      currentLocation: data.currentLocation || '', trackingStage: data.trackingStage || data.orderStatus || 'Order received',
+      estimatedDeliveryFrom: data.estimatedDeliveryFrom || '', estimatedDeliveryTo: data.estimatedDeliveryTo || '',
       statusHistory: data.statusHistory || [], createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : null
     } });
   } catch (error) { return fail(error, 400); }
