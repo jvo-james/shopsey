@@ -22,8 +22,8 @@ export async function handler(event) {
     const validDate = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
     if (!validDate(dateFrom) || !validDate(dateTo)) throw new Error('Enter estimated delivery dates using the date fields.');
     if (dateFrom && dateTo && dateTo < dateFrom) throw new Error('The estimated delivery end date cannot be earlier than the start date.');
-    const event = { status, note, location: currentLocation, estimatedDeliveryFrom: dateFrom, estimatedDeliveryTo: dateTo, at: new Date().toISOString() };
-    await ref.update({ orderStatus: status, trackingStage: status, currentLocation, estimatedDeliveryFrom: dateFrom, estimatedDeliveryTo: dateTo, trackingUpdatedAt: FieldValue.serverTimestamp(), statusUpdatedAt: FieldValue.serverTimestamp(), statusHistory: FieldValue.arrayUnion(event) });
+    const statusHistoryEntry = { status, note, location: currentLocation, estimatedDeliveryFrom: dateFrom, estimatedDeliveryTo: dateTo, at: new Date().toISOString() };
+    await ref.update({ orderStatus: status, trackingStage: status, currentLocation, estimatedDeliveryFrom: dateFrom, estimatedDeliveryTo: dateTo, trackingUpdatedAt: FieldValue.serverTimestamp(), statusUpdatedAt: FieldValue.serverTimestamp(), statusHistory: FieldValue.arrayUnion(statusHistoryEntry) });
     const updated = { ...order, orderStatus: status, trackingStage: status, currentLocation, estimatedDeliveryFrom: dateFrom, estimatedDeliveryTo: dateTo };
     const template = orderStatusEmail(updated, status, note);
     await sendEmail({ to: order.customer?.email, ...template, eventKey: `status-${reference}-${Date.now()}` }).catch(error => console.error('Order status email failed:', error.message));
