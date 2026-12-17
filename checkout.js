@@ -16,6 +16,33 @@
   let totals = { subtotal:0, discount:0, discountedSubtotal:0, fee:0, dueToday:0 };
   let activeDiscount = null;
 
+
+  function accraTodayUtc() {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Africa/Accra', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
+    const value = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return new Date(Date.UTC(Number(value.year), Number(value.month)-1, Number(value.day), 12));
+  }
+  function addWeekdays(fromDate, count) {
+    const date = new Date(fromDate.getTime());
+    let added = 0;
+    while (added < count) {
+      date.setUTCDate(date.getUTCDate() + 1);
+      const day = date.getUTCDay();
+      const isChristmasDay = date.getUTCMonth() === 11 && date.getUTCDate() === 25;
+      if (day !== 0 && day !== 6 && !isChristmasDay) added += 1;
+    }
+    return date;
+  }
+  function formatAccraDate(date) {
+    return new Intl.DateTimeFormat('en-GH', { timeZone:'UTC', weekday:'short', day:'numeric', month:'short', year:'numeric' }).format(date);
+  }
+  function customMadeDateWindow() {
+    const today = accraTodayUtc();
+    const earliest = addWeekdays(today, 5);
+    const latest = addWeekdays(today, 7);
+    return `${formatAccraDate(earliest)} – ${formatAccraDate(latest)}`;
+  }
+
   function calculate() {
     totals = { subtotal:0, discount:0, discountedSubtotal:0, fee:0, dueToday:0 };
     cart.forEach(line=>{const product=productFor(line.id);if(product)totals.subtotal+=Number(product.price||0)*Number(line.quantity||1);});
@@ -49,9 +76,9 @@
     const groups={ready:[],handmade:[],china:[]};
     cart.forEach(line=>{const p=productFor(line.id);if(p&&groups[p.availability])groups[p.availability].push(p.name);});
     const notes=[];
-    if(groups.ready.length)notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>In-stock items are dispatched on SHOP SEY delivery days. For Yango or another delivery method, contact us on WhatsApp.</p></div></div>`);
-    if(groups.handmade.length)notes.push(`<div class="delivery-note"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p>Estimated preparation and delivery: 5–7 working days, depending on quantity. Full payment is required.</p></div></div>`);
-    if(groups.china.length)notes.push(`<div class="delivery-note"><i class="fa-solid fa-globe"></i><div><strong>China order</strong><p>Estimated delivery: 4–6 weeks after the items have been shipped from China. Full payment is required.</p></div></div>`);
+    if(groups.ready.length)notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>These pieces will be sent out on the next SHOP SEY dispatch day. For Yango or another delivery method, contact us on WhatsApp.</p></div></div>`);
+    if(groups.handmade.length)notes.push(`<div class="delivery-note delivery-note-dated"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p class="delivery-date-label">Estimated delivery</p><strong class="delivery-date-range">${customMadeDateWindow()}</strong><p>Dates are calculated from today and skip weekends. Public holidays and larger quantities may affect the final delivery date. Full payment is required.</p></div></div>`);
+    if(groups.china.length)notes.push(`<div class="delivery-note"><i class="fa-solid fa-globe"></i><div><strong>China order</strong><p>Expected 4–6 weeks after the shipment leaves China. An exact calendar window will be shared once the shipping date is confirmed. Full payment is required.</p></div></div>`);
     $('delivery-summary').innerHTML=notes.join('');
     $('pay-button').disabled=false;
   }

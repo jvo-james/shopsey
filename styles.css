@@ -262,3 +262,8 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .home-delivery-bottom .plain-link{font-size:10px}
   .home-delivery-price-note{font-size:10px}
 }
+
+
+/* Header breakpoint: desktop uses the full category navigation. */
+.site-header .menu-toggle{display:none!important}
+@media(max-width:760px){.site-header .menu-toggle{display:flex!important}}

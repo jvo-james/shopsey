@@ -4,7 +4,7 @@ window.SHOPSEY_PRODUCTS = [
     "id": "black-column-dress",
     "name": "Black Column Dress",
     "category": "Dresses",
-    "price": 620,
+    "price": 545,
     "description": "A clean, close-fitting shape with a little stretch and a long line. Easy to dress up with heels or keep simple with flats.",
     "images": [
       "images/women-01-front.webp",
@@ -29,13 +29,14 @@ window.SHOPSEY_PRODUCTS = [
     "reviews": 0,
     "featured": true,
     "bestseller": true,
-    "preorderWindow": "2027-01-a"
+    "preorderWindow": "2027-01-a",
+    "oldPrice": 620
   },
   {
     "id": "satin-evening-dress",
     "name": "Satin Evening Dress",
     "category": "Dresses",
-    "price": 585,
+    "price": 499,
     "description": "A softly draped satin look with a simple neckline and an easy, flowing finish. Made individually for your size.",
     "images": [
       "images/women-03-front.webp",
@@ -59,7 +60,8 @@ window.SHOPSEY_PRODUCTS = [
     "reviews": 0,
     "featured": true,
     "bestseller": false,
-    "preorderWindow": "2027-01-a"
+    "preorderWindow": "2027-01-a",
+    "oldPrice": 585
   },
   {
     "id": "cotton-shirt-dress",
@@ -96,7 +98,7 @@ window.SHOPSEY_PRODUCTS = [
     "id": "blue-everyday-shirt",
     "name": "Blue Everyday Shirt",
     "category": "Tops",
-    "price": 325,
+    "price": 285,
     "description": "A relaxed shirt in a soft blue shade. Wear it tucked into trousers or open over a simple top.",
     "images": [
       "images/women-04-front.webp",
@@ -121,7 +123,8 @@ window.SHOPSEY_PRODUCTS = [
     "reviews": 0,
     "featured": true,
     "bestseller": true,
-    "preorderWindow": "2027-01-a"
+    "preorderWindow": "2027-01-a",
+    "oldPrice": 325
   },
   {
     "id": "silver-evening-top",
@@ -283,7 +286,7 @@ window.SHOPSEY_PRODUCTS = [
     "id": "black-top-handle-bag",
     "name": "Black Top-Handle Bag",
     "category": "Bags",
-    "price": 540,
+    "price": 475,
     "description": "A structured black bag with a top handle and a neat everyday shape. Room for the things you carry most.",
     "images": [
       "images/bags-01-front.webp",
@@ -305,7 +308,8 @@ window.SHOPSEY_PRODUCTS = [
     "reviews": 0,
     "featured": true,
     "bestseller": true,
-    "preorderWindow": "2027-01-a"
+    "preorderWindow": "2027-01-a",
+    "oldPrice": 540
   },
   {
     "id": "ivory-shoulder-bag",
@@ -420,7 +424,7 @@ window.SHOPSEY_PRODUCTS = [
     "id": "lip-colour-set",
     "name": "Lip Colour Set",
     "category": "Essentials",
-    "price": 95,
+    "price": 79,
     "description": "A compact lip colour set to keep in your bag for quick touch-ups.",
     "images": [
       "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=1200&q=85",
@@ -440,6 +444,7 @@ window.SHOPSEY_PRODUCTS = [
     "reviews": 0,
     "featured": true,
     "bestseller": false,
-    "preorderWindow": "2027-01-a"
+    "preorderWindow": "2027-01-a",
+    "oldPrice": 95
   }
 ];

@@ -79,3 +79,30 @@
   .secure-note{font-size:12px}
   .payment-disclaimer{font-size:11px}
 }
+
+
+/* Checkout refinements */
+.checkout-wordmark:before{content:none!important;display:none!important}
+.field textarea{min-height:112px;line-height:1.6}
+@media(max-width:700px){
+  .checkout-grid{display:block!important;width:100%}
+  .checkout-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;width:100%;min-width:0}
+  .checkout-form>.checkout-section{grid-column:1!important;width:100%!important;min-width:0;align-self:stretch;padding:22px 18px;margin:0 0 13px}
+  .checkout-form>.checkout-section:nth-of-type(1){grid-row:1!important}
+  .checkout-form>.checkout-section:nth-of-type(2){grid-row:2!important}
+  .checkout-form>.checkout-section:nth-of-type(3){grid-row:3!important}
+  .checkout-form>.order-summary{grid-column:1!important;grid-row:4!important;width:100%!important;min-width:0;margin:8px 0 14px;padding:21px 18px;position:static}
+  .checkout-form>.checkout-error{grid-column:1!important;grid-row:5!important}
+  .checkout-form>.pay-button{grid-column:1!important;grid-row:6!important;width:100%}
+  .checkout-form>.secure-note{grid-column:1!important;grid-row:7!important}
+  .checkout-form>.payment-disclaimer{grid-column:1!important;grid-row:8!important}
+  .checkout-form>.checkout-section .form-grid{width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .checkout-form>.checkout-section .full-field{grid-column:1/-1}
+  .checkout-form>.checkout-section:nth-of-type(1),.checkout-form>.checkout-section:nth-of-type(2){box-sizing:border-box}
+  .checkout-form .field textarea{height:120px;min-height:120px;padding:13px 14px;font-size:14px}
+}
+
+.delivery-note-dated{background:#f5f0eb;border:1px solid #e7ddd4;padding:16px 17px}
+.delivery-date-label{margin:8px 0 2px!important;color:#84766e!important;font-size:10px!important;letter-spacing:.13em;text-transform:uppercase}
+.delivery-date-range{display:block!important;color:var(--burgundy);font-size:18px!important;line-height:1.35;margin:0 0 7px;font-weight:600}
+@media(max-width:700px){.delivery-note-dated{padding:15px 13px}.delivery-date-range{font-size:16px!important}.checkout-error:empty{min-height:0;margin:0}}

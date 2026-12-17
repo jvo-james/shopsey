@@ -12,3 +12,16 @@
 .history-order-meta,.history-order-items{line-height:1.7}
 .information-contact p{font-size:14px}
 @media(max-width:760px){.information-section p{font-size:13px}.account-note{font-size:13px!important}.tracking-card>p:not(.eyebrow){font-size:14px}.information-section h2{font-size:24px}}
+
+
+/* Account and order lookup fields */
+.account-card .field,.tracking-form .field{display:flex;flex-direction:column;gap:8px;color:#514943;font-size:13px;font-weight:600;letter-spacing:.015em;text-align:left}
+.account-card .field input,.tracking-form .field input{width:100%;height:54px;padding:0 15px;border:1px solid #ded6cf;background:#fff;color:#211b18;font:400 15px/1.3 var(--sans);border-radius:2px;outline:none;box-shadow:0 1px 2px rgba(35,25,20,.025);transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.account-card .field input::placeholder,.tracking-form .field input::placeholder{color:#a69c95}
+.account-card .field input:focus,.tracking-form .field input:focus{border-color:var(--burgundy);box-shadow:0 0 0 3px rgba(111,29,50,.09);background:#fff}
+.tracking-card{box-shadow:0 18px 55px rgba(54,39,31,.055);border-color:#e8e0d9}
+.tracking-card h1{margin-bottom:12px}
+.tracking-form{gap:18px}
+.tracking-form .button{min-height:54px;font-size:12px;letter-spacing:.12em}
+.account-card .button{min-height:53px;font-size:12px}
+@media(max-width:760px){.tracking-card{width:100%;padding:31px 22px}.tracking-form .field,.account-card .field{font-size:13px}.tracking-form .field input,.account-card .field input{height:52px;font-size:15px}}

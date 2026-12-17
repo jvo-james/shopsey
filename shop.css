@@ -45,3 +45,10 @@
   .shop-products-area .product-card-meta{font-size:10px}
   .shop-products-area .product-card-bottom .availability-text{font-size:10px}
 }
+
+
+/* Sale prices: quiet markdown, clear current price. */
+.product-card-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:9px;line-height:1.35}
+.product-card-price s{color:#a79d95;font-size:.88em;font-weight:400;text-decoration-thickness:1px;text-decoration-color:#a79d95}
+.product-card-current-price{color:#5b1a2b;font-weight:650}
+.product-card-price.is-sale .product-card-current-price{color:var(--burgundy)}

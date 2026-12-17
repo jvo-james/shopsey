@@ -74,3 +74,8 @@
   .related-section .product-card-meta{font-size:10px}
   .related-section .availability-text{font-size:10px}
 }
+
+
+.product-price{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
+.product-old-price{color:#a79d95;font-size:.78em;font-weight:400;text-decoration-thickness:1px;text-decoration-color:#a79d95}
+.product-current-price{color:var(--burgundy);font-weight:600}
