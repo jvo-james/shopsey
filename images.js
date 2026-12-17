@@ -1,5 +1,8 @@
 /* SHOP SEY central image registry. Replace image paths here to update images site-wide. */
 window.SHOPSEY_IMAGES = {
+  "brandLogo": "images/shopsey-logo.webp",
+  "brandSocialCard": "images/shopsey-social.jpg",
+  "brandFavicon": "images/shopsey-favicon.png",
   "homeHero": "https://images.unsplash.com/photo-1776273920158-510b171e936f?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400",
   "editorialBackground": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1400&q=86",
   "categoryDressesBackground": "https://images.unsplash.com/photo-1566206091558-7f218b696731?auto=format&fit=crop&w=900&q=82",
@@ -17,7 +20,6 @@ window.SHOPSEY_IMAGES = {
   "categoryBags": "images/bags-04-front.webp",
   "categoryEssentials": "images/j1.jpg",
   "homeBag": "images/bags-01-front.webp",
-  "checkoutSeal": "images/shopsey-seal.svg",
   "fallbackFashion": "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80",
   "catalog": {
     "black-column-dress": [

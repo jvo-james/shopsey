@@ -1,20 +1,21 @@
-SHOP SEY PATCH INSTALLATION
+SHOP SEY TARGETED LOGO, VIDEO AND CATALOGUE PATCH
 
-This is an incremental patch for the current SHOP SEY repository. Extract it into the existing project root and overwrite matching files. It is not a replacement storefront.
+1. Extract this ZIP into the root of the current SHOP SEY repository.
+2. Replace matching files when prompted. Keep all existing folders and images.
+3. Before deployment, replace YOUR-SHOPSEY-DOMAIN in the Open Graph and Twitter image URLs inside the customer-facing HTML files with the actual public host, for example your-shop.netlify.app. Do not include https:// in place of the placeholder; the metadata already includes it.
+4. Commit and redeploy through Netlify.
 
-1. Keep the existing images/ folder and all existing environment variables.
-2. Add the new Netlify function files under netlify/functions and new helpers under netlify/lib exactly as packaged.
-3. Keep the Cloudflare R2 variables already configured in Netlify: R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME and R2_PUBLIC_BASE_URL.
-4. Keep Firebase Admin and web configuration variables, PAYSTACK_SECRET_KEY, SITE_URL, RESEND_API_KEY and SHOPSEY_FROM_EMAIL configured.
-5. Publish the included firestore.rules in Firebase Console (Firestore Database > Rules) before using the Reviews tab.
-6. Deploy the site and Netlify Functions. Run npm run check:functions locally before deployment.
-7. Test: open a newly added product from the storefront, sign in to /admin.html, open a product by clicking anywhere on its row, upload/replace a colour image, adjust size stock, submit a verified review test and place a Paystack test order.
+Cloudflare R2 video upload:
+- Uses the existing R2 environment variables and bucket.
+- No new environment variables are required.
+- Videos are MP4, WebM or MOV, up to 100 MB each.
+- Videos are stored under products/videos/ and appear in the product gallery.
+- The existing R2 bucket CORS policy allowing PUT and Content-Type is sufficient for these uploads.
 
-SECURITY
-- Never place R2 secret keys, Firebase service-account private keys, Paystack secret keys or Resend API keys in browser files.
-- Product/customer/admin data access is controlled by Firestore rules and Netlify functions.
-- A product review is only published after admin approval.
-- Inventory is reserved when checkout starts and consumed only after verified Paystack success. Failed/expired payment reservations are released by the existing cleanup function.
+The supplied logo is included as:
+- images/shopsey-logo.webp
+- images/shopsey-social.jpg
+- images/shopsey-favicon.png
+- images/shopsey-favicon.ico
 
-IMAGE REGISTRY
-- Static site photography is centralised in images.js. Change a URL or local filename there to update the corresponding static image. Dynamic product image URLs are saved in Firebase from Cloudflare R2 and are managed through the admin product editor.
+The logo is used only for the favicon and share metadata. It is not added visibly to the storefront.

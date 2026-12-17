@@ -11,17 +11,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;450;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
-
-<link rel="icon" type="image/webp" href="images/shopsey-logo.webp">
-<link rel="apple-touch-icon" href="images/shopsey-logo.webp">
+<link rel="icon" type="image/png" sizes="512x512" href="/images/shopsey-favicon.png">
+<link rel="alternate icon" href="/images/shopsey-favicon.ico">
+<link rel="apple-touch-icon" href="/images/shopsey-favicon.png"><meta property="og:type" content="website">
 <meta property="og:site_name" content="SHOP SEY">
-<meta property="og:type" content="website">
-<meta property="og:title" content="SHOP SEY | Affordable fashion finds">
-<meta property="og:description" content="Shop affordable dresses, tops, pants, shoes, bags and everyday essentials at SHOP SEY.">
-<meta property="og:image" content="images/shopsey-logo.webp">
+<meta property="og:title" content="SHOP SEY | New Finds, Everyday Style">
+<meta property="og:description" content="Affordable dresses, tops, pants, shoes, bags and everyday essentials from SHOP SEY. Shop wholesale and retail fashion finds.">
+<meta property="og:image" content="https://YOUR-SHOPSEY-DOMAIN/images/shopsey-social.jpg">
+<meta property="og:image:secure_url" content="https://YOUR-SHOPSEY-DOMAIN/images/shopsey-social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SHOP SEY burgundy shopping bag and wordmark">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="images/shopsey-logo.webp">
-</head>
+<meta name="twitter:title" content="SHOP SEY | New Finds, Everyday Style">
+<meta name="twitter:description" content="Affordable dresses, tops, pants, shoes, bags and everyday essentials from SHOP SEY. Shop wholesale and retail fashion finds.">
+<meta name="twitter:image" content="https://YOUR-SHOPSEY-DOMAIN/images/shopsey-social.jpg"></head>
 <body class="home-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header" id="site-header">
@@ -35,14 +40,14 @@
       <a class="wordmark" href="index.html" aria-label="SHOP SEY home">SHOP SEY</a>
       <div class="header-actions">
         <button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
-        <button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping bag"><i class="fa-solid fa-bag-shopping"></i><span class="bag-count" id="bag-count">0</span></button>
+        <button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping cart"><i class="fa-solid fa-cart-shopping"></i><span class="bag-count" id="bag-count">0</span></button>
       </div>
     </div>
   </header>
 
   <main id="main">
     <section class="home-hero" aria-label="SHOP SEY campaign">
-      <img class="hero-photo" src="https://images.unsplash.com/photo-1776273920158-510b171e936f?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400" alt="Fashion look in soft neutral tones" fetchpriority="high">
+      <img class="hero-photo" data-shopsey-image="homeHero" alt="Fashion look in soft neutral tones" fetchpriority="high">
       <div class="hero-shade"></div>
       <div class="hero-copy">
         <p class="hero-eyebrow">SHOP SEY · NEW IN</p>
@@ -59,24 +64,24 @@
     </section>
 
     <section class="home-editorial" aria-labelledby="dress-feature-title">
-      <div class="home-editorial-image"><img src="https://images.unsplash.com/photo-1751973016210-579cf285c928?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1700" alt="Blue evening dress in a fashion campaign" loading="lazy"></div>
+      <div class="home-editorial-image"><img data-shopsey-image="homeEditorial" alt="Blue evening dress in a fashion campaign" loading="lazy"></div>
       <div class="home-editorial-copy"><p class="eyebrow">A dress for the plans</p><h2 id="dress-feature-title">Something<br>to go out in.</h2><p>From an easy day look to a dress for the evening, find a style that feels right.</p><a href="shop.html?category=Dresses" class="plain-link">Shop dresses</a></div>
     </section>
 
     <section class="home-categories content-width" aria-labelledby="category-heading">
       <header class="home-section-heading"><div><p class="eyebrow">Find your thing</p><h2 id="category-heading">Shop by category</h2></div><a class="plain-link" href="shop.html">View the full shop</a></header>
       <div class="home-category-grid">
-        <a class="home-category home-category-tops" href="shop.html?category=Tops"><img src="images/women-04-hover.webp" alt="Blue shirt" loading="lazy"><span>Tops</span></a>
-        <a class="home-category home-category-dresses" href="shop.html?category=Dresses"><img src="images/women-01-hover.webp" alt="Black dress" loading="lazy"><span>Dresses</span></a>
-        <a class="home-category home-category-pants" href="shop.html?category=Pants"><img src="images/women-05-hover.webp" alt="Wide-leg trousers" loading="lazy"><span>Pants</span></a>
-        <a class="home-category home-category-shoes" href="shop.html?category=Shoes"><img src="images/s1.jpg" alt="Brown leather shoes" loading="lazy"><span>Shoes</span></a>
-        <a class="home-category home-category-bags" href="shop.html?category=Bags"><img src="images/bags-04-front.webp" alt="Blue woven bag" loading="lazy"><span>Bags</span></a>
-        <a class="home-category home-category-essentials" href="shop.html?category=Essentials"><img src="images/j1.jpg" alt="Gold pendant necklace" loading="lazy"><span>Essentials</span></a>
+        <a class="home-category home-category-tops" href="shop.html?category=Tops"><img data-shopsey-image="categoryTops" alt="Blue shirt" loading="lazy"><span>Tops</span></a>
+        <a class="home-category home-category-dresses" href="shop.html?category=Dresses"><img data-shopsey-image="categoryDresses" alt="Black dress" loading="lazy"><span>Dresses</span></a>
+        <a class="home-category home-category-pants" href="shop.html?category=Pants"><img data-shopsey-image="categoryPants" alt="Wide-leg trousers" loading="lazy"><span>Pants</span></a>
+        <a class="home-category home-category-shoes" href="shop.html?category=Shoes"><img data-shopsey-image="categoryShoes" alt="Brown leather shoes" loading="lazy"><span>Shoes</span></a>
+        <a class="home-category home-category-bags" href="shop.html?category=Bags"><img data-shopsey-image="categoryBags" alt="Blue woven bag" loading="lazy"><span>Bags</span></a>
+        <a class="home-category home-category-essentials" href="shop.html?category=Essentials"><img data-shopsey-image="categoryEssentials" alt="Gold pendant necklace" loading="lazy"><span>Essentials</span></a>
       </div>
     </section>
 
     <section class="home-bag-feature" aria-labelledby="bag-feature-title">
-      <div class="home-bag-image"><img src="images/bags-01-front.webp" alt="Fashion bag detail" loading="lazy"></div>
+      <div class="home-bag-image"><img data-shopsey-image="homeBag" alt="Fashion bag detail" loading="lazy"></div>
       <div class="home-bag-copy"><p class="eyebrow">The finishing touch</p><h2 id="bag-feature-title">A bag goes<br>a long way.</h2><p>Pick a shape you love and take it everywhere.</p><a href="shop.html?category=Bags" class="plain-link">Browse bags</a></div>
     </section>
 
@@ -120,9 +125,9 @@
 
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
   <aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu"><a href="shop.html">Shop all</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a><a href="wishlist.html">Saved pieces</a><a href="shipping.html">Delivery information</a><a href="contact.html">Contact us</a></nav><div class="drawer-note">Orders and enquiries<br><a href="https://wa.me/233249001690">024 900 1690</a></div></aside>
-  <aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">SHOP SEY</span><h2>Shopping bag <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping bag"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery is not included and will be confirmed separately.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Continue to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Keep shopping</a></div></aside>
+  <aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">SHOP SEY</span><h2>Shopping cart <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping cart"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery is not included and will be confirmed separately.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Continue to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Keep shopping</a></div></aside>
   <aside class="search-drawer" id="search-drawer" aria-hidden="true"><div class="search-drawer-inner"><div class="drawer-head"><span>Search SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close search"><i class="fa-solid fa-xmark"></i></button></div><form class="site-search-form" id="site-search-form"><i class="fa-solid fa-magnifying-glass"></i><input id="site-search-input" type="search" placeholder="Search pieces or categories" autocomplete="off"><button type="submit">Search</button></form><div class="search-results" id="search-results"></div></div></aside>
   <div class="modal-backdrop" id="modal-backdrop"><div class="site-modal" role="dialog" aria-modal="true"><button class="modal-close" id="modal-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button><div id="modal-content"></div></div></div>
-  <script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script src="script.js"></script>
+  <script src="images.js"></script><script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script src="script.js"></script>
 </body>
 </html>

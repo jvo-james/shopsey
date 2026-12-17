@@ -241,9 +241,21 @@
     start();
   }
 
+  let homeCatalogWaitRegistered = false;
   function renderHomeProducts() {
-    const all = getProducts();
     const container = document.getElementById('home-products');
+    // Prevent hardcoded sample products flashing before the Firebase catalogue arrives.
+    if (window.SHOPSEY_CATALOG_SOURCE === 'loading' && !window.SHOPSEY_CATALOG_READY) {
+      if (!homeCatalogWaitRegistered) {
+        homeCatalogWaitRegistered = true;
+        window.addEventListener('shopsey-catalog-ready', () => {
+          homeCatalogWaitRegistered = false;
+          renderHomeProducts();
+        }, { once: true });
+      }
+      return;
+    }
+    const all = getProducts();
     const featured = all.filter(product => product.featured).slice(0,6);
     if (container) container.innerHTML = (featured.length ? featured : all.slice(0,4)).map(cardMarkup).join('');
     if (container) setupHomeArrivalsCarousel(container);
@@ -251,6 +263,7 @@
 
   window.addEventListener('shopsey-catalog-ready', () => {
     renderHomeProducts();
+    updateCartUI();
   });
 
   document.addEventListener('DOMContentLoaded', () => {

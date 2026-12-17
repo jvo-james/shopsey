@@ -5,5 +5,5 @@
     document.getElementById('wishlist-products').innerHTML=items.map(window.SHOPSEY.cardMarkup).join('');
     document.getElementById('wishlist-empty').hidden=items.length>0;
   }
-  document.addEventListener('DOMContentLoaded',()=>{renderWishlist();window.addEventListener('shopsey-catalog-ready',renderWishlist);});
+  document.addEventListener('DOMContentLoaded',async()=>{try{await window.SHOPSEY_FIREBASE_READY;}catch{}renderWishlist();window.addEventListener('shopsey-catalog-ready',renderWishlist);});
 })();

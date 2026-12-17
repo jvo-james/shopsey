@@ -5,7 +5,7 @@
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits:2, maximumFractionDigits:2 })}`;
   const products = () => Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
   const productFor = id => products().find(item => item.id === id);
-  let cart = read(CART_KEY, []).filter(line => productFor(line.id));
+  let cart = []; // Hydrated after the Firebase catalogue is ready.
   let activeDiscountCode = '';
   let discountRate = 0;
   let subtotal = 0, discount = 0, amountDue = 0;
@@ -32,9 +32,9 @@
   function render() {
     const list = $('checkout-items');
     if (!cart.length) {
-      list.innerHTML = '<div class="checkout-empty"><p>Your shopping bag is empty.</p><a href="shop.html">Return to the shop</a></div>';
+      list.innerHTML = '<div class="checkout-empty"><p>Your cart is empty.</p><a href="shop.html">Return to the shop</a></div>';
       $('pay-button').disabled = true;
-      $('checkout-error').textContent = 'Add a piece to your bag before continuing.';
+      $('checkout-error').textContent = 'Add a piece to your cart before continuing.';
       return;
     }
     list.innerHTML = cart.map(line => {
@@ -92,7 +92,7 @@
   }
   async function submitOrder(event) {
     event.preventDefault(); setError('');
-    if (!cart.length) return setError('Your bag is empty.');
+    if (!cart.length) return setError('Your cart is empty.');
     if (!$('checkout-form').reportValidity()) return;
     const form = new FormData($('checkout-form'));
     const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';

@@ -66,7 +66,7 @@
     if (empty) empty.hidden = filtered.length > 0;
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     initialiseFiltersFromUrl();
     ['category-filter','availability-filter','sort-filter'].forEach(id => {
       byId(id)?.addEventListener('change', () => {
@@ -82,6 +82,8 @@
       history.replaceState({}, '', window.location.pathname);
       renderShop();
     });
+    // Wait for Firebase/cache resolution so local demo products never flash ahead of live stock.
+    try { await window.SHOPSEY_FIREBASE_READY; } catch {}
     renderShop();
     window.addEventListener('shopsey-catalog-ready', renderShop);
   });
