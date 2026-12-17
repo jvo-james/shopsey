@@ -18,7 +18,7 @@ export async function requireAdmin(event) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) throw Object.assign(new Error('Please sign in as an administrator.'), { statusCode: 401 });
   let decoded;
-  try { decoded = await auth.verifyIdToken(token); }
+  try { decoded = await auth.verifyIdToken(token, true); }
   catch { throw Object.assign(new Error('Your admin session has expired. Sign in again.'), { statusCode: 401 }); }
   const adminDoc = await db.collection('admins').doc(decoded.uid).get();
   if (!adminDoc.exists || adminDoc.data()?.active === false || adminDoc.data()?.role !== 'admin') throw Object.assign(new Error('This account does not have SHOP SEY administrator access.'), { statusCode: 403 });

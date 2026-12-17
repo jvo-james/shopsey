@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db, FieldValue } from './firebase.mjs';
 import { sendEmail } from './mailer.mjs';
 import { customerOrderEmail, adminOrderEmail, lowStockEmail } from './email-templates.mjs';
+import { adjustInventory } from './inventory.mjs';
 
 export async function paystackVerify(reference) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
@@ -55,21 +56,20 @@ export async function releaseOrderReservations(reference, status = 'failed') {
     if (!pendingSnap.exists) return;
     const pending = pendingSnap.data();
     if (pending.status === 'paid' || pending.stockReservationsReleased) return;
-    const readyQuantities = new Map();
+    const linesByProduct = new Map();
     for (const item of pending.items || []) {
       if ((item.availability || 'ready') !== 'ready') continue;
-      readyQuantities.set(item.id, (readyQuantities.get(item.id) || 0) + Number(item.quantity || 1));
+      if (!linesByProduct.has(item.id)) linesByProduct.set(item.id, []);
+      linesByProduct.get(item.id).push(item);
     }
-    const productRefs = [...readyQuantities.keys()].map(id => db.collection('products').doc(id));
+    const productRefs = [...linesByProduct.keys()].map(id => db.collection('products').doc(id));
     const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
     const discountRef = pending.discountCode ? db.collection('discounts').doc(pending.discountCode) : null;
     const discountSnap = discountRef ? await tx.get(discountRef) : null;
-
     productSnaps.forEach(snap => {
       if (!snap.exists) return;
-      const current = Number(snap.data().reservedStock || 0);
-      const quantity = readyQuantities.get(snap.id) || 0;
-      tx.update(snap.ref, { reservedStock: Math.max(0, current - quantity), updatedAt: FieldValue.serverTimestamp() });
+      const update = adjustInventory(snap.data(), linesByProduct.get(snap.id) || [], 'release');
+      tx.update(snap.ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
     });
     if (pending.discountReserved && discountSnap?.exists && !pending.discountReservationReleased) {
       tx.update(discountRef, { reservedUses: Math.max(0, Number(discountSnap.data().reservedUses || 0) - 1), updatedAt: FieldValue.serverTimestamp() });
@@ -100,12 +100,13 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     if (Number(verified.amount) !== expectedAmount) throw new Error('The verified payment amount does not match this order.');
     if (String(verified.currency).toUpperCase() !== 'GHS') throw new Error('The payment currency does not match this order.');
 
-    const readyQuantities = new Map();
+    const linesByProduct = new Map();
     for (const item of pending.items || []) {
       if ((item.availability || 'ready') !== 'ready') continue;
-      readyQuantities.set(item.id, (readyQuantities.get(item.id) || 0) + Number(item.quantity || 1));
+      if (!linesByProduct.has(item.id)) linesByProduct.set(item.id, []);
+      linesByProduct.get(item.id).push(item);
     }
-    const productRefs = [...readyQuantities.keys()].map(id => db.collection('products').doc(id));
+    const productRefs = [...linesByProduct.keys()].map(id => db.collection('products').doc(id));
     const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
     const productMap = new Map(productSnaps.map(snap => [snap.id, snap]));
     const counterRef = db.collection('settings').doc('orderCounter');
@@ -117,25 +118,19 @@ export async function finalizeSuccessfulPayment(reference, verified) {
       customerRef ? tx.get(customerRef) : Promise.resolve(null)
     ]);
 
-    const orderSequence = Number(counterSnap.data()?.lastNumber || 0) + 1;
-    const orderNumber = `SEY-${String(orderSequence).padStart(7, '0')}`;
-    for (const [id, quantity] of readyQuantities.entries()) {
+    const inventoryUpdates = new Map();
+    for (const [id, lines] of linesByProduct.entries()) {
       const snap = productMap.get(id);
       if (!snap?.exists) throw new Error('A product in this paid order is no longer in the catalogue. Please contact SHOP SEY.');
-      const product = snap.data();
-      const stock = Number(product.stock || 0);
-      const reserved = Number(product.reservedStock || 0);
-      if (pending.stockReserved && !pending.stockReservationsReleased) {
-        if (reserved < quantity || stock < quantity) throw new Error(`The reserved stock for ${product.name} could not be confirmed. Please contact SHOP SEY with reference ${reference}.`);
-        tx.update(snap.ref, { stock: stock - quantity, reservedStock: Math.max(0, reserved - quantity), updatedAt: FieldValue.serverTimestamp() });
-      } else {
-        if (stock - reserved < quantity) throw new Error(`There is not enough stock for ${product.name || id}. Please contact SHOP SEY with reference ${reference}.`);
-        tx.update(snap.ref, { stock: stock - quantity, updatedAt: FieldValue.serverTimestamp() });
-      }
-      const nextStock = stock - quantity;
-      if (nextStock <= Number(product.lowStockThreshold ?? 3)) lowStock.push({ name: product.name || id, stock: nextStock, id });
+      const update = adjustInventory(snap.data(), lines, 'consume', { useReservation: Boolean(pending.stockReserved && !pending.stockReservationsReleased) });
+      inventoryUpdates.set(id, update);
+      const nextStock = Number(update.stock ?? snap.data().stock ?? 0);
+      if (nextStock <= Number(snap.data().lowStockThreshold ?? 3)) lowStock.push({ name: snap.data().name || id, stock: nextStock, id });
     }
+    for (const [id, update] of inventoryUpdates.entries()) tx.update(productMap.get(id).ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
 
+    const orderSequence = Number(counterSnap.data()?.lastNumber || 0) + 1;
+    const orderNumber = `SEY-${String(orderSequence).padStart(7, '0')}`;
     const items = (pending.items || []).map(item => ({ ...item }));
     finalOrder = {
       ...pending,
@@ -181,13 +176,15 @@ export async function finalizeSuccessfulPayment(reference, verified) {
   });
   if (finalOrder?.paymentStatus === 'paid') {
     const customerEmail = finalOrder.customer?.email;
-    const adminEmail = process.env.SHOPSEY_ADMIN_EMAIL;
+    const notificationSettings = await db.collection('settings').doc('notifications').get().catch(() => null);
+    const notificationData = notificationSettings?.exists ? notificationSettings.data() : {};
+    const adminEmail = notificationData?.adminEmail || process.env.SHOPSEY_ADMIN_EMAIL;
     const customerTemplate = customerOrderEmail(finalOrder);
     const adminTemplate = adminOrderEmail(finalOrder);
     await Promise.allSettled([
       sendEmail({ to: customerEmail, ...customerTemplate, eventKey: `order-customer-${reference}` }),
-      sendEmail({ to: adminEmail, ...adminTemplate, eventKey: `order-admin-${reference}` }),
-      ...lowStock.map(product => sendEmail({ to: adminEmail, ...lowStockEmail(product), eventKey: `low-stock-${reference}-${product.id}` }))
+      ...(notificationData?.newOrderAlerts === false ? [] : [sendEmail({ to: adminEmail, ...adminTemplate, eventKey: `order-admin-${reference}` })]),
+      ...(notificationData?.lowStockAlerts === false ? [] : lowStock.map(product => sendEmail({ to: adminEmail, ...lowStockEmail(product), eventKey: `low-stock-${reference}-${product.id}` })))
     ]);
   }
   return finalOrder;
