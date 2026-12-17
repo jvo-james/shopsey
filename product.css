@@ -82,3 +82,37 @@
 
 /* Verified customer reviews */
 #tab-reviews[hidden],.tab-panel[hidden]{display:none!important}.reviews-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:10px 0 24px;border-bottom:1px solid var(--line)}.reviews-heading>div{display:flex;align-items:center;gap:18px}.reviews-average{font:500 54px/1 var(--serif);color:var(--burgundy)}.reviews-heading small{display:block;color:#837870;font-size:10px;margin-top:4px}.review-stars{display:flex;gap:3px;color:#b08a4e;font-size:12px}.review-list{max-width:850px}.review-item{padding:23px 0;border-bottom:1px solid var(--line)}.review-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.review-item h4{font:500 22px var(--serif);margin:7px 0 1px}.review-item small,.review-item time{font-size:10px;color:#8b8179}.review-item>p{max-width:740px;margin:12px 0!important;color:#5d544e!important}.verified-review{font-size:9px;color:#6d7864;letter-spacing:.04em}.verified-review i{margin-right:5px}.reviews-empty{padding:35px 0}.reviews-empty h3{margin-bottom:5px}.reviews-form-wrap{margin-top:25px}.review-form-wrap{max-width:850px;padding:26px;background:#f7f4ef;margin-top:24px}.review-form-heading h3{margin-bottom:4px}.review-form-heading p{margin-top:0}.product-review-form{display:grid;grid-template-columns:1fr 1fr;gap:14px}.product-review-form label{display:flex;flex-direction:column;gap:7px;font-size:10px;color:#6e625a;font-weight:600}.product-review-form input,.product-review-form select,.product-review-form textarea{width:100%;border:1px solid #dcd3ca;background:white;padding:12px 13px;font:400 13px var(--sans);color:#342d29;min-height:45px}.product-review-form textarea{resize:vertical}.product-review-form .review-feedback-field,.product-review-form .review-rating-field,.product-review-form .review-form-feedback{grid-column:1/-1}.review-form-feedback{font-size:12px!important;color:var(--burgundy)!important}.review-open-form{white-space:nowrap}@media(max-width:700px){.reviews-heading{align-items:flex-start;flex-direction:column}.product-review-form{grid-template-columns:1fr}.product-review-form .review-feedback-field,.product-review-form .review-rating-field,.product-review-form .review-form-feedback{grid-column:auto}.review-form-wrap{padding:18px}.review-item-top{gap:8px}}
+
+
+/* SHOP SEY | Refined review presentation and unboxed star picker */
+.review-stars{display:inline-flex;align-items:center;gap:4px;color:#b28b4d;font-size:13px;white-space:nowrap}
+.review-stars .fa-regular{color:#d8cfc2}
+.review-item{padding:25px 0;border-bottom:1px solid #eee7df}
+.review-item-top>div{display:grid;grid-template-columns:auto;justify-items:start;gap:2px}
+.review-item h4{font-size:23px;line-height:1.15;margin:7px 0 2px}
+.review-item>p{font-size:13px!important;line-height:1.85!important;color:#594e47!important;margin:13px 0 11px!important}
+.verified-review{display:inline-flex;align-items:center;gap:6px;color:#687b61;font-size:9px;text-transform:uppercase;letter-spacing:.09em}
+.reviews-heading{padding:12px 0 25px}
+.reviews-average{font-size:59px}
+.reviews-heading small{font-size:10px}
+.review-form-wrap{background:linear-gradient(145deg,#faf6f1,#f6f0ea);border:1px solid #ece3da;border-radius:2px;padding:29px;margin-top:27px}
+.review-form-heading h3{font-size:31px;line-height:1.1}
+.review-form-heading p{font-size:12px;line-height:1.65}
+.review-rating-field{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.review-rating-title{font-size:10px;color:#6e625a;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.review-rating-picker{display:flex;align-items:center;gap:9px;min-height:43px}
+.rating-star{appearance:none!important;-webkit-appearance:none!important;border:0!important;outline:0;background:transparent!important;box-shadow:none!important;width:35px;height:39px;padding:0!important;display:grid;place-items:center;color:#c9bca9;cursor:pointer;transition:transform .18s ease,color .18s ease,filter .18s ease;font-size:26px;line-height:1}
+.rating-star i{pointer-events:none;filter:drop-shadow(0 2px 2px rgba(129,91,38,.09));transition:transform .18s ease,color .18s ease}
+.rating-star.is-filled{color:#b78943}
+.rating-star:hover,.rating-star:focus-visible{color:#a8792f;transform:translateY(-3px) scale(1.1)}
+.rating-star:focus-visible i{filter:drop-shadow(0 0 5px rgba(183,137,67,.38))}
+.rating-caption{font:italic 14px var(--serif);color:#8d7557;min-height:18px}
+.review-form-feedback{font-size:12px!important;line-height:1.6;color:#6f1d32!important}
+@media(max-width:700px){
+ .review-form-wrap{padding:20px 16px}
+ .review-form-heading h3{font-size:27px}
+ .review-rating-picker{gap:7px}
+ .rating-star{width:34px;height:38px;font-size:25px}
+ .review-item h4{font-size:21px}
+ .reviews-average{font-size:53px}
+}

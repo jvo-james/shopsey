@@ -214,12 +214,15 @@
       const response = await fetch('/.netlify/functions/submit-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Your review could not be submitted.');
-      feedback.textContent = 'Thank you. Your purchase has been verified and your review is awaiting approval.';
+      feedback.textContent = 'Thank you. Your verified review is now live on this product.';
       form.reset();
       const ratingInput = $('review-rating-value'); if (ratingInput) ratingInput.value = '';
       $('review-rating-picker')?.querySelectorAll('.rating-star').forEach(star => { star.classList.remove('is-filled'); star.setAttribute('aria-checked', 'false'); const icon = star.querySelector('i'); if (icon) icon.className = 'fa-regular fa-star'; });
       if ($('rating-caption')) $('rating-caption').textContent = 'Tap a star to rate this piece';
       button.textContent = 'Review submitted';
+      await loadReviews();
+      const formWrap = $('review-form-wrap'); if (formWrap) formWrap.hidden = false;
+      const refreshedFeedback = $('review-form-feedback'); if (refreshedFeedback) refreshedFeedback.textContent = 'Thank you. Your verified review is now live on this product.';
     } catch (error) { feedback.textContent = error.message; button.disabled = false; button.textContent = 'Submit review'; }
   }
   function waitForResolvedCatalogue(timeoutMs = 20000) {

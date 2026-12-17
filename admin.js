@@ -201,10 +201,13 @@ function renderSubscribers() {
   $('email-selected-subscribers').disabled = selectedSubscribers.size === 0;
 }
 function renderReviews() {
-  const filter = $('review-status-filter')?.value || 'all';
-  const list = reviews.filter(r => filter === 'all' || (r.status || 'pending') === filter);
-  const rows = list.map(r => `<tr data-record-kind="review" data-record-id="${safe(r.id)}" tabindex="0" aria-label="Open review for ${safe(r.productName || r.productId)}"><td><strong>${safe(r.productName || r.productId)}</strong><small>${safe(r.orderNumber || '')}</small></td><td><strong>${safe(r.name || 'Customer')}</strong><small>${safe(r.location || '')}</small></td><td><span class="review-admin-stars">${'★'.repeat(Math.max(0,Math.min(5,Number(r.stars||0))))}${'☆'.repeat(5-Math.max(0,Math.min(5,Number(r.stars||0))))}</span></td><td class="review-admin-feedback">${safe(r.feedback)}</td><td>${dateText(r.createdAt)}</td><td>${statusPill(r.status || 'pending')}</td><td><div class="admin-product-actions"><button class="admin-small-action" data-review-status="approved" data-review-id="${safe(r.id)}">Publish</button><button class="admin-small-action" data-review-status="rejected" data-review-id="${safe(r.id)}">Reject</button><button class="admin-small-action danger" data-review-delete="${safe(r.id)}">Delete</button></div></td></tr>`).join('');
-  $('reviews-table').innerHTML = table(['Product / order','Customer','Rating','Feedback','Submitted','Status','Actions'],rows,'No customer reviews have been submitted yet.');
+  const list = reviews;
+  const rows = list.map(r => {
+    const isVisible = !['rejected','deleted'].includes(String(r.status || 'published').toLowerCase());
+    const rating = Math.max(0, Math.min(5, Number(r.stars || 0)));
+    return `<tr data-record-kind="review" data-record-id="${safe(r.id)}" tabindex="0" aria-label="Open review for ${safe(r.productName || r.productId)}"><td><strong>${safe(r.productName || r.productId)}</strong><small>${safe(r.orderNumber || '')}</small></td><td><strong>${safe(r.name || 'Customer')}</strong><small>${safe(r.location || '')}</small></td><td><span class="review-admin-stars" aria-label="${rating} out of 5 stars">${'★'.repeat(rating)}${'☆'.repeat(5-rating)}</span></td><td class="review-admin-feedback">${safe(r.feedback)}</td><td>${dateText(r.createdAt)}</td><td>${statusPill(isVisible ? 'Live' : 'Hidden')}</td><td><div class="admin-product-actions"><button class="admin-small-action danger" data-review-delete="${safe(r.id)}"><i class="fa-regular fa-trash-can"></i> Delete</button></div></td></tr>`;
+  }).join('');
+  $('reviews-table').innerHTML = table(['Product / order','Customer','Rating','Feedback','Submitted','Visibility','Actions'],rows,'No customer reviews have been submitted yet.');
 }
 function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); }
 function setTab(tab) {
@@ -306,13 +309,15 @@ function openSubscriber(id) {
 function openReview(id) {
   const review = reviews.find(item => item.id === id);
   if (!review) return;
-  const stars = Math.max(0,Math.min(5,Number(review.stars || 0)));
-  const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Customer review</h3>${statusPill(review.status || 'pending')}</div><div class="drawer-customer-grid">
+  const rating = Math.max(0, Math.min(5, Number(review.stars || 0)));
+  const isVisible = !['rejected','deleted'].includes(String(review.status || 'published').toLowerCase());
+  const ratingMarkup = `<div class="drawer-review-rating"><strong>${rating.toFixed(1)}</strong><span class="review-admin-stars drawer-stars" aria-label="${rating} out of 5 stars">${'★'.repeat(rating)}${'☆'.repeat(5-rating)}</span><small>${rating} out of 5</small></div>`;
+  const html = `<section class="drawer-section drawer-review-section"><div class="drawer-section-heading"><h3>Customer review</h3>${statusPill(isVisible ? 'Live' : 'Hidden')}</div>${ratingMarkup}<div class="drawer-customer-grid">
     ${detailBlock('Product',review.productName || review.productId)}${detailBlock('Order number',review.orderNumber)}
     ${detailBlock('Customer',review.name)}${detailBlock('Customer email',review.email)}${detailBlock('Location',review.location)}
-    ${detailBlock('Rating',`${stars} out of 5 stars`)}${detailBlock('Submitted',dateText(review.createdAt))}${detailBlock('Feedback',review.feedback,true)}
-  </div><div class="admin-product-actions"><button type="button" class="admin-small-action" data-review-status="approved" data-review-id="${safe(review.id)}">Publish</button><button type="button" class="admin-small-action" data-review-status="rejected" data-review-id="${safe(review.id)}">Reject</button><button type="button" class="admin-small-action danger" data-review-delete="${safe(review.id)}">Delete</button></div></section>`;
-  openRecordDrawer('Review record', review.productName || 'Customer review', html);
+    ${detailBlock('Verified purchase','Yes')}${detailBlock('Submitted',dateText(review.createdAt))}
+  </div><div class="drawer-review-feedback"><span>Customer's words</span><p>${safe(review.feedback)}</p></div><div class="drawer-review-actions"><button type="button" class="admin-small-action danger" data-review-delete="${safe(review.id)}"><i class="fa-regular fa-trash-can"></i> Delete review</button></div></section>`;
+  openRecordDrawer('Customer feedback', review.productName || 'Customer review', html);
 }
 function bindRecordRows(containerId) {
   const container = $(containerId);
@@ -674,8 +679,7 @@ async function saveNotificationSettings(event){
   data.lowStockAlerts=form.elements.namedItem('lowStockAlerts').checked; data.newOrderAlerts=form.elements.namedItem('newOrderAlerts').checked;
   try{await fs.setDoc(fs.doc(db,'settings','notifications'),{...data,updatedAt:fs.serverTimestamp()},{merge:true});toast('Email notification settings saved.');}catch(error){toast(error.message);}
 }
-async function moderateReview(id,status){try{await api('admin-review-status',{reviewId:id,status});await refreshAll();toast(status==='approved'?'Review published.':status==='rejected'?'Review rejected.':'Review moved to pending.');}catch(error){toast(error.message);}}
-async function deleteReview(id){if(!confirm('Delete this review permanently?'))return;try{await fs.deleteDoc(fs.doc(db,'reviews',id));await refreshAll();toast('Review deleted.');}catch(error){toast(error.message);}}
+async function deleteReview(id){if(!confirm('Delete this review permanently?'))return;try{await fs.deleteDoc(fs.doc(db,'reviews',id));closeOrder();await refreshAll();toast('Review deleted.');}catch(error){toast(error.message);}}
 function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.classList.toggle('is-open',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=open?'<i class="fa-solid fa-xmark"></i>':'<span></span><span></span><span></span>'; }
 
 function bind() {
@@ -723,8 +727,8 @@ function bind() {
   $('admin-email-form').addEventListener('submit',sendAdminEmail); $('close-admin-email').addEventListener('click',closeEmailComposer);
   $('admin-email-modal').addEventListener('click',e=>{if(e.target.id==='admin-email-modal')closeEmailComposer();});
   $('admin-account-form').addEventListener('submit',saveAdminProfile); $('admin-notification-settings-form').addEventListener('submit',saveNotificationSettings);
-  $('review-status-filter').addEventListener('change',renderReviews); $('reviews-table').addEventListener('click',e=>{const action=e.target.closest('[data-review-status]');const del=e.target.closest('[data-review-delete]');if(action)moderateReview(action.dataset.reviewId,action.dataset.reviewStatus);if(del)deleteReview(del.dataset.reviewDelete);});
-  $('order-drawer-content').addEventListener('click',e=>{const action=e.target.closest('[data-review-status]');const del=e.target.closest('[data-review-delete]');if(action)moderateReview(action.dataset.reviewId,action.dataset.reviewStatus);if(del)deleteReview(del.dataset.reviewDelete);});
+  $('reviews-table').addEventListener('click',e=>{const del=e.target.closest('[data-review-delete]');if(del){e.stopPropagation();deleteReview(del.dataset.reviewDelete);}});
+  $('order-drawer-content').addEventListener('click',e=>{const del=e.target.closest('[data-review-delete]');if(del)deleteReview(del.dataset.reviewDelete);});
   $('email-selected-messages').disabled=true;
 }
 

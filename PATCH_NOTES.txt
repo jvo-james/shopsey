@@ -1,23 +1,10 @@
-SHOP SEY - Checkout email and admin row interaction patch
+SHOP SEY - Reviews & admin drawer refinement
 
 Files included:
-- checkout.js
-- admin.js
-- admin.css
-- netlify/functions/create-payment.mjs
+- product.js / product.css: verified reviews publish immediately after successful purchase validation; refreshed list shows the new review, and the star control is styled as an unboxed five-star picker.
+- netlify/functions/submit-review.mjs: writes new reviews with status=published after verifying the paid order, purchaser email and product line item.
+- netlify/functions/product-reviews.mjs: returns published reviews immediately; legacy pending reviews are also visible, while explicitly rejected/deleted legacy entries remain hidden.
+- admin.html / admin.js: removes approval/rejection workflow; all reviews can be inspected and deleted by an admin.
+- admin.css: refined layout and hierarchy for order, transaction, customer, discount, message, subscriber and review drawers, including mobile styling.
 
-Install:
-1. Extract this archive into the root of your existing SHOP SEY repository.
-2. Replace the matching files, preserving the netlify/functions folder path.
-3. Commit/push and deploy on Netlify.
-
-Changes:
-- Checkout accepts any syntactically valid contact email address. The address no longer has to match the currently signed-in Firebase user's email.
-- If a signed-in user checks out with a different contact email, the order is treated as a guest checkout for account-history association; the chosen email is still used for Paystack and customer notifications.
-- The Netlify payment function independently enforces that behaviour and still validates email format.
-- Entire rows open the appropriate detail drawer for orders, transactions, customers, discounts, messages, subscribers and reviews.
-- Product rows continue to open the existing product editor.
-- Checkbox, email, publish/reject/delete, discount and other row actions remain independently clickable.
-- Added pointer, hover and keyboard focus affordances for interactive rows.
-
-No environment variables or Firestore rules need to change.
+Install: extract into the existing repository root, preserving netlify/functions paths, then redeploy. No new environment variables or Firestore rules are required.
