@@ -386,3 +386,38 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 .product-image-availability.availability-custom{background:#f4ead8;color:#775322;border:1px solid #e7d6b8}
 .product-image-availability.availability-china{background:#e7edf5;color:#304e72;border:1px solid #d7e0ed}
 .product-image-availability.availability-out{background:#6f1d32;color:#fff;border:1px solid #6f1d32}
+
+
+/* SHOP SEY homepage hero lead refinement */
+.home-hero .hero-lead {
+  max-width: 540px;
+  margin: 0 0 13px;
+  color: #fff;
+  font-family: var(--sans, "Jost", sans-serif);
+  font-size: clamp(25px, 2.45vw, 34px);
+  font-weight: 500;
+  line-height: 1.24;
+  letter-spacing: -.025em;
+  text-wrap: pretty;
+  text-shadow: 0 2px 18px rgba(24, 14, 13, .22);
+}
+.home-hero .hero-description {
+  max-width: 420px;
+  font-size: 15px;
+  line-height: 1.78;
+  text-shadow: 0 1px 12px rgba(24, 14, 13, .18);
+}
+@media (max-width: 760px) {
+  .home-hero .hero-lead {
+    max-width: 360px;
+    margin-bottom: 11px;
+    font-size: clamp(23px, 6.1vw, 29px);
+    line-height: 1.22;
+    letter-spacing: -.02em;
+  }
+  .home-hero .hero-description {
+    max-width: 340px;
+    font-size: 14px;
+    line-height: 1.68;
+  }
+}
