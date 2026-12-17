@@ -1,0 +1,14 @@
+{
+  "name": "shop-sey-storefront",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:functions": "node --check netlify/functions/create-payment.mjs && node --check netlify/functions/verify-payment.mjs && node --check netlify/functions/paystack-webhook.mjs && node --check netlify/functions/admin-order-status.mjs && node --check netlify/functions/contact-message.mjs && node --check netlify/functions/newsletter-subscribe.mjs && node --check netlify/functions/customer-orders.mjs && node --check netlify/functions/public-delivery-info.mjs && node --check netlify/functions/public-config.mjs && node --check netlify/functions/order-lookup.mjs && node --check netlify/functions/account-welcome.mjs && node --check netlify/functions/cloudinary-signature.mjs && node --check netlify/functions/expire-payment-reservations.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

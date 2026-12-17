@@ -1,40 +1,87 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#6f1d32"><title>Delivery & Orders | SHOP SEY</title><link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;450;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="account.css"><link rel="stylesheet" href="shipping.css"></head><body class="shipping-page"><header class="site-header" id="site-header"><div class="header-inner"><div class="header-left"><button class="menu-toggle icon-control" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button><nav class="desktop-nav" aria-label="Shop categories"><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a></nav></div><a class="wordmark" href="index.html" aria-label="SHOP SEY home">SHOP SEY</a><div class="header-actions"><button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button><button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping bag"><i class="fa-solid fa-bag-shopping"></i><span class="bag-count" id="bag-count">0</span></button></div></div></header>
-<main class="shipping-main">
-  <section class="shipping-hero">
-    <div class="shipping-hero-photo" role="img" aria-label="Fashion campaign photograph"><span>SHOP SEY</span><span>How your order arrives</span></div>
-    <div class="shipping-hero-copy">
-      <p class="eyebrow">Delivery & orders</p>
-      <h1>Good to know<br>before you shop.</h1>
-      <p>Some pieces are ready to go. Others are made for you or brought in from China. Here's what to expect with each one.</p>
-      <div class="shipping-hero-rule"><span>SHOP SEY</span><span>Accra, Ghana</span></div>
-    </div>
-  </section>
-
-  <section class="shipping-methods content-width" id="delivery-methods">
-    <div class="shipping-section-head"><div><p class="eyebrow">Getting it to you</p><h2>Choose your delivery method.</h2></div><p>All product prices exclude delivery. The delivery fee is confirmed separately based on your location and the option you choose.</p></div>
-    <div class="shipping-method-grid">
-      <article class="shipping-method-card"><span class="shipping-method-symbol"><i class="fa-solid fa-motorcycle"></i></span><h3>Dispatch</h3><p>For deliveries arranged directly through SHOP SEY.</p></article>
-      <article class="shipping-method-card"><span class="shipping-method-symbol"><i class="fa-solid fa-truck-fast"></i></span><h3>Outside Accra</h3><p>Delivery companies are available for destinations outside Accra.</p></article>
-      <article class="shipping-method-card"><span class="shipping-method-symbol"><i class="fa-solid fa-bus"></i></span><h3>Bus delivery</h3><p>A bus delivery option can be arranged for your destination.</p></article>
-    </div>
-    <div class="shipping-whatsapp-note"><div><span class="eyebrow">Need another option?</span><h3>Let's arrange it on WhatsApp.</h3><p>For Yango or any other delivery method, message SHOP SEY before placing your order.</p></div><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> 024 900 1690</a></div>
-  </section>
-
-  <section class="shipping-order-types" id="preorders">
-    <div class="content-width">
-      <div class="shipping-section-head"><div><p class="eyebrow">Order types</p><h2>When will it be ready?</h2></div><p>Look for the availability note on each product page. The estimate is shown before you add an item to your bag.</p></div>
-      <div class="shipping-type-list">
-        <article id="available" class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-box-open"></i></span><div><h3>Readily available</h3><span>Already in stock</span></div></div><p>Orders are dispatched on SHOP SEY delivery days. If you need same-day Yango or a different arrangement, contact us on WhatsApp.</p><strong class="shipping-time">On delivery days</strong></article>
-        <article id="custom-made" class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-scissors"></i></span><div><h3>Custom made</h3><span>Made to order</span></div></div><p>Allow an estimated 5–7 working days. Timing may change depending on the quantity ordered.</p><strong class="shipping-time">5–7 working days</strong></article>
-        <article class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-globe"></i></span><div><h3>China orders</h3><span>Ordered from China</span></div></div><p>Allow an estimated 4–6 weeks after the items have been shipped from China.</p><strong class="shipping-time">4–6 weeks</strong></article>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6f1d32">
+  <meta name="description" content="SHOP SEY delivery options, order timing, payment and exchange information.">
+  <title>Delivery & Order Information | SHOP SEY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="shipping.css">
+</head>
+<body>
+  <header class="site-header is-scrolled" id="site-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="menu-toggle icon-control" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <a href="shop.html">Shop all</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a>
+        </nav>
+      </div>
+      <a class="wordmark" href="index.html">SHOP SEY</a>
+      <div class="header-actions">
+        <button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <a class="icon-control account-link" href="account.html" aria-label="My account"><i class="fa-regular fa-user"></i></a>
+        <button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping bag"><i class="fa-solid fa-bag-shopping"></i><span class="bag-count" id="bag-count">0</span></button>
       </div>
     </div>
-  </section>
+  </header>
 
-  <section class="shipping-details content-width">
-    <article class="shipping-payment-card" id="payments"><p class="eyebrow">Payment</p><h2>Payment is made in full.</h2><p>Full payment is required for readily available items, custom-made pieces and China orders. Online payments on the live website are handled through Paystack.</p></article>
-    <article class="shipping-exchange-card" id="exchanges"><p class="eyebrow">Please check your order</p><h2>Wrong item delivered?</h2><p>Contact SHOP SEY within 48 hours after your order has been delivered. Include your order reference and clear photos of the item received. Complaints made after the 48-hour period may not be accepted.</p><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Contact us about an order</a></article>
-  </section>
-</main>
-<footer class="site-footer"><div class="footer-bottom account-footer"><span>© <span id="year"></span> SHOP SEY</span><a href="track-order.html">Track an order</a><button class="byline-trigger" id="byline-trigger">Website by JVO_WEB</button></div></footer>
-<div class="drawer-backdrop" id="drawer-backdrop"></div><aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu"><a href="shop.html">Shop all</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a><a href="wishlist.html">Saved pieces</a><a href="shipping.html">Delivery information</a></nav></aside><aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">SHOP SEY</span><h2>Shopping bag <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping bag"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery is not included and will be confirmed separately.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Continue to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Keep shopping</a></div></aside><aside class="search-drawer" id="search-drawer" aria-hidden="true"><div class="search-drawer-inner"><div class="drawer-head"><span>Search SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close search"><i class="fa-solid fa-xmark"></i></button></div><form class="site-search-form" id="site-search-form"><i class="fa-solid fa-magnifying-glass"></i><input id="site-search-input" type="search" placeholder="Search pieces or categories" autocomplete="off"><button type="submit">Search</button></form><div class="search-results" id="search-results"></div></div></aside><div class="modal-backdrop" id="modal-backdrop"><div class="site-modal" role="dialog" aria-modal="true"><button class="modal-close" id="modal-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button><div id="modal-content"></div></div></div><script src="products.js"></script><script src="script.js"></script></body></html>
+  <main class="shipping-main">
+    <section class="shipping-hero">
+      <div class="shipping-hero-photo" role="img" aria-label="Fashion look photographed in a warm, natural setting"><span>SHOP SEY / CUSTOMER CARE</span><span>Delivery information</span></div>
+      <div class="shipping-hero-copy">
+        <p class="eyebrow">Before you order</p>
+        <h1>Getting your order to you.</h1>
+        <p>Here is how our available pieces, custom-made styles and China orders are handled, from checkout to delivery.</p>
+        <div class="shipping-hero-rule"><span>Full payment on every order</span><span>Ghana</span></div>
+      </div>
+    </section>
+
+    <section class="shipping-methods content-width">
+      <div class="shipping-section-head">
+        <div><p class="eyebrow">Choose what works</p><h2>Delivery options</h2></div>
+        <p>Choose the delivery arrangement that suits your location. We will confirm the delivery charge with you before dispatch.</p>
+      </div>
+      <div class="shipping-method-grid">
+        <article class="shipping-method-card"><i class="shipping-method-symbol fa-solid fa-motorcycle"></i><h3>Dispatch</h3><p>For orders within our regular dispatch areas. Available items go out on SHOP SEY delivery days.</p></article>
+        <article class="shipping-method-card"><i class="shipping-method-symbol fa-solid fa-truck-fast"></i><h3>Delivery companies</h3><p>For customers outside Accra. We can arrange delivery with an available intercity delivery company.</p></article>
+        <article class="shipping-method-card"><i class="shipping-method-symbol fa-solid fa-bus-simple"></i><h3>Bus delivery</h3><p>A bus station or bus company can be used where that is the most convenient way to receive your parcel.</p></article>
+      </div>
+      <div class="shipping-whatsapp-note"><div><p class="eyebrow">Need another arrangement?</p><h3>Yango or a different delivery method?</h3><p>Send us a WhatsApp message and we will discuss what is available for your area.</p></div><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Message SHOP SEY</a></div>
+      <p class="shipping-live-info" id="shipping-delivery-info">Delivery is arranged according to your location and selected method. The delivery charge is separate from the product price.</p>
+      <p class="shipping-live-fees" id="shipping-delivery-fees" hidden></p>
+      <p class="shipping-dispatch-days" id="shipping-dispatch-days" hidden></p>
+    </section>
+
+    <section class="shipping-order-types">
+      <div class="content-width">
+        <div class="shipping-section-head"><div><p class="eyebrow">Check the product details</p><h2>When should you expect it?</h2></div><p>Every product is marked with one of the availability types below. The estimated timing appears on its product page and in your checkout summary.</p></div>
+        <div class="shipping-type-list">
+          <article class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-box-open"></i></span><div><h3>Readily available</h3><span>Already in stock</span></div></div><p>Dispatched on SHOP SEY delivery days. Same-day arrangements may be discussed separately where available.</p><span class="shipping-time">Next available delivery day</span></article>
+          <article class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-scissors"></i></span><div><h3>Custom made</h3><span>Made after you order</span></div></div><p>Preparation time depends on the style and quantity ordered. We will keep you informed if the timing changes.</p><span class="shipping-time">5–7 working days</span></article>
+          <article class="shipping-type-row"><div class="shipping-type-title"><span class="shipping-type-mark"><i class="fa-solid fa-earth-africa"></i></span><div><h3>China order</h3><span>Ordered in from China</span></div></div><p>The estimate starts after the items have been shipped from China. It can change with shipping and customs arrangements.</p><span class="shipping-time">4–6 weeks after shipment</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="shipping-details content-width">
+      <article class="shipping-payment-card"><p class="eyebrow">Payment</p><h2>Pay in full at checkout.</h2><p>Full payment is required for readily available items, custom-made pieces and China orders. Product prices do not include delivery. The delivery charge is confirmed separately based on your destination and delivery method.</p></article>
+      <article class="shipping-exchange-card"><p class="eyebrow">Please check your parcel</p><h2>Wrong item delivered?</h2><p id="shipping-exchange-info">Please contact SHOP SEY within 48 hours after delivery if you receive the wrong item. Share your order number and clear photographs so we can review the issue. Complaints received after 48 hours may not be accepted.</p><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">Contact us on WhatsApp <i class="fa-solid fa-arrow-right-long"></i></a></article>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="footer-bottom account-footer"><span>© <span id="year"></span> SHOP SEY. All rights reserved.</span><a href="track-order.html">Track an order</a><a href="contact.html">Contact us</a><button class="byline-trigger" id="byline-trigger">Website by JVO_WEB</button></div></footer>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>Explore SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu"><a href="shop.html">Shop all</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a><a href="wishlist.html">Saved pieces</a><a href="account.html">My account</a><a href="shipping.html">Delivery information</a></nav></aside>
+  <aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">Your selection</span><h2>Shopping bag <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping bag"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery and processing fees are calculated separately.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Proceed to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Continue shopping</a></div></aside>
+  <aside class="search-drawer" id="search-drawer" aria-hidden="true"><div class="search-drawer-inner"><div class="drawer-head"><span>Search SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close search"><i class="fa-solid fa-xmark"></i></button></div><form class="site-search-form" id="site-search-form"><i class="fa-solid fa-magnifying-glass"></i><input id="site-search-input" type="search" placeholder="Search dresses, tops, bags..." autocomplete="off"><button type="submit">Search</button></form><div class="search-results" id="search-results"></div></div></aside>
+  <div class="modal-backdrop" id="modal-backdrop"><div class="site-modal"><button class="modal-close" id="modal-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button><div id="modal-content"></div></div></div>
+  <script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script src="script.js"></script><script src="shipping-settings.js"></script>
+</body>
+</html>

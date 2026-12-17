@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active != false
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /products/{productId} {
+      allow get, list: if isAdmin() || resource.data.active == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /discounts/{code} {
+      allow get, list: if isAdmin() || resource.data.active == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read, write: if isAdmin();
+    }
+    match /customers/{customerId} {
+      allow read, write: if isAdmin();
+    }
+    match /transactions/{transactionId} {
+      allow read, write: if isAdmin();
+    }
+    match /messages/{messageId} {
+      allow read, write: if isAdmin();
+    }
+    match /subscribers/{subscriberId} {
+      allow read, write: if isAdmin();
+    }
+    match /settings/{settingId} {
+      allow read, write: if isAdmin();
+    }
+    match /pendingOrders/{orderId} {
+      allow read, write: if false;
+    }
+    match /emailEvents/{emailEventId} {
+      allow read, write: if isAdmin();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

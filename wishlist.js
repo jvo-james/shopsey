@@ -1,8 +1,14 @@
 (() => {
-  document.addEventListener('DOMContentLoaded',()=>{
-    const ids=window.SHOPSEY.getWishlist();
-    const items=ids.map(id=>window.SHOPSEY.getProduct(id)).filter(Boolean);
-    document.getElementById('wishlist-products').innerHTML=items.map(window.SHOPSEY.cardMarkup).join('');
-    document.getElementById('wishlist-empty').hidden=items.length>0;
-  });
+  function renderWishlist() {
+    const api = window.SHOPSEY;
+    const container = document.getElementById('wishlist-products');
+    const empty = document.getElementById('wishlist-empty');
+    if (!api || !container || !empty) return;
+    const ids = api.getWishlist();
+    const items = ids.map(id => api.getProduct(id)).filter(Boolean);
+    container.innerHTML = items.map(api.cardMarkup).join('');
+    empty.hidden = items.length > 0;
+  }
+  document.addEventListener('DOMContentLoaded', renderWishlist);
+  window.addEventListener('shopsey-firebase-ready', renderWishlist);
 })();

@@ -79,3 +79,5 @@
 .product-price{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
 .product-old-price{color:#a79d95;font-size:.78em;font-weight:400;text-decoration-thickness:1px;text-decoration-color:#a79d95}
 .product-current-price{color:var(--burgundy);font-weight:600}
+
+.product-stock.is-out-of-stock{background:#f8eeee}.product-stock.is-out-of-stock>i{color:#9a4b4b}.product-add:disabled{opacity:.55;cursor:not-allowed}.product-quantity button:disabled{opacity:.35;cursor:not-allowed}

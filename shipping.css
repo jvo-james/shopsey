@@ -77,3 +77,8 @@
   .shipping-details h2{font-size:31px}
   .shipping-details p:not(.eyebrow){font-size:13px}
 }
+.shipping-live-info,.shipping-live-fees,.shipping-dispatch-days{margin:20px 0 0;padding:15px 18px;background:#f7f4ef;color:#706761;font-size:13px;line-height:1.7}
+.shipping-live-fees{border-left:2px solid var(--burgundy);font-weight:600;color:#4c3e38}
+.shipping-dispatch-days{background:transparent;border-top:1px solid #e5ded7;padding:15px 0 0}
+.shipping-exchange-card p{white-space:pre-line}
+@media(max-width:700px){.shipping-live-info,.shipping-live-fees,.shipping-dispatch-days{font-size:12px;padding:13px 14px}}
