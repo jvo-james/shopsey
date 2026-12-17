@@ -9,7 +9,7 @@ export async function handler(event) {
     const order = await finalizeSuccessfulPayment(reference, verified);
     return json(200, { confirmed: true, order: {
       orderNumber: order.orderNumber, reference: order.reference, paymentStatus: order.paymentStatus,
-      orderStatus: order.orderStatus, amountPaid: order.amountPaid, subtotal: order.subtotal,
+      orderStatus: order.orderStatus, amountPaid: order.amountPaid, subtotal: order.subtotal, deliveryFee: Number(order.deliveryFee || 0),
       customer: order.customer, items: order.items,
       createdAt: order.createdAt?.toDate ? order.createdAt.toDate().toISOString() : new Date().toISOString()
     } });

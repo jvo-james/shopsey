@@ -28,18 +28,18 @@ export async function handler(event) {
       address: required(body.customer?.address, 'Street address'),
       city: required(body.customer?.city, 'City or town'),
       region: required(body.customer?.region, 'Region'),
-      country: text(body.customer?.country || 'Ghana', 80),
+      country: 'Ghana',
       deliveryMethod: required(body.customer?.deliveryMethod, 'Delivery method'),
-      deliveryDestination: text(body.customer?.deliveryDestination, 180),
+      deliveryDestination: '',
       socialPlatform: text(body.customer?.socialPlatform, 24),
       socialHandle: text(body.customer?.socialHandle, 80),
       notes: text(body.customer?.notes, 1200)
     };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new Error('Enter a valid email address.');
-    const isAccra = customer.country.toLowerCase() === 'ghana' && customer.region.toLowerCase() === 'greater accra';
-    if (isAccra && customer.deliveryMethod !== 'Dispatch') throw new Error('For addresses in Greater Accra, choose Dispatch.');
-    if (!isAccra && !['Outside Accra delivery companies','Bus delivery'].includes(customer.deliveryMethod)) throw new Error('For addresses outside Greater Accra, choose a delivery company or Bus delivery.');
-    if (!isAccra && !customer.deliveryDestination) throw new Error('Enter the Accra station or delivery-company branch for the driver to use.');
+    const isAccra = customer.region.toLowerCase() === 'greater accra';
+    if (isAccra && customer.deliveryMethod !== 'Dispatch') throw new Error('For addresses in Greater Accra, choose Accra dispatch.');
+    if (!isAccra && !['Delivery company','Outside Accra delivery companies','Bus delivery'].includes(customer.deliveryMethod)) throw new Error('For addresses outside Greater Accra, choose a delivery company or Bus delivery.');
+    const deliveryFee = !isAccra && customer.deliveryMethod === 'Bus delivery' ? 25 : 0;
     if (customer.socialPlatform && !['Snapchat','Instagram'].includes(customer.socialPlatform)) throw new Error('Choose Snapchat or Instagram as your social contact method.');
 
     const requestedItems = Array.isArray(body.items) ? body.items : [];
@@ -105,10 +105,10 @@ export async function handler(event) {
         discount = money2(Math.max(0, Math.min(subtotal, discount)));
         discountCode = submittedCode;
       }
-      const amountDue = money2(subtotal - discount);
+      const amountDue = money2(subtotal - discount + deliveryFee);
       const amountKobo = Math.round(amountDue * 100);
       const pending = {
-        reference, customer, customerUid, items, subtotal, discount, discountCode,
+        reference, customer, customerUid, items, subtotal, discount, discountCode, deliveryFee,
         amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
         orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,
         stockReservationsReleased: false, discountReserved: Boolean(discountCode),
@@ -120,11 +120,11 @@ export async function handler(event) {
       if (discountRef) tx.update(discountRef, { reservedUses: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       tx.set(pendingRef, pending);
       tx.set(transactionRef, {
-        reference, status: 'initiated', amount: amountDue, currency: 'GHS',
+        reference, status: 'initiated', amount: amountDue, deliveryFee, currency: 'GHS',
         customerEmail: customer.email, customerName: `${customer.firstName} ${customer.lastName}`,
         createdAt: FieldValue.serverTimestamp()
       });
-      return { amountDue, amountKobo };
+      return { amountDue, amountKobo, deliveryFee };
     });
 
     let paystackResponse, result;
@@ -134,7 +134,7 @@ export async function handler(event) {
         headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
           callback_url: `${siteUrl}/confirmation.html?reference=${encodeURIComponent(reference)}`,
-          metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryDestination: customer.deliveryDestination, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
+          metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
         })
       });
       result = await paystackResponse.json().catch(() => ({}));
@@ -146,6 +146,6 @@ export async function handler(event) {
     }
 
     await pendingRef.set({ accessCode: result.data.access_code }, { merge: true });
-    return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, currency: 'GHS' });
+    return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, deliveryFee: totals.deliveryFee, currency: 'GHS' });
   } catch (error) { return fail(error, error.statusCode || 400); }
 }
