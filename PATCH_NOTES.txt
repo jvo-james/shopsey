@@ -1,0 +1,9 @@
+SHOP SEY targeted update
+
+This update applies grouped mobile navigation, homepage hero copy, social contact fields at checkout, Accra/outside-Accra delivery rules, admin-managed journey tracking, customer tracking timeline and email updates, coloured product availability tags, and a left-aligned store-style admin hamburger.
+
+Install: copy these files into the existing site root and replace matching files. Deploy the Netlify functions. No new environment variables are required.
+
+Delivery policy: Greater Accra orders use Dispatch with rider fare paid on arrival. Outside Greater Accra orders use a delivery company or bus; GH₵25 is paid directly to the SHOP SEY driver for drop-off at the chosen Accra station or branch. Any onward operator fare is paid separately. No delivery charges are collected through Paystack.
+
+Order tracking: admins can set a journey status, current location and estimated arrival date range in the order drawer. Saving sends a customer email using the existing Resend configuration and adds a timestamped tracking event. China stages include in transit to Ghana, arrived in Ghana and customs clearance.

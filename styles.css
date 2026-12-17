@@ -370,3 +370,19 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 
 .shop-products-area .product-card-bottom .availability-text,.related-section .product-card-bottom .availability-text,.home-arrivals .product-card-bottom .availability-text{display:none!important}
 .product-image-availability{z-index:2;pointer-events:none}
+
+/* SHOP SEY mobile navigation groups and the revised home hero */
+.hero-copy h1{max-width:650px}
+.hero-heart-icon{display:inline-block;font-size:.34em;vertical-align:top;margin:.12em 0 0 .18em;color:#f3d7df;filter:drop-shadow(0 2px 8px rgba(0,0,0,.18))}
+.mobile-menu{overflow-y:auto;gap:24px;padding:20px 0 10px}
+.mobile-menu-group{display:flex;flex-direction:column;align-items:stretch}
+.mobile-menu-group h2{font:700 10px/1.2 var(--sans);letter-spacing:.17em;color:#8b766b;margin:0 0 7px;padding:0 0 10px;border-bottom:1px solid #e8e0da}
+.mobile-menu-group a{padding:11px 0;border-bottom:1px solid #eee9e4;font:500 22px/1.12 var(--serif);color:#211b18}
+.mobile-menu-group a:last-child{border-bottom:0}
+@media(max-width:760px){.hero-copy h1{font-size:clamp(55px,13.7vw,79px);line-height:.96}.hero-heart-icon{font-size:.31em;margin-top:.04em}.hero-description{max-width:340px;font-size:14px;line-height:1.7}.hero-actions{margin-top:24px}.mobile-menu-group a{font-size:23px;padding:12px 0}}
+
+/* Clear, colour-coded availability labels on product photography */
+.product-image-availability.availability-ready{background:#e4efe5;color:#245b38;border:1px solid #d0e1d2}
+.product-image-availability.availability-custom{background:#f4ead8;color:#775322;border:1px solid #e7d6b8}
+.product-image-availability.availability-china{background:#e7edf5;color:#304e72;border:1px solid #d7e0ed}
+.product-image-availability.availability-out{background:#6f1d32;color:#fff;border:1px solid #6f1d32}

@@ -5,11 +5,12 @@
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits:2, maximumFractionDigits:2 })}`;
   const products = () => Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
   const productFor = id => products().find(item => item.id === id);
-  let cart = []; // Hydrated after the Firebase catalogue is ready.
+  let cart = read(CART_KEY, []).filter(line => productFor(line.id));
   let activeDiscountCode = '';
   let discountRate = 0;
   let subtotal = 0, discount = 0, amountDue = 0;
   let deliverySettings = null;
+  let deliveryIsAccra = null;
 
   function accraDate() {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Africa/Accra', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -29,6 +30,34 @@
     discount = Math.min(subtotal, subtotal * discountRate);
     amountDue = Math.round((subtotal - discount) * 100) / 100;
   }
+  function updateDeliveryOptions() {
+    const region = $('region')?.value || '';
+    const method = $('delivery-method');
+    const destinationField = $('delivery-destination-field');
+    const destination = $('delivery-destination');
+    const note = $('delivery-method-note');
+    if (!method) return;
+    const isGhana = String($('country')?.value || 'Ghana').trim().toLowerCase() === 'ghana';
+    deliveryIsAccra = isGhana && region.toLowerCase() === 'greater accra';
+    const previous = method.value;
+    method.innerHTML = '<option value="">Choose delivery method</option>' + (deliveryIsAccra
+      ? '<option value="Dispatch">Dispatch (Accra)</option>'
+      : region && isGhana
+        ? '<option value="Outside Accra delivery companies">Delivery company</option><option value="Bus delivery">Bus delivery</option>'
+        : '');
+    method.disabled = !region || !isGhana;
+    if ([...method.options].some(option => option.value === previous)) method.value = previous;
+    if (destinationField) destinationField.hidden = deliveryIsAccra !== false || !region;
+    if (destination) destination.required = deliveryIsAccra === false && Boolean(region);
+    if (!region || !isGhana) {
+      if (note) note.innerHTML = 'Choose a Ghana region to see the delivery options available for that location.';
+    } else if (deliveryIsAccra) {
+      if (note) note.innerHTML = '<strong>Within Accra:</strong> Dispatch is available. The rider’s fee depends on your exact location and is paid directly to the rider when your order arrives. No delivery fee is collected at checkout. For Yango or another arrangement, <a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">message SHOP SEY on WhatsApp</a>.';
+    } else {
+      if (note) note.innerHTML = '<strong>Outside Accra:</strong> GH₵25 covers the driver taking your parcel to your chosen Accra station or delivery-company branch. Pay the GH₵25 directly to the SHOP SEY driver. Any onward bus or delivery-company fare is paid separately to that operator.';
+    }
+  }
+
   function render() {
     const list = $('checkout-items');
     if (!cart.length) {
@@ -53,10 +82,8 @@
     const notes = [];
     if (groups.ready.length) {
       const days = deliverySettings?.dispatchDays ? ` Our dispatch days are ${deliverySettings.dispatchDays}.` : '';
-      const fees = deliverySettings ? [['Dispatch',deliverySettings.dispatchFee],['Outside Accra delivery company',deliverySettings.outsideAccraFee],['Bus delivery',deliverySettings.busFee]].filter(([,v])=>v!==undefined&&v!==null&&v!=='') : [];
-      const feeLine = fees.length ? `<p class="delivery-fee-hint">Delivery fees: ${fees.map(([label,value])=>`${label} ${money(value)}`).join(' · ')}. Confirmed separately.</p>` : '';
       const customInfo = deliverySettings?.deliveryInfo ? `<p>${String(deliverySettings.deliveryInfo).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p>` : '';
-      notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>Dispatched on SHOP SEY delivery days.${days} Choose Dispatch, a delivery company outside Accra or bus delivery below. For Yango or another arrangement, message us on WhatsApp.</p>${customInfo}${feeLine}</div></div>`);
+      notes.push(`<div class="delivery-note"><i class="fa-solid fa-box-open"></i><div><strong>Readily available</strong><p>Dispatched on SHOP SEY delivery days.${days} Delivery arrangements are based on your region. The rider or driver is paid directly when your parcel is handed over.</p>${customInfo}</div></div>`);
     }
     if (groups.handmade.length) notes.push(`<div class="delivery-note delivery-note-dated"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">${customDates()}</strong><p>Based on 5–7 working days from today. Public holidays and larger quantities may affect the final date.</p></div></div>`);
     if (groups.china.length) notes.push(`<div class="delivery-note"><i class="fa-solid fa-earth-africa"></i><div><strong>China orders</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">4–6 weeks after shipment</strong><p>The calendar dates can only be confirmed once the items have shipped from China. SHOP SEY will share the updated window then.</p></div></div>`);
@@ -99,7 +126,8 @@
     const customer = {
       firstName: form.get('firstName'), lastName: form.get('lastName'), email: form.get('email'), phone: form.get('phone'),
       address: form.get('address'), city: form.get('city'), region: form.get('region'), country: form.get('country'),
-      deliveryMethod: form.get('deliveryMethod'), notes: form.get('notes')
+      deliveryMethod: form.get('deliveryMethod'), deliveryDestination: form.get('deliveryDestination'), notes: form.get('notes'),
+      socialPlatform: form.get('socialPlatform'), socialHandle: form.get('socialHandle')
     };
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:line.size || 'One size', colour:line.colour || '' }));
     try {
@@ -128,6 +156,12 @@
     try { const response = await fetch('/.netlify/functions/public-delivery-info'); if (response.ok) deliverySettings = (await response.json()).delivery || null; } catch {}
     cart = read(CART_KEY, []).filter(line => productFor(line.id));
     render();
+    updateDeliveryOptions();
+    $('region')?.addEventListener('change', updateDeliveryOptions);
+    $('country')?.addEventListener('change', updateDeliveryOptions);
+    $('delivery-method')?.addEventListener('change', () => {
+      if ($('delivery-method-note') && deliveryIsAccra === false) $('delivery-method-note').dataset.method = $('delivery-method').value;
+    });
     $('checkout-form').addEventListener('submit', submitOrder);
     $('apply-discount')?.addEventListener('click', applyDiscount);
   });

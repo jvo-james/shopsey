@@ -106,3 +106,6 @@
 .delivery-date-label{margin:8px 0 2px!important;color:#84766e!important;font-size:10px!important;letter-spacing:.13em;text-transform:uppercase}
 .delivery-date-range{display:block!important;color:var(--burgundy);font-size:18px!important;line-height:1.35;margin:0 0 7px;font-weight:600}
 @media(max-width:700px){.delivery-note-dated{padding:15px 13px}.delivery-date-range{font-size:16px!important}.checkout-error:empty{min-height:0;margin:0}}
+
+/* Delivery options and optional social contact details */
+.checkout-social-note,.field-help{display:block;color:#877b73;font-size:12px;line-height:1.6;margin:8px 0 0}.delivery-method-note{padding:14px 16px;background:#f7f2ee;border-left:3px solid #6f1d32;font-size:13px;line-height:1.7;color:#5e514b}.delivery-method-note a{color:#6f1d32;text-decoration:underline;text-underline-offset:3px}.delivery-method-note strong{color:#3b2b27}.field[hidden],#delivery-destination-field[hidden]{display:none!important}

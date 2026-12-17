@@ -63,12 +63,13 @@
   function cardMarkup(product) {
     const image = product.images?.[0] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
     const availability = product.outOfStock && product.availability === 'ready' ? 'Out of stock' : product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
+    const availabilityClass = product.outOfStock && product.availability === 'ready' ? 'availability-out' : product.availability === 'ready' ? 'availability-ready' : product.availability === 'handmade' ? 'availability-custom' : 'availability-china';
     const firstVariant = product.variants?.find(v => v.storefront) || product.variants?.[0];
     const firstSize = firstVariant?.sizes?.[0]?.size || product.sizes?.[0] || 'One size';
     const firstColour = firstVariant?.name || product.colours?.[0] || '';
     const saved = getWishlist().includes(product.id);
     return `<article class="product-card" data-product-id="${safe(product.id)}">
-      <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability">${availability}</span></a>
+      <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span></a>
       <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}">Add to cart</button></div></div></div>
     </article>`;
   }
@@ -241,21 +242,9 @@
     start();
   }
 
-  let homeCatalogWaitRegistered = false;
   function renderHomeProducts() {
-    const container = document.getElementById('home-products');
-    // Prevent hardcoded sample products flashing before the Firebase catalogue arrives.
-    if (window.SHOPSEY_CATALOG_SOURCE === 'loading' && !window.SHOPSEY_CATALOG_READY) {
-      if (!homeCatalogWaitRegistered) {
-        homeCatalogWaitRegistered = true;
-        window.addEventListener('shopsey-catalog-ready', () => {
-          homeCatalogWaitRegistered = false;
-          renderHomeProducts();
-        }, { once: true });
-      }
-      return;
-    }
     const all = getProducts();
+    const container = document.getElementById('home-products');
     const featured = all.filter(product => product.featured).slice(0,6);
     if (container) container.innerHTML = (featured.length ? featured : all.slice(0,4)).map(cardMarkup).join('');
     if (container) setupHomeArrivalsCarousel(container);
@@ -263,7 +252,6 @@
 
   window.addEventListener('shopsey-catalog-ready', () => {
     renderHomeProducts();
-    updateCartUI();
   });
 
   document.addEventListener('DOMContentLoaded', () => {

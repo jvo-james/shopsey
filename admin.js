@@ -10,9 +10,9 @@ let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
 let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
-let productDraftVariants = [], productDraftVideos = [], removedMediaKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
+let productDraftVariants = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const sizeOptions = ['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46'];
-const orderStatuses = ['Order received','Preparing','Ready','Dispatched','Out for delivery','Delivered','On hold','Cancelled'];
+const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
 const availabilityOptions = [{value:'ready',label:'Readily available'},{value:'handmade',label:'Custom made'},{value:'china',label:'China order'}];
 
@@ -45,7 +45,7 @@ async function api(path, payload = {}) {
   return result;
 }
 async function seedInitialData() {
-  const productSnap = await fs.getDocs(fs.query(fs.collection(db,'products'), fs.limit(1)));
+  const productSnap = await fs.getDocs(fs.collection(db,'products'));
   if (productSnap.empty && Array.isArray(window.SHOPSEY_PRODUCTS)) {
     for (const product of window.SHOPSEY_PRODUCTS) {
       await fs.setDoc(fs.doc(db,'products',product.id),{...product,active:true,updatedAt:fs.serverTimestamp(),createdAt:fs.serverTimestamp()});
@@ -60,35 +60,24 @@ async function signIn(email,password) {
   auth = firebase.auth; db = firebase.db; fs = firebase.firestore; authSdk = firebase.authSdk;
   await authSdk.signInWithEmailAndPassword(auth,email,password);
 }
-const adminReadCache = new Map();
-const ADMIN_READ_CACHE_TTL = 15000;
-function invalidateAdminReadCache(names) {
-  for (const name of names) adminReadCache.delete(name);
+async function refreshCollection(name) {
+  const snapshot = await fs.getDocs(fs.collection(db,name));
+  return snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
 }
-async function refreshCollection(name, force = false) {
-  const cached = adminReadCache.get(name);
-  if (!force && cached && Date.now() - cached.savedAt < ADMIN_READ_CACHE_TTL) return cached.value;
-  const snapshot = await fs.getDocs(fs.collection(db, name));
-  const value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  adminReadCache.set(name, { savedAt: Date.now(), value });
-  return value;
-}
-async function refreshAll(collectionNames = null, force = false) {
+async function refreshAll() {
   toast('Refreshing store data…');
-  const setters = {
-    orders: value => { orders = value; },
-    transactions: value => { transactions = value; },
-    products: value => { products = value; },
-    discounts: value => { discounts = value; },
-    customers: value => { customers = value; },
-    messages: value => { messages = value; },
-    subscribers: value => { subscribers = value; },
-    reviews: value => { reviews = value; }
-  };
-  const selected = collectionNames ? [...new Set(collectionNames)] : Object.keys(setters);
-  const collections = selected.filter(name => setters[name]).map(name => [name, setters[name]]);
+  const collections = [
+    ['orders', value => { orders = value; }],
+    ['transactions', value => { transactions = value; }],
+    ['products', value => { products = value; }],
+    ['discounts', value => { discounts = value; }],
+    ['customers', value => { customers = value; }],
+    ['messages', value => { messages = value; }],
+    ['subscribers', value => { subscribers = value; }],
+    ['reviews', value => { reviews = value; }]
+  ];
   const results = await Promise.all(collections.map(async ([name, assign]) => {
-    try { assign(await refreshCollection(name, force)); return null; }
+    try { assign(await refreshCollection(name)); return null; }
     catch (error) { console.warn(`[SHOP SEY admin] Could not load ${name}:`, error); return { name, error }; }
   }));
   orders.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
@@ -237,16 +226,16 @@ function openOrder(reference) {
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Customer details</h3><span>${safe(c.country||'Ghana')}</span></div><div class="drawer-customer-grid">
       ${details('Full name',`${c.firstName||''} ${c.lastName||''}`)}${details('Email',c.email)}${details('Phone',c.phone)}${details('Country',c.country||'Ghana')}
       ${details('Street address',c.address,true)}${details('City / town',c.city)}${details('Region / state',c.region)}${details('Postal code',c.postalCode)}
-      ${details('Delivery method',c.deliveryMethod,true)}${details('Delivery notes',c.notes,true)}${details('Order received',dateText(order.createdAt),true)}
+      ${details('Delivery method',c.deliveryMethod,true)}${details('Delivery destination',c.deliveryDestination,true)}${details('Delivery notes',c.notes,true)}${details('Social contact',c.socialPlatform ? `${c.socialPlatform}: ${c.socialHandle||'Not provided'}` : 'Not provided',true)}${details('Order received',dateText(order.createdAt),true)}
     </div></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Items ordered</h3><span>${(order.items||[]).reduce((n,x)=>n+Number(x.quantity||1),0)} pieces</span></div>${itemHtml||'<p>No item details recorded.</p>'}</section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Payment summary</h3><span>${safe(order.currency||'GHS')}</span></div><div class="drawer-totals"><div class="drawer-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div><div class="drawer-total-line"><span>Discount${order.discountCode?` (${safe(order.discountCode)})`:''}</span><strong>−${money(order.discount)}</strong></div><div class="drawer-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div><div class="drawer-customer-grid" style="margin-top:16px">${details('Payment status',order.paymentStatus)}${details('Paystack channel',order.paystack?.channel)}${details('Payment reference',order.reference||order.id,true)}</div></section>
-    <section class="drawer-section"><div class="drawer-section-heading"><h3>Update this order</h3><span>Customer will receive an email</span></div><form id="drawer-status-form" class="drawer-status-form"><label>Order status<select name="status">${orderStatuses.map(s=>`<option ${order.orderStatus===s?'selected':''}>${s}</option>`).join('')}</select></label><label>Message to customer (optional)<textarea name="note" placeholder="Add a short delivery or order update…"></textarea></label><button class="admin-primary-button" type="submit">Save order update</button></form></section>
+    <section class="drawer-section tracking-admin-section"><div class="drawer-section-heading"><h3>Delivery tracking</h3><span>Customer receives an email update</span></div><form id="drawer-status-form" class="drawer-status-form"><label>Order status / journey stage<select name="status">${orderStatuses.map(s=>`<option ${order.orderStatus===s?'selected':''}>${s}</option>`).join('')}</select></label><label>Current location<input name="currentLocation" maxlength="120" value="${safe(order.currentLocation||'') }" placeholder="e.g. Accra sorting point, VIP Circle or Guangzhou warehouse"></label><div class="tracking-admin-dates"><label>Estimated arrival from<input type="date" name="estimatedDeliveryFrom" value="${safe(order.estimatedDeliveryFrom||'')}"></label><label>Estimated arrival by<input type="date" name="estimatedDeliveryTo" value="${safe(order.estimatedDeliveryTo||'')}"></label></div><label>Update for customer<textarea name="note" maxlength="1000" placeholder="Tell the customer what has happened and what comes next…"></textarea></label><button class="admin-primary-button" type="submit">Save tracking update & email customer</button></form></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${(order.statusHistory||[]).length} updates</span></div><ol class="drawer-timeline">${historyHtml||'<li><strong>Order received</strong><small>Payment verified</small></li>'}</ol></section>`;
   $('order-drawer').classList.add('open');$('order-drawer').setAttribute('aria-hidden','false');$('order-drawer-backdrop').classList.add('active');
   $('drawer-status-form').addEventListener('submit',async event=>{
     event.preventDefault(); const data=new FormData(event.currentTarget); const btn=event.currentTarget.querySelector('button'); btn.disabled=true;
-    try { await api('admin-order-status',{reference:order.id,status:data.get('status'),note:data.get('note')}); toast('Order status updated. Customer email queued.'); invalidateAdminReadCache(['orders','transactions']); await refreshAll(['orders','transactions']); openOrder(order.id); }
+    try { await api('admin-order-status',{reference:order.id,status:data.get('status'),note:data.get('note'),currentLocation:data.get('currentLocation'),estimatedDeliveryFrom:data.get('estimatedDeliveryFrom'),estimatedDeliveryTo:data.get('estimatedDeliveryTo')}); toast('Order status updated. Customer email queued.'); await refreshAll(); openOrder(order.id); }
     catch(error){toast(error.message);} finally{btn.disabled=false;}
   });
 }
@@ -261,7 +250,7 @@ function exportSubscribers(){csvDownload('shop-sey-subscribers.csv',[['Email','J
 async function bulkUpdateOrders(){
   const status=$('bulk-order-status').value;if(!status||!selectedOrders.size)return;
   const btn=$('bulk-update-orders');btn.disabled=true;btn.textContent='Updating…';
-  try{for(const reference of selectedOrders)await api('admin-order-status',{reference,status,note:'Order updated by SHOP SEY.'});selectedOrders.clear();invalidateAdminReadCache(['orders','transactions']); await refreshAll(['orders','transactions']);toast('Selected orders have been updated.');}
+  try{for(const reference of selectedOrders)await api('admin-order-status',{reference,status,note:'Order updated by SHOP SEY.'});selectedOrders.clear();await refreshAll();toast('Selected orders have been updated.');}
   catch(error){toast(error.message);}finally{btn.disabled=false;btn.textContent='Apply';renderOrders();}
 }
 const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d' };
@@ -321,7 +310,7 @@ function bindVariantEditor(host) {
       if (productDraftVariants.length <= 1) return toast('Keep at least one colour option.');
       const index = Number(removeVariant.dataset.removeVariant);
       const removed = productDraftVariants.splice(index, 1)[0];
-      removed.imageKeys?.forEach(key => { if (key) removedMediaKeys.push(key); });
+      removed.imageKeys?.forEach(key => { if (key) removedImageKeys.push(key); });
       if (!productDraftVariants.some(v => v.storefront)) productDraftVariants[0].storefront = true;
       renderVariantEditor();
     } else if (addSize) {
@@ -344,7 +333,7 @@ function bindVariantEditor(host) {
       variant.images.unshift(image); variant.imageKeys.unshift(key || ''); variant.thumbnailIndex = 0; renderVariantEditor();
     } else if (removeImage) {
       const vi = Number(removeImage.dataset.removeImage), ii = Number(removeImage.dataset.imageIndex);
-      const key = productDraftVariants[vi].imageKeys[ii]; if (key) removedMediaKeys.push(key);
+      const key = productDraftVariants[vi].imageKeys[ii]; if (key) removedImageKeys.push(key);
       productDraftVariants[vi].images.splice(ii, 1); productDraftVariants[vi].imageKeys.splice(ii, 1); productDraftVariants[vi].thumbnailIndex = Math.min(Number(productDraftVariants[vi].thumbnailIndex || 0), Math.max(0, productDraftVariants[vi].images.length - 1)); renderVariantEditor();
     } else if (choose) {
       host.querySelector(`[data-variant-files="${choose.dataset.chooseVariantFiles}"]`)?.click();
@@ -392,13 +381,7 @@ async function uploadFilesToVariant(index, files) {
 function productModal(product = null) {
   const isEdit = Boolean(product);
   productDraftVariants = createDraftVariants(product);
-  productDraftVideos = Array.isArray(product?.videos)
-    ? product.videos.map(row => typeof row === 'string' ? { url: row, key: '', name: 'Product video' } : { url: row.url || '', key: row.key || '', name: row.name || 'Product video', type: row.type || 'video/mp4', size: Number(row.size || 0) }).filter(row => row.url)
-    : [];
-  if (!productDraftVideos.length && (product?.videoUrl || product?.video)) {
-    productDraftVideos = [{ url: product.videoUrl || product.video, key: '', name: 'Product video', type: 'video/mp4' }];
-  }
-  removedMediaKeys = [];
+  removedImageKeys = [];
   $('product-modal-content').innerHTML = `<p class="admin-kicker">${isEdit ? 'Product details' : 'Add to the collection'}</p><h2>${isEdit ? 'Manage product' : 'New product'}</h2><p class="product-editor-intro">Set the details, colour options, photographs and size-by-size stock. Product prices exclude delivery.</p>
   <form class="admin-product-form product-editor-form" id="admin-product-form">
     <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">The listing</span><h3>Product information</h3></div></div><div class="product-editor-grid">
@@ -408,16 +391,14 @@ function productModal(product = null) {
       <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"></label>
       <label>Previous price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice ?? '')}" placeholder="Optional sale price"></label>
       <label class="full">Description<textarea name="description" rows="4" required maxlength="3000" placeholder="Describe the fit, fabric and details…">${safe(product?.description || '')}</textarea></label>
+      <label>Product video URL<input name="videoUrl" type="url" value="${safe(product?.videoUrl || product?.video || '')}" placeholder="Optional hosted video URL"></label>
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
     </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
-    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product media</span><h3>Videos</h3><p>Add short clips showing the fit, movement or details of this piece.</p></div></div><div id="product-video-editor"></div></section>
     <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><button type="button" class="admin-primary-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button></div><div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
   renderVariantEditor();
-  renderProductVideoEditor();
-  bindProductVideoEditor();
   $('add-product-colour').addEventListener('click', () => {
     productDraftVariants.forEach(v => v.storefront = false);
     const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
@@ -427,100 +408,7 @@ function productModal(product = null) {
   $('product-modal-backdrop').classList.add('active');
   $('admin-product-form').addEventListener('submit', event => saveProduct(event, product));
 }
-function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedMediaKeys = []; }
-function renderProductVideoEditor() {
-  const host = $('product-video-editor');
-  if (!host) return;
-  const tiles = productDraftVideos.map((video, index) => `
-    <figure class="product-video-tile">
-      <video src="${safe(video.url)}" controls muted playsinline preload="metadata"></video>
-      <figcaption><span>${safe(video.name || `Video ${index + 1}`)}</span><button type="button" data-remove-product-video="${index}" aria-label="Remove video"><i class="fa-solid fa-xmark"></i></button></figcaption>
-    </figure>`).join('');
-  host.innerHTML = `
-    <div class="product-video-upload-zone" id="product-video-drop" data-drop-product-videos tabindex="0">
-      <i class="fa-solid fa-film"></i><strong>Drop product videos here</strong>
-      <span>or <button type="button" id="choose-product-videos">choose videos</button> · MP4, WebM or MOV · up to 100 MB each</span>
-      <input type="file" id="product-video-files" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple hidden>
-    </div>
-    <div class="product-video-grid">${tiles}</div>
-    <p class="product-video-progress" id="product-video-progress" aria-live="polite"></p>
-    <p class="product-video-help">Videos are stored in SHOP SEY's Cloudflare R2 bucket and appear after the product photographs in the storefront gallery.</p>`;
-}
-function bindProductVideoEditor() {
-  const host = $('product-video-editor');
-  if (!host || host.dataset.bound === 'true') return;
-  host.dataset.bound = 'true';
-  host.addEventListener('click', async event => {
-    const choose = event.target.closest('#choose-product-videos');
-    const remove = event.target.closest('[data-remove-product-video]');
-    if (choose) host.querySelector('#product-video-files')?.click();
-    if (remove) {
-      const index = Number(remove.dataset.removeProductVideo);
-      const [video] = productDraftVideos.splice(index, 1);
-      if (video?.key) removedMediaKeys.push(video.key);
-      renderProductVideoEditor();
-      bindProductVideoEditor();
-    }
-  });
-  host.addEventListener('change', async event => {
-    if (event.target.id === 'product-video-files' && event.target.files?.length) {
-      await uploadVideos([...event.target.files]);
-      renderProductVideoEditor();
-      bindProductVideoEditor();
-    }
-  });
-  host.addEventListener('dragover', event => {
-    if (event.target.closest('[data-drop-product-videos]')) { event.preventDefault(); host.querySelector('#product-video-drop')?.classList.add('is-dragging'); }
-  });
-  host.addEventListener('dragleave', event => {
-    if (!host.contains(event.relatedTarget)) host.querySelector('#product-video-drop')?.classList.remove('is-dragging');
-  });
-  host.addEventListener('drop', async event => {
-    if (!event.target.closest('[data-drop-product-videos]')) return;
-    event.preventDefault();
-    host.querySelector('#product-video-drop')?.classList.remove('is-dragging');
-    const files = [...(event.dataTransfer?.files || [])].filter(file => file.type.startsWith('video/'));
-    if (files.length) {
-      await uploadVideos(files);
-      renderProductVideoEditor();
-      bindProductVideoEditor();
-    }
-  });
-  host.addEventListener('paste', async event => {
-    if (!event.target.closest('[data-drop-product-videos]')) return;
-    const files = [...(event.clipboardData?.items || [])].filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(file => file?.type.startsWith('video/'));
-    if (files.length) {
-      event.preventDefault();
-      await uploadVideos(files);
-      renderProductVideoEditor();
-      bindProductVideoEditor();
-    }
-  });
-}
-async function uploadVideos(files) {
-  const progress = $('product-video-progress');
-  const allowedTypes = new Set(['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v']);
-  for (const file of files) {
-    if (!allowedTypes.has(file.type)) { toast(`${file.name}: use MP4, WebM or MOV video.`); return; }
-    if (file.size <= 0 || file.size > 100 * 1024 * 1024) { toast(`${file.name}: videos must be no larger than 100 MB.`); return; }
-  }
-  if (progress) progress.textContent = `Uploading ${files.length} ${files.length === 1 ? 'video' : 'videos'}…`;
-  try {
-    for (const file of files) {
-      const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'video' });
-      const response = await fetch(config.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!response.ok) throw new Error(`Could not upload ${file.name}. Check your R2 bucket CORS settings and try again.`);
-      productDraftVideos.push({ url: config.publicUrl, key: config.key, name: file.name, type: file.type, size: file.size });
-    }
-    if (progress) progress.textContent = `${files.length} ${files.length === 1 ? 'video' : 'videos'} uploaded.`;
-    toast(`${files.length} ${files.length === 1 ? 'video' : 'videos'} uploaded.`);
-    return true;
-  } catch (error) {
-    if (progress) progress.textContent = error.message;
-    toast(error.message);
-    return false;
-  }
-}
+function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; removedImageKeys = []; }
 async function uploadImages(files) {
   const uploads = [];
   const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
@@ -536,17 +424,9 @@ async function uploadImages(files) {
 }
 async function deleteRemovedR2Images(savedProduct) {
   const usedKeys = new Set();
-  products.filter(p => p.id !== savedProduct.id).forEach(p => {
-    (p.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); });
-    (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); }));
-    (p.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); });
-    (p.videos || []).forEach(video => { if (video?.key) usedKeys.add(video.key); });
-  });
-  (savedProduct.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); });
+  products.filter(p => p.id !== savedProduct.id).forEach(p => (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })));
   (savedProduct.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); }));
-  (savedProduct.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); });
-  (savedProduct.videos || []).forEach(video => { if (video?.key) usedKeys.add(video.key); });
-  const toDelete = [...new Set(removedMediaKeys)].filter(key => key && !usedKeys.has(key));
+  const toDelete = [...new Set(removedImageKeys)].filter(key => key && !usedKeys.has(key));
   for (const key of toDelete) await api('r2-delete-object', { key }).catch(error => console.warn('Could not remove old R2 image:', error.message));
 }
 async function saveProduct(event, existing) {
@@ -583,9 +463,7 @@ async function saveProduct(event, existing) {
       stock, reservedStock, outOfStock, variants,
       sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.name),
       images: allImages, imageKeys, description: String(data.get('description') || '').trim(),
-      videos: productDraftVideos.map(video => ({ ...video })),
-      videoKeys: productDraftVideos.map(video => video.key).filter(Boolean),
-      videoUrl: productDraftVideos[0]?.url || '', delivery: existing?.delivery || '',
+      videoUrl: String(data.get('videoUrl') || '').trim(), delivery: existing?.delivery || '',
       lowStockThreshold: Number(data.get('lowStockThreshold') || 3), active: data.has('active'),
       featured: data.has('featured'), bestseller: data.has('bestseller'), updatedAt: fs.serverTimestamp()
     };
@@ -632,7 +510,7 @@ async function saveProduct(event, existing) {
       savedProduct = { id, ...finalProduct };
     });
     await deleteRemovedR2Images(savedProduct);
-    window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.(); invalidateAdminReadCache(['products']); closeProductModal(); await refreshAll(['products']); toast('Product saved. Colour, size and stock options are up to date.');
+    closeProductModal(); await refreshAll(); toast('Product saved. Colour, size and stock options are up to date.');
   } catch (error) { toast(error.message || 'The product could not be saved.'); }
   finally { btn.disabled = false; btn.textContent = existing ? 'Save product' : 'Add product to shop'; }
 }
@@ -640,17 +518,17 @@ async function hideProduct(id) {
   const p=products.find(x=>x.id===id);if(!p)return;
   const restore=p.active===false;
   if(!confirm(restore?`Restore ${p.name} to the shop?`:`Remove ${p.name} from the shop?`))return;
-  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.(); invalidateAdminReadCache(['products']); await refreshAll(['products']);toast(restore?'Product restored.':'Product hidden from the shop.');
+  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
 }
 async function saveDiscount(event){
   event.preventDefault();const data=new FormData(event.currentTarget);const code=String(data.get('code')).trim().toUpperCase().replace(/\s+/g,'');const value=Number(data.get('value'));
   if(!/^[A-Z0-9_-]{3,24}$/.test(code))return toast('Use 3–24 letters, numbers, hyphens or underscores.');
   if(value<=0)return toast('Enter a discount value greater than zero.');
   const offer={code,type:String(data.get('type')),value,minSpend:Number(data.get('minSpend')||0),maxUses:Number(data.get('maxUses')||0),uses:0,expiresAt:String(data.get('expiresAt')||''),active:data.has('active'),updatedAt:fs.serverTimestamp()};
-  await fs.setDoc(fs.doc(db,'discounts',code),offer,{merge:true});event.currentTarget.reset();invalidateAdminReadCache(['discounts']);await refreshAll(['discounts']);toast('Discount code saved.');
+  await fs.setDoc(fs.doc(db,'discounts',code),offer,{merge:true});event.currentTarget.reset();await refreshAll();toast('Discount code saved.');
 }
-async function toggleDiscount(id){const offer=discounts.find(d=>d.id===id);if(!offer)return;await fs.setDoc(fs.doc(db,'discounts',id),{active:offer.active===false,updatedAt:fs.serverTimestamp()},{merge:true});invalidateAdminReadCache(['discounts']);await refreshAll(['discounts']);toast('Discount code updated.');}
-async function deleteDiscount(id){if(!confirm(`Delete discount code ${id}?`))return;await fs.deleteDoc(fs.doc(db,'discounts',id));invalidateAdminReadCache(['discounts']);await refreshAll(['discounts']);toast('Discount code deleted.');}
+async function toggleDiscount(id){const offer=discounts.find(d=>d.id===id);if(!offer)return;await fs.setDoc(fs.doc(db,'discounts',id),{active:offer.active===false,updatedAt:fs.serverTimestamp()},{merge:true});await refreshAll();toast('Discount code updated.');}
+async function deleteDiscount(id){if(!confirm(`Delete discount code ${id}?`))return;await fs.deleteDoc(fs.doc(db,'discounts',id));await refreshAll();toast('Discount code deleted.');}
 async function loadSettings() {
   const [delivery,store]=await Promise.all([fs.getDoc(fs.doc(db,'settings','delivery')),fs.getDoc(fs.doc(db,'settings','store'))]);
   if(delivery.exists())Object.entries(delivery.data()).forEach(([key,value])=>{const input=$('delivery-settings-form').elements.namedItem(key);if(input)input.value=value??'';});
@@ -697,16 +575,16 @@ async function saveNotificationSettings(event){
   data.lowStockAlerts=form.elements.namedItem('lowStockAlerts').checked; data.newOrderAlerts=form.elements.namedItem('newOrderAlerts').checked;
   try{await fs.setDoc(fs.doc(db,'settings','notifications'),{...data,updatedAt:fs.serverTimestamp()},{merge:true});toast('Email notification settings saved.');}catch(error){toast(error.message);}
 }
-async function moderateReview(id,status){try{await api('admin-review-status',{reviewId:id,status});invalidateAdminReadCache(['reviews']);await refreshAll(['reviews']);toast(status==='approved'?'Review published.':status==='rejected'?'Review rejected.':'Review moved to pending.');}catch(error){toast(error.message);}}
-async function deleteReview(id){if(!confirm('Delete this review permanently?'))return;try{await fs.deleteDoc(fs.doc(db,'reviews',id));invalidateAdminReadCache(['reviews']);await refreshAll(['reviews']);toast('Review deleted.');}catch(error){toast(error.message);}}
-function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=`<i class="fa-solid ${open?'fa-xmark':'fa-bars'}"></i>`;}
+async function moderateReview(id,status){try{await api('admin-review-status',{reviewId:id,status});await refreshAll();toast(status==='approved'?'Review published.':status==='rejected'?'Review rejected.':'Review moved to pending.');}catch(error){toast(error.message);}}
+async function deleteReview(id){if(!confirm('Delete this review permanently?'))return;try{await fs.deleteDoc(fs.doc(db,'reviews',id));await refreshAll();toast('Review deleted.');}catch(error){toast(error.message);}}
+function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.classList.toggle('is-open',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=open?'<i class="fa-solid fa-xmark"></i>':'<span></span><span></span><span></span>'; }
 
 function bind() {
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
   $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
   document.querySelectorAll('[data-go-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.goTab)));
-  $('refresh-data').addEventListener('click',()=>refreshAll(null,true));
+  $('refresh-data').addEventListener('click',refreshAll);
   ['order-search','order-status-filter'].forEach(id=>$(id).addEventListener('input',renderOrders));
   ['transaction-search','transaction-filter'].forEach(id=>$(id).addEventListener('input',renderTransactions));
   ['product-search','product-category-filter','product-visibility-filter'].forEach(id=>$(id).addEventListener('input',renderProducts));
