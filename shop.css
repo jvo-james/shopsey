@@ -26,3 +26,22 @@
 .shop-shipping-note{border-top:1px solid var(--line);padding:16px 0 30px;font-size:13px;color:#736b66}
 @media(max-width:1000px){.shop-layout{grid-template-columns:1fr}.shop-sidebar{display:none}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.shop-main{padding-top:calc(var(--header-height) + 25px)}.shop-page-heading{padding-bottom:20px}.shop-page-heading h1{font-size:47px}.shop-intro{font-size:14px}.shop-category-links{gap:14px 18px;padding:15px 0}.shop-category-links a{font-size:11px}.toolbar-controls{grid-template-columns:1fr 1fr;gap:8px}.filter-select select{font-size:11px;min-width:0}.shop-layout{padding-top:14px;padding-bottom:50px}.product-grid{gap:26px 11px}.product-card-name{font-size:17px}.product-card-price{font-size:11px}.product-card-meta{font-size:10px}.product-card-bottom .availability-text{font-size:10px}.product-card-actions .quick-add{font-size:9px}.shop-count{font-size:11px}}
+
+
+/* Product listing rhythm: price and title get their own breathing room. */
+.shop-products-area .product-grid{row-gap:52px;column-gap:25px}
+.shop-products-area .product-card-info{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:14px 2px 0}
+.shop-products-area .product-card-name{font:400 20px/1.22 var(--sans);margin:0;max-width:100%;}
+.shop-products-area .product-card-price{font-size:14px;font-weight:600;line-height:1.4;margin:1px 0 0;white-space:normal}
+.shop-products-area .product-card-meta{font-size:11px;line-height:1.5;margin:1px 0 0;color:#77716d}
+.shop-products-area .product-card-bottom{display:block;margin:5px 0 0}
+.shop-products-area .product-card-bottom .availability-text{display:inline-block;margin:0;color:var(--burgundy);font-size:11px;letter-spacing:.025em}
+.shop-products-area .product-card-actions{display:none!important}
+@media(max-width:760px){
+  .shop-products-area .product-grid{row-gap:36px;column-gap:13px}
+  .shop-products-area .product-card-info{padding:11px 1px 0;gap:4px}
+  .shop-products-area .product-card-name{font-size:17px;line-height:1.24}
+  .shop-products-area .product-card-price{font-size:13px}
+  .shop-products-area .product-card-meta{font-size:10px}
+  .shop-products-area .product-card-bottom .availability-text{font-size:10px}
+}

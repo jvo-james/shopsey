@@ -1,0 +1,79 @@
+
+.shipping-main{padding-top:82px;padding-bottom:0;color:#201a18}
+.shipping-hero{min-height:560px;display:grid;grid-template-columns:1.05fr .95fr;background:#f1ede7}
+.shipping-hero-photo{position:relative;min-height:560px;background-image:linear-gradient(0deg,rgba(18,13,12,.40),rgba(18,13,12,.02) 55%),url("https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=86");background-size:cover;background-position:center 40%;display:flex;justify-content:space-between;align-items:flex-end;padding:30px 34px;color:white}
+.shipping-hero-photo span{font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+.shipping-hero-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:70px clamp(38px,7vw,112px)}
+.shipping-hero-copy .eyebrow{margin-bottom:20px}
+.shipping-hero-copy h1{font:400 clamp(48px,5.8vw,78px)/.98 var(--sans);letter-spacing:-.045em;margin:0 0 23px;max-width:520px}
+.shipping-hero-copy>p:not(.eyebrow){max-width:420px;color:#706761;font-size:16px;line-height:1.8;margin:0}
+.shipping-hero-rule{display:flex;justify-content:space-between;gap:35px;width:100%;max-width:420px;margin-top:45px;padding-top:15px;border-top:1px solid #d8d0c8;color:#81766e;font-size:10px;letter-spacing:.13em;text-transform:uppercase}
+.shipping-methods{padding-top:88px;padding-bottom:88px}
+.shipping-section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:31px}
+.shipping-section-head>div{max-width:600px}
+.shipping-section-head h2{font:400 clamp(36px,4.5vw,55px)/1.04 var(--sans);letter-spacing:-.035em;margin:0}
+.shipping-section-head>p{max-width:390px;color:#77706a;font-size:14px;line-height:1.8;margin:0 0 4px}
+.shipping-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #e5ded7;border-bottom:1px solid #e5ded7}
+.shipping-method-card{min-height:195px;padding:27px 30px 29px;border-right:1px solid #e5ded7}
+.shipping-method-card:first-child{padding-left:0}
+.shipping-method-card:last-child{border-right:0}
+.shipping-method-symbol{display:block;color:var(--burgundy);font-size:20px;margin-bottom:26px}
+.shipping-method-card h3{font:400 26px/1.1 var(--sans);margin:0 0 8px}
+.shipping-method-card p{font-size:14px;color:#77706a;line-height:1.7;margin:0;max-width:290px}
+.shipping-whatsapp-note{margin-top:28px;background:#f3eee8;padding:27px 31px;display:flex;justify-content:space-between;align-items:center;gap:25px}
+.shipping-whatsapp-note .eyebrow{margin-bottom:7px}
+.shipping-whatsapp-note h3{font:400 25px/1.15 var(--sans);margin:0 0 5px}
+.shipping-whatsapp-note p{font-size:13px;color:#776f69;margin:0}
+.shipping-whatsapp-note>a{display:inline-flex;align-items:center;gap:10px;color:var(--burgundy);font-size:13px;font-weight:600;white-space:nowrap}
+.shipping-whatsapp-note>a i{font-size:19px}
+.shipping-order-types{background:#f7f4ef;padding:83px 0 88px}
+.shipping-order-types .shipping-section-head{margin-bottom:38px}
+.shipping-type-list{border-top:1px solid #dfd8cf}
+.shipping-type-row{display:grid;grid-template-columns:1fr 1.15fr auto;align-items:center;gap:35px;padding:26px 0;border-bottom:1px solid #dfd8cf}
+.shipping-type-title{display:flex;align-items:center;gap:16px}
+.shipping-type-mark{width:47px;height:47px;display:grid;place-items:center;background:#fff;color:var(--burgundy);font-size:17px}
+.shipping-type-title h3{font:400 24px/1.1 var(--sans);margin:0 0 4px}
+.shipping-type-title span:not(.shipping-type-mark){font-size:12px;color:#837a73}
+.shipping-type-row>p{font-size:14px;color:#716963;line-height:1.75;margin:0;max-width:510px}
+.shipping-time{font-size:12px;font-weight:600;color:var(--burgundy);white-space:nowrap}
+.shipping-details{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding-top:85px;padding-bottom:90px}
+.shipping-payment-card,.shipping-exchange-card{padding:37px 38px;min-height:250px}
+.shipping-payment-card{background:#f1ede7}
+.shipping-exchange-card{background:#6f1d32;color:#fff}
+.shipping-payment-card .eyebrow{color:var(--burgundy)}
+.shipping-exchange-card .eyebrow{color:#e7c9c0}
+.shipping-details h2{font:400 clamp(29px,3vw,39px)/1.08 var(--sans);letter-spacing:-.025em;margin:0 0 13px}
+.shipping-details p:not(.eyebrow){font-size:14px;line-height:1.8;color:#746c66;margin:0;max-width:500px}
+.shipping-exchange-card p:not(.eyebrow){color:rgba(255,255,255,.82)}
+.shipping-exchange-card a{display:inline-flex;align-items:center;gap:9px;margin-top:21px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,.65);font-size:12px;color:white}
+@media(max-width:900px){.shipping-hero{grid-template-columns:1fr 1fr}.shipping-hero-copy{padding:50px 35px}.shipping-type-row{grid-template-columns:1fr 1fr;gap:15px}.shipping-time{grid-column:2}}
+@media(max-width:700px){
+  .shipping-main{padding-top:70px}
+  .shipping-hero{display:flex;flex-direction:column-reverse}
+  .shipping-hero-copy{padding:45px 24px 38px}
+  .shipping-hero-copy h1{font-size:49px}
+  .shipping-hero-copy>p:not(.eyebrow){font-size:14px}
+  .shipping-hero-rule{margin-top:28px}
+  .shipping-hero-photo{min-height:360px;padding:20px 22px;background-position:center 34%}
+  .shipping-methods{padding-top:62px;padding-bottom:61px}
+  .shipping-section-head{display:block;margin-bottom:22px}
+  .shipping-section-head h2{font-size:38px}
+  .shipping-section-head>p{font-size:13px;margin-top:13px}
+  .shipping-method-grid{grid-template-columns:1fr}
+  .shipping-method-card,.shipping-method-card:first-child{min-height:0;padding:22px 0;border-right:0;border-bottom:1px solid #e5ded7}
+  .shipping-method-card:last-child{border-bottom:0}
+  .shipping-method-symbol{margin-bottom:11px}
+  .shipping-method-card h3{font-size:23px}
+  .shipping-method-card p{font-size:13px}
+  .shipping-whatsapp-note{display:block;padding:23px 21px}
+  .shipping-whatsapp-note>a{margin-top:19px}
+  .shipping-order-types{padding:60px 0 64px}
+  .shipping-type-row{grid-template-columns:1fr;gap:10px;padding:22px 0}
+  .shipping-type-title h3{font-size:22px}
+  .shipping-type-row>p{font-size:13px;padding-left:63px}
+  .shipping-time{grid-column:auto;padding-left:63px}
+  .shipping-details{grid-template-columns:1fr;gap:13px;padding-top:60px;padding-bottom:64px}
+  .shipping-payment-card,.shipping-exchange-card{min-height:0;padding:28px 23px}
+  .shipping-details h2{font-size:31px}
+  .shipping-details p:not(.eyebrow){font-size:13px}
+}

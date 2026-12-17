@@ -201,14 +201,43 @@
     document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeSurfaces(); closeModal(); } });
   }
 
+  function setupHomeArrivalsCarousel(container) {
+    if (!container || container.dataset.carouselReady === 'true') return;
+    container.dataset.carouselReady = 'true';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer = null;
+    let pauseUntil = 0;
+    const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+    const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
+    const start = () => {
+      stop();
+      if (!isMobile() || reducedMotion.matches || container.children.length < 2) return;
+      timer = window.setInterval(() => {
+        if (Date.now() < pauseUntil || document.visibilityState !== 'visible') return;
+        const firstCard = container.querySelector('.product-card');
+        if (!firstCard) return;
+        const gap = parseFloat(getComputedStyle(container).columnGap || getComputedStyle(container).gap) || 16;
+        const step = firstCard.getBoundingClientRect().width + gap;
+        const atEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - step * .45;
+        container.scrollTo({ left: atEnd ? 0 : container.scrollLeft + step, behavior: 'smooth' });
+      }, 3200);
+    };
+    const pause = () => { pauseUntil = Date.now() + 5500; };
+    container.addEventListener('touchstart', pause, { passive: true });
+    container.addEventListener('pointerdown', pause);
+    container.addEventListener('focusin', pause);
+    container.addEventListener('mouseenter', pause);
+    reducedMotion.addEventListener?.('change', start);
+    window.addEventListener('resize', start, { passive: true });
+    start();
+  }
+
   function renderHomeProducts() {
     const all = getProducts();
     const container = document.getElementById('home-products');
-    const featured = all.filter(product => product.featured).slice(0,4);
+    const featured = all.filter(product => product.featured).slice(0,6);
     if (container) container.innerHTML = (featured.length ? featured : all.slice(0,4)).map(cardMarkup).join('');
-    const bestsellers = document.getElementById('bestseller-products');
-    const popular = all.filter(product => product.bestseller);
-    if (bestsellers) bestsellers.innerHTML = (popular.length ? popular : all.slice(4,8)).slice(0,4).map(cardMarkup).join('');
+    if (container) setupHomeArrivalsCarousel(container);
   }
 
   document.addEventListener('DOMContentLoaded', () => {

@@ -180,3 +180,85 @@ body.home-page .site-header.is-scrolled{top:0;background:rgba(255,255,255,.97);c
   .cart-empty p{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.hero-photo{animation:none}}
+
+
+/* Clean top edge: no visible skip label or inactive announcement strip. */
+.skip-link,.announcement-bar{display:none!important;height:0!important;padding:0!important;margin:0!important;border:0!important}
+.site-header{top:0!important}
+body.home-page .site-header{background:transparent;color:#fff;border-bottom-color:transparent}
+body.home-page .site-header.is-scrolled{background:rgba(255,255,255,.97);color:#171412;border-bottom-color:#e9e5e1}
+body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412;border-bottom:1px solid #e9e5e1}
+
+/* Just added: real card styling, measured spacing and a horizontal mobile rail. */
+.home-arrivals{padding-top:104px;padding-bottom:106px;overflow:hidden}
+.home-arrivals .home-section-heading{padding-bottom:20px;border-bottom:1px solid #e6e0d9;margin-bottom:27px}
+.home-arrivals .home-section-heading .eyebrow{margin-bottom:8px}
+.home-arrivals .home-section-heading h2{font:400 clamp(37px,4.4vw,56px)/1.04 var(--sans);letter-spacing:-.035em;color:#201a18}
+.home-arrivals .home-section-heading .plain-link{font-size:11px}
+.home-product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:33px 22px}
+.home-product-grid .product-card{min-width:0;background:transparent}
+.home-product-grid .product-card-image{display:block;position:relative;aspect-ratio:4/5;overflow:hidden;background:#eee9e3}
+.home-product-grid .product-card-image img{width:100%;height:100%;object-fit:cover;object-position:center 30%;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.home-product-grid .product-card:hover .product-card-image img{transform:scale(1.035)}
+.home-product-grid .product-card-info{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:13px 2px 0}
+.home-product-grid .product-card-name{font:400 19px/1.23 var(--sans);margin:0;max-width:100%}
+.home-product-grid .product-card-price{font-size:14px;line-height:1.4;font-weight:600;margin:1px 0 0}
+.home-product-grid .product-card-meta{font-size:11px;line-height:1.45;color:#7e756e;margin:0}
+.home-product-grid .product-card-bottom{display:block;margin:4px 0 0}
+.home-product-grid .availability-text{display:inline-block;color:var(--burgundy);font-size:10px;letter-spacing:.03em}
+.home-product-grid .product-card-actions{display:none}
+
+/* Delivery feature: an editorial image alongside clear, genuinely useful order notes. */
+.home-order-notes{display:grid;grid-template-columns:.94fr 1.06fr;text-align:left;padding:0;background:#f2eee8;min-height:720px}
+.home-delivery-photo{position:relative;min-height:720px;background-image:linear-gradient(0deg,rgba(20,14,12,.42),rgba(20,14,12,.02) 54%),url("https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=86");background-size:cover;background-position:center 40%;display:flex;align-items:flex-end;justify-content:space-between;padding:30px 35px;color:#fff}
+.home-delivery-photo span{font-size:10px;letter-spacing:.15em;text-transform:uppercase}
+.home-delivery-content{align-self:center;padding:76px clamp(38px,6.4vw,98px)}
+.home-delivery-content>.eyebrow{margin-bottom:13px}
+.home-delivery-content h2{font:400 clamp(43px,4.8vw,65px)/.98 var(--sans);letter-spacing:-.04em;margin:0 0 17px;color:#211b19}
+.home-delivery-intro{font-size:15px;line-height:1.8;color:#756d67;max-width:470px;margin:0 0 25px}
+.home-delivery-types{border-top:1px solid #dcd4cb}
+.home-delivery-types article{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:17px 0;border-bottom:1px solid #dcd4cb}
+.home-delivery-types h3{font:400 20px/1.15 var(--sans);margin:0 0 4px;color:#241d1a}
+.home-delivery-types p{font-size:12px;line-height:1.7;color:#786f69;margin:0;max-width:390px}
+.home-delivery-types article>span{font-size:10px;line-height:1.4;letter-spacing:.04em;color:var(--burgundy);text-align:right;white-space:nowrap;padding-top:3px}
+.home-delivery-bottom{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:22px}
+.home-delivery-bottom p{font-size:10px;line-height:1.6;color:#756b65;margin:0}
+.home-delivery-bottom p i{display:inline-block;width:3px;height:3px;border-radius:50%;background:#9b7b68;vertical-align:middle;margin:0 6px}
+.home-delivery-bottom .plain-link{font-size:10px;flex:0 0 auto}
+.home-delivery-price-note{font-size:10px;color:#968b82;margin:12px 0 0}
+
+@media(max-width:1200px){
+  .home-delivery-content{padding:58px 42px}
+  .home-delivery-photo{min-height:660px}
+  .home-order-notes{min-height:660px}
+  .home-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .site-header{height:70px;top:0!important}
+  .home-arrivals{padding:68px 0 75px;overflow:visible}
+  .home-arrivals .home-section-heading{align-items:flex-end;margin-bottom:18px;padding-bottom:15px}
+  .home-arrivals .home-section-heading h2{font-size:34px}
+  .home-arrivals .home-section-heading .plain-link{font-size:9px;max-width:105px;text-align:right}
+  .home-product-grid{display:flex;gap:13px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:0 18px 13px;margin:0 -18px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .home-product-grid::-webkit-scrollbar{display:none}
+  .home-product-grid .product-card{flex:0 0 min(72vw,300px);scroll-snap-align:start}
+  .home-product-grid .product-card-image{aspect-ratio:4/5}
+  .home-product-grid .product-card-info{padding-top:11px;gap:4px}
+  .home-product-grid .product-card-name{font-size:18px}
+  .home-product-grid .product-card-price{font-size:13px}
+  .home-product-grid .product-card-meta{font-size:10px}
+  .home-product-grid .availability-text{font-size:10px}
+  .home-order-notes{display:flex;flex-direction:column;min-height:0}
+  .home-delivery-photo{min-height:390px;padding:20px 22px;background-position:center 35%}
+  .home-delivery-content{padding:44px 23px 48px}
+  .home-delivery-content h2{font-size:46px}
+  .home-delivery-intro{font-size:14px;margin-bottom:21px}
+  .home-delivery-types article{gap:12px;padding:15px 0}
+  .home-delivery-types h3{font-size:18px}
+  .home-delivery-types p{font-size:11px}
+  .home-delivery-types article>span{font-size:9px;max-width:95px;white-space:normal}
+  .home-delivery-bottom{display:block;margin-top:19px}
+  .home-delivery-bottom p{font-size:9px;margin-bottom:14px}
+  .home-delivery-bottom .plain-link{font-size:10px}
+  .home-delivery-price-note{font-size:10px}
+}
