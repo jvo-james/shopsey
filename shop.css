@@ -52,3 +52,8 @@
 .product-card-price s{color:#a79d95;font-size:.88em;font-weight:400;text-decoration-thickness:1px;text-decoration-color:#a79d95}
 .product-card-current-price{color:#5b1a2b;font-weight:650}
 .product-card-price.is-sale .product-card-current-price{color:var(--burgundy)}
+
+.shop-category-links{row-gap:12px;column-gap:19px}
+.shop-category-links a{font-size:11px;line-height:1.5;padding:5px 0;color:#625851}
+.shop-category-links a:hover,.shop-category-links a:focus-visible{color:#6f1d32;border-color:#6f1d32}
+@media(max-width:760px){.shop-category-links{max-height:none;gap:10px 14px}.shop-category-links a{font-size:10px;padding:4px 0}}

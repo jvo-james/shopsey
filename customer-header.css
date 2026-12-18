@@ -1,0 +1,7 @@
+.account-header-link[hidden]{display:none!important}
+.account-header-link{display:inline-flex;align-items:center;gap:8px;padding:4px 2px;color:inherit;text-decoration:none;white-space:nowrap;min-height:34px;transition:opacity .2s ease}
+.account-header-link i{font-size:20px;line-height:1}
+.account-header-link span{font:600 10px/1.1 var(--sans,Arial,sans-serif);letter-spacing:.12em;text-transform:uppercase;max-width:100px;overflow:hidden;text-overflow:ellipsis}
+.account-header-link:hover{opacity:.68}
+.account-header-link:focus-visible{outline:1px solid currentColor;outline-offset:5px}
+@media(max-width:760px){.account-header-link{gap:5px}.account-header-link i{font-size:19px}.account-header-link span{font-size:9px;max-width:64px;letter-spacing:.08em}}

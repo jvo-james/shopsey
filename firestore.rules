@@ -9,13 +9,21 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function hasWholesaleAccess() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/customers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/customers/$(request.auth.uid)).data.wholesaleApproved == true;
+    }
+
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
     }
 
     match /products/{productId} {
-      allow get, list: if isAdmin() || resource.data.active == true;
+      allow get, list: if isAdmin()
+        || (resource.data.active == true && resource.data.wholesaleOnly == false)
+        || (resource.data.active == true && resource.data.wholesaleOnly == true && hasWholesaleAccess());
       allow create, update, delete: if isAdmin();
     }
 

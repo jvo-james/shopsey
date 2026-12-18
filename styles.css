@@ -423,3 +423,24 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 }
 
 .quick-add:disabled,.quick-add[aria-disabled="true"]{background:#c8c1bc!important;border-color:#c8c1bc!important;color:#fff!important;cursor:not-allowed!important;opacity:1!important}
+
+
+/* SHOP SEY expanded category and offer navigation */
+.home-deal-categories{padding-top:clamp(52px,7vw,92px);padding-bottom:clamp(50px,6vw,78px)}
+.home-deal-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:26px}
+.home-deal-link{min-height:112px;padding:17px 16px 15px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:#f5efeb;border:1px solid #eee4de;color:#30231f;text-decoration:none;transition:background .2s ease,color .2s ease,border-color .2s ease,transform .2s ease}
+.home-deal-link span{font:500 14px/1.25 var(--sans);letter-spacing:.015em}
+.home-deal-link strong{font:500 24px/1 var(--serif);color:#6f1d32}
+.home-deal-link:hover{background:#6f1d32;border-color:#6f1d32;color:#fff;transform:translateY(-2px)}
+.home-deal-link:hover strong{color:#fff}
+.home-more-categories{padding-top:4px;padding-bottom:clamp(56px,7vw,86px)}
+.home-category-pills{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.home-category-pills a,.mobile-extra-categories a{display:inline-flex;align-items:center;justify-content:center;padding:10px 15px;border:1px solid #e5dcd6;color:#443832;text-decoration:none;font:500 12px/1.2 var(--sans);letter-spacing:.025em;transition:background .2s ease,border-color .2s ease,color .2s ease}
+.home-category-pills a:hover{background:#6f1d32;border-color:#6f1d32;color:#fff}
+.mobile-extra-categories{display:flex;flex-direction:column;gap:0;margin-top:6px}
+.mobile-extra-categories a{justify-content:flex-start;border:0;border-bottom:1px solid #eee9e4;padding:11px 0;font:500 21px/1.12 var(--serif);}
+.mobile-extra-categories a:last-child{border-bottom:0}
+.product-card-deal{display:flex;align-items:center;gap:7px;color:#8b572e;font-size:10px;letter-spacing:.045em;text-transform:uppercase;margin:2px 0 0;font-weight:700}
+.product-card-deal i{font-size:10px}
+@media(max-width:1000px){.home-deal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.home-deal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-deal-link{min-height:94px;padding:13px 12px}.home-deal-link span{font-size:12px}.home-deal-link strong{font-size:22px}.home-category-pills{gap:7px}.home-category-pills a{font-size:11px;padding:9px 11px}}

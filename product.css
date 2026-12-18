@@ -130,3 +130,10 @@
 .size-options button:disabled{color:#b8b0aa;background:#f6f4f1;border-color:#e7e1dc;text-decoration:line-through;cursor:not-allowed;opacity:.72}
 .product-video{display:block;width:100%;height:100%;object-fit:contain;background:#181514}
 @media(max-width:760px){.product-sold-out-panel{padding:14px;gap:11px}.sold-out-panel-mark{width:30px;height:30px;flex-basis:30px}.product-sold-out-panel strong{font-size:13px}.product-sold-out-panel p{font-size:10px}}
+
+
+.product-colour-composition{display:flex;flex-direction:column;gap:4px;margin:13px 0 0;padding-left:11px;border-left:2px solid #d9c3b8;color:#62554e;font:400 12px/1.6 var(--sans)}
+.product-colour-composition span{font-size:9px;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:#8d776c;font-weight:700}
+.product-bundle-offer{display:inline-flex;align-items:center;gap:9px;margin:10px 0 2px;padding:8px 0;color:#7c522c;font:500 13px/1.35 var(--sans);letter-spacing:.02em}
+.product-bundle-offer i{font-size:13px;color:#a4773d}
+.product-bundle-offer strong{font-weight:700;color:#6f1d32}

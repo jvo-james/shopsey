@@ -14,7 +14,9 @@
   const getProducts = () => {
     const overrides = readStore(OVERRIDES_KEY, {});
     const custom = readStore(CUSTOM_KEY, []);
-    return [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
+    const merged = [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
+    const wholesaleAccess = window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true;
+    return merged.filter(product => !(product.wholesaleOnly === true || product.category === 'Wholesale category') || wholesaleAccess);
   };
   const getProduct = id => getProducts().find(product => product.id === id);
   const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
@@ -80,7 +82,7 @@
     const saved = getWishlist().includes(product.id);
     return `<article class="product-card" data-product-id="${safe(product.id)}">
       <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span></a>
-      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p>${window.SHOPSEY_TAXONOMY?.getDealTerms(product) ? `<p class="product-card-deal"><i class="fa-solid fa-tags"></i> ${window.SHOPSEY_TAXONOMY.getDealTerms(product).quantity} for ${money(window.SHOPSEY_TAXONOMY.getDealTerms(product).price)}</p>` : ''}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
     </article>`;
   }
 
@@ -97,13 +99,14 @@
     if (!cart.length) {
       container.innerHTML = `<div class="cart-empty"><i class="fa-solid fa-cart-shopping"></i><h3>Your cart is empty</h3><p>Take a look through the latest pieces.</p><a class="button button-dark" href="shop.html">Explore the collection</a></div>`;
     } else {
-      container.innerHTML = cart.map(line => {
+      const pricing = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, getProduct) || { lineTotals: cart.map(line => (getProduct(line.id)?.price || 0) * line.quantity), subtotal: cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0) };
+      container.innerHTML = cart.map((line, lineIndex) => {
         const product = getProduct(line.id);
         if (!product) return '';
-        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(product.price * line.quantity)}</div></div>`;
+        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(pricing.lineTotals[lineIndex] ?? product.price * line.quantity)}</div></div>`;
       }).join('');
     }
-    const subtotal = cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0);
+    const subtotal = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, getProduct).subtotal ?? cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0);
     const subtotalNode = document.getElementById('drawer-subtotal');
     if (subtotalNode) subtotalNode.textContent = money(subtotal);
     const checkout = document.getElementById('drawer-checkout');
@@ -291,6 +294,25 @@
     start();
   }
 
+  function renderHomeTaxonomy() {
+    const taxonomy = window.SHOPSEY_TAXONOMY;
+    if (!taxonomy) return;
+    const dealHost = document.getElementById('home-deal-categories');
+    if (dealHost) dealHost.innerHTML = Object.entries(taxonomy.dealCategories).map(([name, deal]) => `<a class="home-deal-link" href="shop.html?category=${encodeURIComponent(name)}"><span>${safe(name)}</span><strong>${money(deal.price)}</strong></a>`).join('');
+    const moreHost = document.getElementById('home-more-categories');
+    if (moreHost) {
+      const excluded = new Set(['Tops','Dresses','Pants','Shoes','Bags','Essentials', ...Object.keys(taxonomy.dealCategories)]);
+      const categories = taxonomy.categories.filter(name => !excluded.has(name) && (name !== 'Wholesale category' || window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true));
+      moreHost.innerHTML = categories.map(name => `<a href="shop.html?category=${encodeURIComponent(name)}">${safe(name)}</a>`).join('');
+    }
+    const mobileHost = document.getElementById('mobile-extra-categories');
+    if (mobileHost) {
+      const core = new Set(['Tops','Dresses','Pants','Shoes','Bags','Essentials']);
+      const categories = taxonomy.categories.filter(name => !core.has(name) && (name !== 'Wholesale category' || window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true));
+      mobileHost.innerHTML = categories.map(name => `<a href="shop.html?category=${encodeURIComponent(name)}">${safe(name)}</a>`).join('');
+    }
+  }
+
   function renderHomeProducts() {
     const all = getProducts();
     const container = document.getElementById('home-products');
@@ -300,13 +322,14 @@
   }
 
   window.addEventListener('shopsey-catalog-ready', () => {
-    renderHomeProducts();
+    renderHomeProducts(); renderHomeTaxonomy();
   });
+  window.addEventListener('shopsey-customer-data', () => { renderHomeProducts(); renderHomeTaxonomy(); });
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
+    setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); renderHomeTaxonomy(); setupAccountInvitation();
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
-  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, updateCartUI, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
+  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, renderHomeTaxonomy, updateCartUI, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
 })();

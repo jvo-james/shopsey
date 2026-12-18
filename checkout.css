@@ -318,3 +318,5 @@
 .checkout-save-account-details input{width:17px;height:17px;margin-top:2px;accent-color:var(--burgundy);flex:0 0 auto}
 .checkout-save-account-details strong{display:block;font-size:12px;font-weight:650;color:#302722}
 .checkout-save-account-details small{display:block;font-size:11px;color:#877c74;line-height:1.6;margin-top:3px}
+
+.checkout-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:22px;min-width:0}.checkout-header-actions .account-header-link{color:inherit}@media(max-width:560px){.checkout-header-actions{gap:13px}.checkout-header-actions .account-header-link span{max-width:58px}.checkout-header-actions .back-to-shop{font-size:10px}}

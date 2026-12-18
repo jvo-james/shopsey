@@ -11,9 +11,10 @@ let db, auth, fs, authSdk, currentUser = null;
 let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
-const sizeOptions = ['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46'];
+const sizeOptions = [...new Set(window.SHOPSEY_TAXONOMY?.sizePresets || ['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46'])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
-const categories = ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
+const categories = [...(window.SHOPSEY_TAXONOMY?.categories || ['Tops','Dresses','Pants','Shoes','Bags','Essentials'])];
+const colourSetPresets = window.SHOPSEY_TAXONOMY?.colorSets || [];
 const availabilityOptions = [{value:'ready',label:'Readily available'},{value:'handmade',label:'Custom made'},{value:'china',label:'China order'}];
 
 function toast(message) {
@@ -45,12 +46,42 @@ async function api(path, payload = {}) {
   return result;
 }
 async function seedInitialData() {
-  const productSnap = await fs.getDocs(fs.collection(db,'products'));
-  if (productSnap.empty && Array.isArray(window.SHOPSEY_PRODUCTS)) {
-    for (const product of window.SHOPSEY_PRODUCTS) {
-      await fs.setDoc(fs.doc(db,'products',product.id),{...product,active:true,updatedAt:fs.serverTimestamp(),createdAt:fs.serverTimestamp()});
+  // Keep the wholesale-visibility migration to a one-time job. A settings marker
+  // avoids reading the whole products collection on every admin sign-in.
+  const migrationRef = fs.doc(db, 'settings', 'catalog-wholesale-migration-v1');
+  const migrationMarker = await fs.getDoc(migrationRef);
+  if (!migrationMarker.exists()) {
+    const productSnap = await fs.getDocs(fs.collection(db, 'products'));
+    if (productSnap.empty && Array.isArray(window.SHOPSEY_PRODUCTS)) {
+      const batch = fs.writeBatch(db);
+      window.SHOPSEY_PRODUCTS.forEach(product => {
+        batch.set(fs.doc(db, 'products', product.id), {
+          ...product, active: true,
+          wholesaleOnly: product.category === 'Wholesale category',
+          updatedAt: fs.serverTimestamp(), createdAt: fs.serverTimestamp()
+        });
+      });
+      await batch.commit();
+      toast('Sample catalogue added to Firebase. Replace sample details before opening the store.');
+    } else if (!productSnap.empty) {
+      const needsMigration = productSnap.docs.filter(doc =>
+        !Object.hasOwn(doc.data(), 'wholesaleOnly') ||
+        (doc.data().category === 'Wholesale category' && doc.data().wholesaleOnly !== true)
+      );
+      for (let offset = 0; offset < needsMigration.length; offset += 450) {
+        const batch = fs.writeBatch(db);
+        needsMigration.slice(offset, offset + 450).forEach(doc => batch.set(doc.ref, {
+          wholesaleOnly: doc.data().category === 'Wholesale category',
+          updatedAt: fs.serverTimestamp()
+        }, { merge: true }));
+        await batch.commit();
+      }
     }
-    toast('Sample catalogue added to Firebase. Replace sample details before opening the store.');
+    await fs.setDoc(migrationRef, {
+      completed: true,
+      completedAt: fs.serverTimestamp(),
+      version: 1
+    }, { merge: true });
   }
   const sey10 = await fs.getDoc(fs.doc(db,'discounts','SEY10'));
   if (!sey10.exists()) await fs.setDoc(fs.doc(db,'discounts','SEY10'),{code:'SEY10',type:'percent',value:10,minSpend:0,maxUses:0,uses:0,active:true,expiresAt:'',createdAt:fs.serverTimestamp()});
@@ -167,7 +198,7 @@ function collectCustomers() {
   const map=new Map();
   customers.forEach(customer=>{
     const key=String(customer.email||'').toLowerCase(); if(!key)return;
-    map.set(key,{uid:customer.uid||customer.id,email:key,name:`${customer.firstName||''} ${customer.lastName||''}`.trim(),phone:customer.phone||'',country:customer.country||'Ghana',orders:Number(customer.ordersCount||0),spent:Number(customer.totalSpent||0),lastOrder:customer.lastOrderAt||null,createdAt:customer.createdAt||null});
+    map.set(key,{uid:customer.uid||customer.id,email:key,name:`${customer.firstName||''} ${customer.lastName||''}`.trim(),phone:customer.phone||'',country:customer.country||'Ghana',orders:Number(customer.ordersCount||0),spent:Number(customer.totalSpent||0),lastOrder:customer.lastOrderAt||null,createdAt:customer.createdAt||null,wholesaleApproved:customer.wholesaleApproved===true});
   });
   const orderTotals=new Map();
   orders.forEach(order=>{
@@ -228,7 +259,7 @@ function openOrder(reference) {
   $('drawer-order-number').textContent=order.orderNumber||'Order details';
   const c=order.customer||{};
   const details=(label,value,full=false)=>`<div class="drawer-detail ${full?'full':''}"><small>${label}</small><strong>${safe(value||'Not provided')}</strong></div>`;
-  const itemHtml=(order.items||[]).map(item=>`<div class="drawer-item"><img src="${safe(item.image||'')}" alt=""><div class="drawer-item-info"><strong>${safe(item.name)}</strong><small>${safe(item.category||'')}<br>Size: ${safe(item.size||'One size')} · Colour: ${safe(item.colour||'Standard')}<br>Quantity: ${Number(item.quantity||1)} · ${safe(availabilityOptions.find(a=>a.value===item.availability)?.label||item.availability||'')}</small></div><span class="drawer-item-price">${money(Number(item.price||0)*Number(item.quantity||1))}</span></div>`).join('');
+  const itemHtml=(order.items||[]).map(item=>`<div class="drawer-item"><img src="${safe(item.image||'')}" alt=""><div class="drawer-item-info"><strong>${safe(item.name)}</strong><small>${safe(item.category||'')}<br>Size: ${safe(item.size||'One size')} · Colour: ${safe(item.colour||'Standard')}<br>Quantity: ${Number(item.quantity||1)} · ${safe(availabilityOptions.find(a=>a.value===item.availability)?.label||item.availability||'')}</small></div><span class="drawer-item-price">${money(Number(item.lineTotal ?? (Number(item.price||0)*Number(item.quantity||1))))}</span></div>`).join('');
   const historyHtml=(order.statusHistory||[]).slice().reverse().map(h=>`<li><strong>${safe(h.status)}</strong><small>${safe(h.at||'')}</small>${h.note?`<p>${safe(h.note)}</p>`:''}</li>`).join('');
   $('order-drawer-content').innerHTML=`
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Customer details</h3><span>${safe(c.country||'Ghana')}</span></div><div class="drawer-customer-grid">
@@ -282,8 +313,19 @@ function openCustomer(email) {
   const html = `<section class="drawer-section"><div class="drawer-section-heading"><h3>Customer profile</h3>${customer.uid ? '<span>Registered account</span>' : '<span>Guest customer</span>'}</div><div class="drawer-customer-grid">
     ${detailBlock('Name',customer.name)}${detailBlock('Email',customer.email)}${detailBlock('Phone',customer.phone)}${detailBlock('Country',customer.country)}
     ${detailBlock('Orders',customer.orders)}${detailBlock('Total spent',money(customer.spent))}${detailBlock('Last order',dateText(customer.lastOrder))}${detailBlock('Customer since',dateText(customer.createdAt))}
-  </div></section><section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${related.length} order(s)</span></div>${orderRows}</section>`;
+  </div></section>${customer.uid ? `<section class="drawer-section wholesale-access-section"><div class="drawer-section-heading"><h3>Wholesale access</h3>${statusPill(customer.wholesaleApproved ? 'Approved' : 'Not approved')}</div><p>Approved customers can view and purchase products listed in the Wholesale category.</p><button type="button" class="admin-primary-button" data-toggle-wholesale="${safe(customer.uid)}" data-customer-email="${safe(customer.email)}" data-approved="${customer.wholesaleApproved ? 'true' : 'false'}">${customer.wholesaleApproved ? 'Remove wholesale access' : 'Approve as wholesaler'}</button></section>` : ''}<section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${related.length} order(s)</span></div>${orderRows}</section>`;
   openRecordDrawer('Customer record', customer.name || customer.email, html);
+}
+async function toggleCustomerWholesale(uid, email, approved) {
+  if (!uid) return toast('This customer does not have a registered account yet.');
+  try {
+    await fs.setDoc(fs.doc(db, 'customers', uid), { wholesaleApproved: Boolean(approved), wholesaleUpdatedAt: fs.serverTimestamp(), wholesaleUpdatedBy: currentUser?.uid || '' }, { merge: true });
+    // Clear the customer-specific account cache on this device; access is still checked on the server.
+    try { localStorage.removeItem(`shopsey_customer_cache_v2_${uid}`); } catch {}
+    await refreshAll();
+    openCustomer(email);
+    toast(approved ? 'Wholesale access approved.' : 'Wholesale access removed.');
+  } catch (error) { toast(error.message || 'Wholesale access could not be updated.'); }
 }
 function openDiscount(id) {
   const discount = discounts.find(item => item.id === id);
@@ -367,12 +409,12 @@ function createDraftVariants(product) {
   if (Array.isArray(product?.variants) && product.variants.length) return product.variants.map((variant, index) => {
     const images = (variant.images || []).map(imageValue).filter(Boolean);
     const imageKeys = variant.imageKeys || (variant.images || []).map(image => typeof image === 'object' ? image.key || '' : '');
-    return { name: variant.name || `Colour ${index + 1}`, hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
+    return { name: variant.name || `Colour ${index + 1}`, composition: variant.composition || '', hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
   });
   const colours = product?.colours?.length ? product.colours : ['Default'];
   const sizes = product?.sizes?.length ? product.sizes : ['One size'];
   return colours.map((name, index) => ({
-    name, hex: swatchDefaults[name] || '#9c8b80', storefront: index === 0,
+    name, composition: '', hex: swatchDefaults[name] || '#9c8b80', storefront: index === 0,
     images: index === 0 ? (product?.images || []).map(imageValue).filter(Boolean) : [],
     imageKeys: index === 0 ? (product?.imageKeys || []) : [], thumbnailIndex: 0,
     // Legacy aggregate stock is placed in the first size only to avoid duplicating stock across colours.
@@ -391,7 +433,7 @@ function renderVariantEditor() {
     const sizeTools = `<div class="variant-add-size-tools"><select data-size-preset="${vi}" aria-label="Choose a standard size"><option value="">Choose a size</option>${presetOptions}</select><input type="text" data-size-custom="${vi}" maxlength="24" placeholder="Or enter a custom size"><button type="button" class="admin-soft-button variant-add-size" data-add-variant-size="${vi}"><i class="fa-solid fa-plus"></i> Add size</button></div>`;
     const swatches = Object.entries(swatchDefaults).map(([name, hex]) => `<button type="button" class="variant-swatch ${String(variant.hex).toLowerCase() === hex.toLowerCase() ? 'is-selected' : ''}" data-variant-swatch="${vi}" data-swatch-name="${safe(name)}" data-swatch-hex="${hex}" title="${safe(name)}" aria-label="Choose ${safe(name)}"><i style="--swatch:${hex}"></i><span>${safe(name)}</span></button>`).join('');
     const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(variant.name)} product view"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as colour thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Storefront thumbnail' : `View ${ii + 1}`}</figcaption></figure>`).join('');
-    return `<article class="product-variant-card" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Colour option ${vi + 1}</span><h3>${safe(variant.name || 'New colour')}</h3></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove colour</button></div><div class="product-variant-fields"><label>Colour name<input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="e.g. Burgundy"></label><label class="variant-colour-picker">Custom colour<input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as main storefront colour</label></div><div class="variant-swatch-picker"><div><h4>Choose a colour swatch</h4><p>Select a close shade, then give it the name customers will see.</p></div><div class="variant-swatch-grid">${swatches}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Set the available quantity for each size in this colour.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photographs</h4><p>Upload several views for this colour. Choose the storefront thumbnail with the star.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
+    return `<article class="product-variant-card" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Colour option ${vi + 1}</span><h3>${safe(variant.name || 'New colour')}</h3>${variant.composition ? `<p class="variant-composition">Set includes · ${safe(variant.composition)}</p>` : ''}</div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove colour</button></div><div class="product-variant-fields"><label>Colour name<input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="e.g. Burgundy"></label><label class="variant-colour-picker">Custom colour<input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as main storefront colour</label></div><div class="variant-swatch-picker"><div><h4>Choose a colour swatch</h4><p>Select a close shade, then give it the name customers will see.</p></div><div class="variant-swatch-grid">${swatches}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Set the available quantity for each size in this colour.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photographs</h4><p>Upload several views for this colour. Choose the storefront thumbnail with the star.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
   }).join('');
   host.innerHTML = colourCards || '<p class="variant-empty">Add a colour to begin organising its images and stock.</p>';
   bindVariantEditor(host);
@@ -539,22 +581,45 @@ function productModal(product = null) {
   <form class="admin-product-form product-editor-form" id="admin-product-form">
     <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">The listing</span><h3>Product information</h3></div></div><div class="product-editor-grid">
       <label class="full">Product name<input name="name" required maxlength="120" value="${safe(product?.name || '')}" placeholder="e.g. The Everyday Shirt"></label>
-      <label>Category<select name="category">${categories.map(c => `<option ${product?.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label>Category<select name="category">${categories.map(c => `<option ${product?.category === c ? 'selected' : ''}>${safe(c)}</option>`).join('')}</select></label>
       <label>Availability<select name="availability">${availabilityOptions.map(a => `<option value="${a.value}" ${product?.availability === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
       <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"></label>
       <label>Previous price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice ?? '')}" placeholder="Optional sale price"></label>
       <label class="full">Description<textarea name="description" rows="4" required maxlength="3000" placeholder="Describe the fit, fabric and details…">${safe(product?.description || '')}</textarea></label>
       <label>Existing video link <span class="admin-muted-inline">Optional legacy link</span><input name="videoUrl" type="url" value="" placeholder="Optional externally hosted video URL"></label>
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
-    </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
+    </div><div id="product-deal-preview" class="product-deal-preview" hidden></div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label><input name="wholesaleOnly" type="checkbox" ${product?.wholesaleOnly || product?.category === 'Wholesale category' ? 'checked' : ''}> Wholesale customers only</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
     <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><p class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></p></section>
-    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><button type="button" class="admin-primary-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button></div><div id="product-variants-editor"></div></section>
+    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><div class="product-variant-add-controls"><label class="admin-small-field">Add a ready-made set<select id="product-colour-set"><option value="">Choose colour set…</option>${colourSetPresets.map(set => `<option value="${safe(set.id)}">${safe(set.name)}</option>`).join('')}</select></label><button type="button" class="admin-soft-button" id="add-product-colour-set">Add set</button><button type="button" class="admin-primary-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button></div></div><div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
   renderVariantEditor();
   renderProductVideoEditor();
+  const updateDealPreview = () => {
+    const category = $('admin-product-form')?.elements.namedItem('category')?.value;
+    const deal = window.SHOPSEY_TAXONOMY?.dealCategories?.[category];
+    const preview = $('product-deal-preview');
+    if (!preview) return;
+    preview.hidden = !deal;
+    preview.innerHTML = deal ? `<strong>${deal.quantity} for ${money(deal.price)}</strong><span>Customers can mix any products in this deal category. Every complete group of ${deal.quantity} gets the bundle price; extra pieces keep their regular prices.</span>` : '';
+    const wholesale = $('admin-product-form')?.elements.namedItem('wholesaleOnly');
+    if (category === 'Wholesale category' && wholesale) wholesale.checked = true;
+  };
+  $('admin-product-form').elements.namedItem('category')?.addEventListener('change', updateDealPreview);
+  updateDealPreview();
   bindProductVideoUpload();
+  $('add-product-colour-set')?.addEventListener('click', () => {
+    const id = $('product-colour-set')?.value;
+    const preset = colourSetPresets.find(set => set.id === id);
+    if (!preset) return toast('Choose a colour set first.');
+    if (productDraftVariants.some(variant => variant.name.toLowerCase() === preset.name.toLowerCase())) return toast('That colour set has already been added.');
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
+    productDraftVariants.forEach(variant => variant.storefront = false);
+    productDraftVariants.push({ name: preset.name, composition: preset.composition, hex: preset.hex, storefront: true, images: [], imageKeys: [], thumbnailIndex: 0, sizes: baseSizes });
+    $('product-colour-set').value = '';
+    renderVariantEditor();
+  });
   $('add-product-colour').addEventListener('click', () => {
     productDraftVariants.forEach(v => v.storefront = false);
     const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
@@ -592,7 +657,7 @@ async function saveProduct(event, existing) {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
     const variants = productDraftVariants.map(variant => ({
-      name: String(variant.name || '').trim(), hex: variant.hex || '#9c8b80', storefront: Boolean(variant.storefront),
+      name: String(variant.name || '').trim(), composition: String(variant.composition || '').trim(), hex: variant.hex || '#9c8b80', storefront: Boolean(variant.storefront),
       images: [...variant.images], imageKeys: [...variant.imageKeys], thumbnailIndex: 0,
       sizes: variant.sizes.map(row => ({ size: String(row.size || '').trim(), stock: Math.max(0, Math.floor(Number(row.stock || 0))), reservedStock: Math.max(0, Number(row.reservedStock || 0)) }))
     }));
@@ -616,6 +681,8 @@ async function saveProduct(event, existing) {
     const id = existing?.id || name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString().slice(-5);
     const product = {
       id, name, category: String(data.get('category')), price: Number(data.get('price')),
+      wholesaleOnly: String(data.get('category')) === 'Wholesale category' || data.has('wholesaleOnly'),
+      ...(window.SHOPSEY_TAXONOMY?.dealCategories?.[String(data.get('category'))] ? { dealQuantity: window.SHOPSEY_TAXONOMY.dealCategories[String(data.get('category'))].quantity, dealPrice: window.SHOPSEY_TAXONOMY.dealCategories[String(data.get('category'))].price } : { dealQuantity: null, dealPrice: null }),
       oldPrice: data.get('oldPrice') ? Number(data.get('oldPrice')) : null, availability,
       stock, reservedStock, outOfStock, variants,
       sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.name),
@@ -668,7 +735,7 @@ async function saveProduct(event, existing) {
       savedProduct = { id, ...finalProduct };
     });
     await deleteRemovedR2Images(savedProduct);
-    try { localStorage.removeItem('shopsey_catalog_cache_v5'); } catch {}
+    try { window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.(); localStorage.removeItem('shopsey_catalog_cache_v5'); } catch {}
     closeProductModal(); await refreshAll(); toast('Product saved. Colour, size and stock options are up to date.');
   } catch (error) { toast(error.message || 'The product could not be saved.'); }
   finally { btn.disabled = false; btn.textContent = existing ? 'Save product' : 'Add product to shop'; }
@@ -677,7 +744,7 @@ async function hideProduct(id) {
   const p=products.find(x=>x.id===id);if(!p)return;
   const restore=p.active===false;
   if(!confirm(restore?`Restore ${p.name} to the shop?`:`Remove ${p.name} from the shop?`))return;
-  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});try{localStorage.removeItem('shopsey_catalog_cache_v5');}catch{}await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
+  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});try{window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.();localStorage.removeItem('shopsey_catalog_cache_v5');}catch{}await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
 }
 async function saveDiscount(event){
   event.preventDefault();const data=new FormData(event.currentTarget);const code=String(data.get('code')).trim().toUpperCase().replace(/\s+/g,'');const value=Number(data.get('value'));
@@ -738,6 +805,8 @@ async function deleteReview(id){if(!confirm('Delete this review permanently?'))r
 function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.classList.toggle('is-open',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=open?'<i class="fa-solid fa-xmark"></i>':'<span></span><span></span><span></span>'; }
 
 function bind() {
+  const categoryFilter = $('product-category-filter');
+  if (categoryFilter) { const selected = categoryFilter.value || 'all'; categoryFilter.innerHTML = `<option value="all">All categories</option>${categories.map(category => `<option value="${safe(category)}">${safe(category)}</option>`).join('')}`; categoryFilter.value = selected; }
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
   $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
@@ -755,9 +824,11 @@ function bind() {
     const related=e.target.closest('[data-open-related-order]');
     const reply=e.target.closest('[data-reply-message]');
     const emailSubscriber=e.target.closest('[data-email-subscriber]');
+    const wholesale=e.target.closest('[data-toggle-wholesale]');
     if(related)openOrder(related.dataset.openRelatedOrder);
     if(reply)openEmailComposer('messages',[reply.dataset.replyMessage]);
     if(emailSubscriber){openEmailComposer('custom',[]);$('admin-email-form').elements.namedItem('customEmails').value=emailSubscriber.dataset.emailSubscriber;}
+    if(wholesale){wholesale.disabled=true;toggleCustomerWholesale(wholesale.dataset.toggleWholesale,wholesale.dataset.customerEmail,wholesale.dataset.approved!=='true');}
   });
   $('bulk-order-status').addEventListener('change',renderOrders);$('bulk-update-orders').addEventListener('click',bulkUpdateOrders);
   $('export-orders').addEventListener('click',exportOrders);$('export-transactions').addEventListener('click',exportTransactions);$('export-subscribers').addEventListener('click',exportSubscribers);

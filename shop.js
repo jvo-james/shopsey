@@ -1,10 +1,26 @@
 (() => {
   const byId = id => document.getElementById(id);
-  const categories = ['Tops', 'Dresses', 'Pants', 'Shoes', 'Bags', 'Essentials'];
+  const taxonomy = window.SHOPSEY_TAXONOMY;
+  const visibleCategories = () => (taxonomy?.categories || ['Tops','Dresses','Pants','Shoes','Bags','Essentials']).filter(name => name !== 'Wholesale category' || window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true);
+  function populateCategoryNavigation() {
+    const categories = visibleCategories();
+    const links = byId('shop-category-links');
+    const sidebar = byId('shop-sidebar-categories');
+    const select = byId('category-filter');
+    if (links) links.innerHTML = categories.map(name => `<a href="shop.html?category=${encodeURIComponent(name)}">${name}</a>`).join('');
+    if (sidebar) sidebar.innerHTML = categories.map(name => `<a class="sidebar-link" href="shop.html?category=${encodeURIComponent(name)}">${name}</a>`).join('');
+    if (select) {
+      const previous = select.value || 'all';
+      select.innerHTML = `<option value="all">All categories</option>${categories.map(name => `<option value="${name.replace(/[&<>"']/g, '')}">${name}</option>`).join('')}`;
+      if ([...select.options].some(option => option.value.toLowerCase() === previous.toLowerCase())) select.value = previous;
+    }
+  }
   let searchParam = '';
 
   function initialiseFiltersFromUrl() {
     const params = new URLSearchParams(window.location.search);
+    populateCategoryNavigation();
+    const categories = visibleCategories();
     const category = byId('category-filter');
     const availability = byId('availability-filter');
     const sort = byId('sort-filter');
@@ -84,7 +100,11 @@
     });
     // Wait for Firebase/cache resolution so local demo products never flash ahead of live stock.
     try { await window.SHOPSEY_FIREBASE_READY; } catch {}
+    // Re-read the URL after Firebase resolves customer wholesale permission, so an
+    // approved wholesaler can land directly on the Wholesale category.
+    initialiseFiltersFromUrl();
     renderShop();
-    window.addEventListener('shopsey-catalog-ready', renderShop);
+    window.addEventListener('shopsey-catalog-ready', () => { populateCategoryNavigation(); renderShop(); });
+    window.addEventListener('shopsey-customer-data', () => { populateCategoryNavigation(); renderShop(); });
   });
 })();

@@ -9,6 +9,7 @@
   let activeDiscountCode = '';
   let discountRate = 0;
   let subtotal = 0, discount = 0, deliveryFee = 0, amountDue = 0;
+  let cartPricing = { subtotal: 0, lineTotals: [], appliedDeals: [] };
   let deliverySettings = null;
   let deliveryIsAccra = null;
 
@@ -29,7 +30,8 @@
     return document.querySelector('input[name="deliveryMethod"]:checked')?.value || '';
   }
   function calculate() {
-    subtotal = cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0);
+    cartPricing = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, productFor) || { subtotal: cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), lineTotals: cart.map(line => Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1)), appliedDeals: [] };
+    subtotal = cartPricing.subtotal;
     discount = Math.min(subtotal, subtotal * discountRate);
     deliveryFee = selectedDeliveryMethod() === 'Bus delivery' ? 25 : 0;
     amountDue = Math.round((subtotal - discount + deliveryFee) * 100) / 100;
@@ -61,6 +63,7 @@
   }
 
   function render() {
+    calculate();
     const list = $('checkout-items');
     if (!cart.length) {
       list.innerHTML = '<div class="checkout-empty"><p>Your cart is empty.</p><a href="shop.html">Return to the shop</a></div>';
@@ -68,12 +71,13 @@
       $('checkout-error').textContent = 'Add a piece to your cart before continuing.';
       return;
     }
-    list.innerHTML = cart.map(line => {
+    list.innerHTML = cart.map((line, lineIndex) => {
       const product = productFor(line.id); if (!product) return '';
       const status = product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available';
-      return `<div class="checkout-item"><img src="${product.images?.[0] || ''}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${line.size || 'One size'}${line.colour ? ` · ${line.colour}` : ''} · Qty ${line.quantity}</p><p>${status}</p></div><div class="checkout-item-price">${money(Number(product.price||0)*Number(line.quantity||1))}</div></div>`;
+      const deal = window.SHOPSEY_TAXONOMY?.getDealTerms(product);
+      const dealNote = deal ? `<p class="checkout-deal-note">Mix and match ${deal.quantity} from this deal collection for ${money(deal.price)}. Complete bundles are priced automatically.</p>` : '';
+      return `<div class="checkout-item"><img src="${product.images?.[0] || ''}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${line.size || 'One size'}${line.colour ? ` · ${line.colour}` : ''} · Qty ${line.quantity}</p><p>${status}</p>${dealNote}</div><div class="checkout-item-price">${money(cartPricing.lineTotals[lineIndex] ?? Number(product.price||0)*Number(line.quantity||1))}</div></div>`;
     }).join('');
-    calculate();
     $('checkout-subtotal').textContent = money(subtotal);
     $('checkout-discount').textContent = `−${money(discount)}`;
     $('discount-row').hidden = discount <= 0;
