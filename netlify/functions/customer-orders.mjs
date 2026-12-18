@@ -8,7 +8,9 @@ export async function handler(event) {
     const header = event.headers?.authorization || event.headers?.Authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return json(401, { error: 'Please sign in to view your order history.' });
-    const user = await auth.verifyIdToken(token);
+    const user = await auth.verifyIdToken(token, true);
+    const adminDoc = await db.collection('admins').doc(user.uid).get();
+    if (adminDoc.exists) return json(403, { error: 'Administrator accounts cannot access customer order history. Use a customer account.' });
     const snapshot = await db.collection('orders').where('customerUid', '==', user.uid).get();
     const orders = snapshot.docs.map(doc => {
       const order = doc.data();

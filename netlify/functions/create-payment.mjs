@@ -15,7 +15,9 @@ export async function handler(event) {
     const authorization = event.headers?.authorization || event.headers?.Authorization || '';
     if (authorization.startsWith('Bearer ')) {
       if (!auth) throw Object.assign(new Error('Customer sign-in is not available yet.'), { statusCode: 503 });
-      authenticatedCustomer = await auth.verifyIdToken(authorization.slice(7));
+      authenticatedCustomer = await auth.verifyIdToken(authorization.slice(7), true);
+      const adminDoc = await db.collection('admins').doc(authenticatedCustomer.uid).get();
+      if (adminDoc.exists) throw Object.assign(new Error('Please sign in with a customer account or continue as a guest to checkout.'), { statusCode: 403 });
     }
 
     const customer = {

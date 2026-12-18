@@ -10,7 +10,9 @@ export async function handler(event) {
     const header = event.headers?.authorization || event.headers?.Authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return json(401, { error: 'Sign in to continue.' });
-    const user = await auth.verifyIdToken(token);
+    const user = await auth.verifyIdToken(token, true);
+    const adminDoc = await db.collection('admins').doc(user.uid).get();
+    if (adminDoc.exists) return json(403, { error: 'Administrator accounts cannot create customer profiles.' });
     const email = String(user.email || '').trim().toLowerCase();
     if (!email) return json(400, { error: 'Your account needs an email address.' });
     const ref = db.collection('customers').doc(user.uid);

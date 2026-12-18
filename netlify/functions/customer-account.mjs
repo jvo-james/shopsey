@@ -31,7 +31,10 @@ async function identify(event) {
   const header = event.headers?.authorization || event.headers?.Authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) throw Object.assign(new Error('Sign in to access your SHOP SEY account.'), { statusCode: 401 });
-  return auth.verifyIdToken(token, true);
+  const user = await auth.verifyIdToken(token, true);
+  const adminDoc = await db.collection('admins').doc(user.uid).get();
+  if (adminDoc.exists) throw Object.assign(new Error('This email is reserved for SHOP SEY administration. Use a customer account to access customer features.'), { statusCode: 403 });
+  return user;
 }
 
 export async function handler(event) {
