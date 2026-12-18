@@ -4,18 +4,9 @@
       "https://shopsey.co",
       "https://www.shopsey.co"
     ],
-    "AllowedMethods": [
-      "PUT",
-      "GET",
-      "HEAD"
-    ],
-    "AllowedHeaders": [
-      "Content-Type",
-      "Cache-Control"
-    ],
-    "ExposeHeaders": [
-      "ETag"
-    ],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Cache-Control"],
+    "ExposeHeaders": ["ETag"],
     "MaxAgeSeconds": 3600
   }
 ]

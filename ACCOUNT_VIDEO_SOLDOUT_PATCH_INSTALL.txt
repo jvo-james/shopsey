@@ -1,0 +1,39 @@
+SHOP SEY CUSTOMER ACCOUNTS, SOLD-OUT PRODUCT PAGE AND PRODUCT VIDEO UPLOADS
+
+Copy the changed files in this archive into the root of your existing SHOP SEY repository, preserving folder paths. Do not replace your existing images folder.
+
+CUSTOMER ACCOUNTS
+- Firebase Authentication supports registration, sign-in and password reset.
+- The authenticated customer-account Netlify function stores profile, saved addresses, saved cart and wishlist under the customer's own UID.
+- Cart and wishlist changes sync to the account; saved address/profile details can be changed by the customer.
+- The homepage account invitation is shown once per browser, after Firebase has had time to restore an existing session. It does not interrupt an already-signed-in customer.
+- Customer orders are loaded from the authenticated customer-orders endpoint.
+- The checkout uses saved details where available and leaves fields editable.
+- The confirmation page clears the remote saved cart after the payment has been verified.
+
+SOLD-OUT PRODUCTS
+- Ready-stock products with zero available stock show a dedicated sold-out message.
+- Add to cart and quantity controls are disabled for an unavailable size/colour or a fully sold-out product.
+- Unavailable size options cannot be selected. Custom-made and China-order products remain orderable according to their availability type.
+
+PRODUCT VIDEOS
+- The admin product editor supports multiple MP4, WebM and MOV uploads, previews and removal.
+- Videos are uploaded to the existing R2 bucket through the existing signed-upload Netlify function and saved in products.videos / products.videoKeys.
+- Product pages display all saved videos as gallery media alongside the product photos.
+- Maximum video size is 100 MB per file.
+
+R2 CORS
+Apply the included R2_CORS_POLICY.json at Cloudflare R2 > shopsey-products > Settings > CORS policy. It permits https://shopsey.co and https://www.shopsey.co and the signed PUT headers Content-Type and Cache-Control. If you use a Netlify subdomain to access admin, add that exact Netlify origin to AllowedOrigins. Preserve any other origins you actively use.
+
+DEPLOYMENT
+- No new environment variables are required.
+- No Firestore rules changes are required: customer data is read/written through customer-account.mjs using the existing Firebase Admin service account and a verified customer ID token.
+- The video uploader uses existing R2 environment variables and r2-upload-url.mjs.
+- Commit and deploy on Netlify after copying the files.
+
+TESTS
+1. Create an account, add products to cart and wishlist, then sign in on another device/browser to check sync.
+2. Save a delivery address and confirm checkout prefills it while allowing edits.
+3. Complete a test purchase and confirm the saved cart is cleared after payment verification.
+4. Set a ready-stock product to zero stock; verify the product page says sold out and Add to cart is disabled.
+5. Upload an MP4/WebM/MOV in the admin product editor, save the product and confirm its video appears in the storefront gallery.

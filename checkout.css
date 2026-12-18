@@ -309,3 +309,12 @@
   .delivery-method-options .delivery-choice-card,
   .delivery-choice-indicator::after { transition: none; }
 }
+
+/* Saved customer address and details controls */
+.saved-address-select-wrap{margin:0 0 18px;max-width:100%}
+.saved-address-select-wrap .field{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:600;color:#514943}
+.saved-address-select-wrap select{width:100%;min-height:50px;padding:0 14px;border:1px solid #ded6cf;background:#fff;color:#28211d;font:400 14px var(--sans);border-radius:2px}
+.checkout-save-account-details{display:flex;align-items:flex-start;gap:11px;margin-top:18px;padding:15px 16px;background:#f8f5f2;border:1px solid #eee6df;color:#615750}
+.checkout-save-account-details input{width:17px;height:17px;margin-top:2px;accent-color:var(--burgundy);flex:0 0 auto}
+.checkout-save-account-details strong{display:block;font-size:12px;font-weight:650;color:#302722}
+.checkout-save-account-details small{display:block;font-size:11px;color:#877c74;line-height:1.6;margin-top:3px}

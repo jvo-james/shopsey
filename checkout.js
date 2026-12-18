@@ -123,6 +123,60 @@
       activeDiscountCode = ''; discountRate = 0; feedback.textContent = error.message; feedback.classList.remove('success'); render();
     }
   }
+
+  function fillCheckoutFromAccount() {
+    const user = window.SHOPSEY_FIREBASE?.auth?.currentUser;
+    const data = window.SHOPSEY_CUSTOMER_DATA;
+    if (!user || !data) return;
+    const profile = data.profile || {};
+    const fillIfEmpty = (id, value) => { const field = $(id); if (field && !field.value && value) field.value = value; };
+    fillIfEmpty('customer-email', user.email || data.email);
+    fillIfEmpty('first-name', profile.firstName);
+    fillIfEmpty('last-name', profile.lastName);
+    fillIfEmpty('phone', profile.phone);
+    const addresses = Array.isArray(data.addresses) ? data.addresses : [];
+    if (!addresses.length) { $('save-account-details-wrap')?.removeAttribute('hidden'); return; }
+    const wrap = $('saved-address-select-wrap');
+    const select = $('saved-address-select');
+    if (wrap && select) {
+      wrap.hidden = false;
+      select.innerHTML = `<option value="">Enter a new address</option>${addresses.map(address => `<option value="${String(address.id).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}">${String(address.label || 'Saved address')} · ${String(address.city || '')}</option>`).join('')}`;
+      const preferred = addresses.find(address => address.isDefault) || addresses[0];
+      if (preferred) { select.value = preferred.id; applySavedAddress(preferred); }
+      select.addEventListener('change', () => {
+        const selected = addresses.find(address => address.id === select.value);
+        if (selected) applySavedAddress(selected);
+      });
+    }
+    $('save-account-details-wrap')?.removeAttribute('hidden');
+  }
+  function applySavedAddress(address) {
+    if (!address) return;
+    const fields = { 'first-name':address.firstName, 'last-name':address.lastName, 'phone':address.phone, 'address':address.address, 'city':address.city, 'region':address.region };
+    Object.entries(fields).forEach(([id,value]) => { if ($(id)) $(id).value = value || ''; });
+    updateDeliveryOptions();
+  }
+  async function saveCustomerDetailsBeforePayment(customer) {
+    const user = window.SHOPSEY_FIREBASE?.auth?.currentUser;
+    const checked = $('save-account-details')?.checked;
+    if (!user || !checked || String(user.email || '').trim().toLowerCase() !== String(customer.email || '').trim().toLowerCase()) return;
+    const api = window.SHOPSEY_CUSTOMER_ACCOUNT;
+    if (!api) return;
+    const existing = window.SHOPSEY_CUSTOMER_DATA || { addresses:[] };
+    const addresses = [...(existing.addresses || [])];
+    const addressMatch = addresses.find(address => String(address.address || '').toLowerCase() === customer.address.toLowerCase() && String(address.city || '').toLowerCase() === customer.city.toLowerCase() && String(address.region || '').toLowerCase() === customer.region.toLowerCase());
+    const saved = {
+      id: addressMatch?.id || (crypto.randomUUID ? crypto.randomUUID() : `address-${Date.now()}`),
+      label: addressMatch?.label || 'Recent delivery', firstName:customer.firstName, lastName:customer.lastName,
+      phone:customer.phone, address:customer.address, city:customer.city, region:customer.region, country:'Ghana',
+      isDefault: Boolean(addressMatch?.isDefault) || addresses.length === 0
+    };
+    if (addressMatch) addresses[addresses.indexOf(addressMatch)] = saved;
+    else addresses.push(saved);
+    addresses.forEach(item => item.isDefault = item.id === saved.id ? true : Boolean(item.isDefault && !saved.isDefault));
+    await api.save({ profile:{ firstName:customer.firstName, lastName:customer.lastName, phone:customer.phone }, addresses:addresses.slice(0,20) });
+  }
+
   async function submitOrder(event) {
     event.preventDefault(); setError('');
     if (!cart.length) return setError('Your cart is empty.');
@@ -137,6 +191,7 @@
     };
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:line.size || 'One size', colour:line.colour || '' }));
     try {
+      await saveCustomerDetailsBeforePayment(customer).catch(error => console.warn('[SHOP SEY] Could not save account details before checkout:', error.message));
       const headers = {'Content-Type':'application/json'};
       // Guest checkout and account checkout both accept the customer's chosen contact email.
       // The backend links the order to a signed-in customer account only when the emails match.
@@ -159,6 +214,8 @@
   document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
     try { await window.SHOPSEY_FIREBASE_READY; } catch {}
+    try { await window.SHOPSEY_CUSTOMER_READY; } catch {}
+    fillCheckoutFromAccount();
     try { const response = await fetch('/.netlify/functions/public-delivery-info'); if (response.ok) deliverySettings = (await response.json()).delivery || null; } catch {}
     cart = read(CART_KEY, []).filter(line => productFor(line.id));
     render();

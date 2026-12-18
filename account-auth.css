@@ -1,1 +1,91 @@
 .account-mode-switch{display:flex;gap:8px;margin:0 0 18px;border-bottom:1px solid var(--line)}.account-mode-switch button{border:0;background:none;padding:9px 12px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em;border-bottom:2px solid transparent}.account-mode-switch button.active{color:var(--burgundy);border-bottom-color:var(--burgundy)}.account-reset,.account-signout{border:0;background:none;color:var(--burgundy);font-size:11px;text-decoration:underline;padding:9px 0;cursor:pointer}.account-auth-feedback,.account-note.success{color:#55745f}.account-card .field{margin-bottom:14px}.account-signout[hidden]{display:none!important}
+/* Customer account area */
+.account-layout.is-signed-in{display:block;max-width:1120px;margin-inline:auto}
+.account-benefits{background:var(--cream);padding:34px 38px;align-self:stretch}
+.account-benefits>h2{font:500 clamp(34px,4vw,48px)/1.04 var(--serif);margin:8px 0 27px;letter-spacing:-.025em}
+.account-benefit-list{display:grid;grid-template-columns:1fr 1fr;gap:22px 28px}
+.account-benefit-list article{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.account-benefit-list article>i{color:var(--burgundy);font-size:17px;padding-top:2px}
+.account-benefit-list strong{font-size:13px;font-weight:600;color:#302824}
+.account-benefit-list p{font-size:12px;line-height:1.65;color:#776e67;margin:4px 0 0}
+.account-guest-note{border-top:1px solid #e3dcd5;margin-top:20px;padding-top:15px;display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#81766e}
+.account-guest-note a{color:var(--burgundy);text-decoration:underline;text-underline-offset:3px}
+.customer-dashboard{width:100%;min-width:0}
+.customer-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding-bottom:23px}
+.customer-dashboard-heading h2{font:500 clamp(34px,4vw,47px)/1.05 var(--serif);margin:4px 0 5px}
+.customer-dashboard-heading p:last-child{font-size:13px;color:#81766e;margin:0}
+.customer-benefit-strip{display:flex;flex-wrap:wrap;gap:12px 24px;padding:14px 0;border-bottom:1px solid var(--line);color:#786e67;font-size:11px}
+.customer-benefit-strip i{color:var(--burgundy);margin-right:6px}
+.customer-account-tabs{display:flex;gap:25px;overflow-x:auto;border-bottom:1px solid var(--line);margin:18px 0 25px;scrollbar-width:thin}
+.customer-account-tabs button{white-space:nowrap;border:0;border-bottom:2px solid transparent;background:none;padding:12px 0;color:#857a73;font:600 11px var(--sans);letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
+.customer-account-tabs button.active{color:var(--burgundy);border-bottom-color:var(--burgundy)}
+.customer-account-panel{min-width:0}
+.customer-account-panel[hidden]{display:none!important}
+.customer-account-panel>.section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:18px}
+.customer-account-panel>.section-heading h2{font:500 35px var(--serif);margin:0}
+.account-wishlist-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.account-list-empty{display:flex;align-items:center;gap:16px;padding:23px;border:1px solid var(--line);color:#6d625a}
+.account-list-empty>i{font-size:23px;color:var(--burgundy)}
+.account-list-empty strong{display:block;font:500 22px var(--serif);color:#302824}
+.account-list-empty p{font-size:12px;color:#81766e;margin:4px 0 0;line-height:1.6}
+.account-address-list{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:22px}
+.account-address-card{border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:#fff}
+.account-address-card-title{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.account-address-card-title>strong{font-size:13px;font-weight:650}
+.account-default-badge{background:#f3e8eb;color:var(--burgundy);font-size:9px;text-transform:uppercase;letter-spacing:.1em;padding:5px 7px}
+.account-address-card-main>strong{font-size:13px;color:#39302a}
+.account-address-card p{font-size:12px;line-height:1.75;color:#766d66;margin:5px 0 0}
+.account-address-actions{display:flex;flex-wrap:wrap;gap:14px;border-top:1px solid var(--line);padding-top:11px}
+.account-address-actions button{border:0;background:none;padding:0;color:var(--burgundy);font-size:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.account-detail-form{max-width:760px;border-top:1px solid var(--line);padding-top:22px;margin-top:22px}
+.account-detail-form h3{font:500 27px var(--serif);margin:0 0 16px}
+.account-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px 18px}
+.account-detail-grid .field{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;color:#514943}
+.account-detail-grid .field.full{grid-column:1/-1}
+.account-detail-grid input,.account-detail-grid select{width:100%;height:49px;padding:0 13px;border:1px solid #ded6cf;background:#fff;color:#211b18;border-radius:2px;font:400 14px var(--sans);outline:none}
+.account-detail-grid input:focus,.account-detail-grid select:focus{border-color:var(--burgundy);box-shadow:0 0 0 3px rgba(111,29,50,.08)}
+.account-default-choice{display:flex;align-items:center;gap:9px;margin:16px 0;color:#6f655e;font-size:12px}
+.account-form-actions{display:flex;align-items:center;gap:16px}
+.account-detail-form>.button,.account-form-actions>.button{min-height:49px;padding:0 22px;font-size:11px}
+.account-form-feedback{font-size:12px;color:#55745f;min-height:18px;margin:10px 0 0}
+.account-security-note{display:flex;gap:11px;align-items:flex-start;border-top:1px solid var(--line);padding-top:16px;margin-top:24px;color:#7c7169;font-size:12px;line-height:1.7;max-width:760px}
+.account-security-note i{color:var(--burgundy);padding-top:2px}
+.account-saved-cart{max-width:800px}
+.account-saved-cart-line{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.account-saved-cart-line img{width:62px;height:76px;object-fit:cover;background:var(--cream)}
+.account-saved-cart-line strong{display:block;font-size:13px;color:#332b26}
+.account-saved-cart-line small{display:block;color:#8b8078;font-size:11px;margin-top:5px}
+.account-saved-cart-line>span{font-size:12px;font-weight:650;white-space:nowrap}
+.account-saved-cart-total{display:flex;justify-content:space-between;padding:18px 0;font-size:13px;color:#6e645d}
+.account-saved-cart>.button{display:inline-flex;min-height:49px;padding:0 24px;font-size:11px}
+.account-order-card{border:1px solid var(--line);padding:17px 18px;margin-bottom:14px}
+.account-order-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.account-order-header small{display:block;color:#8b8078;font-size:9px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:4px}
+.account-order-header strong{font:500 22px var(--serif);color:var(--burgundy)}
+.account-order-header>span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#6f1d32;background:#f5ecee;padding:7px 9px}
+.account-order-meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;color:#837970;font-size:11px}
+.account-order-meta strong{margin-left:auto;color:#342b26}
+.account-order-items{display:grid;gap:8px;padding:12px 0}
+.account-order-item{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:11px}
+.account-order-item img{width:42px;height:52px;object-fit:cover;background:var(--cream)}
+.account-order-item strong{display:block;font-size:12px}
+.account-order-item small{display:block;font-size:10px;color:#877c74;margin-top:3px}
+.account-order-item>span{font-size:11px;font-weight:600}
+.account-order-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;color:#8a7f77;font-size:10px}
+.account-order-footer a{color:var(--burgundy);font-size:11px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.account-invite-modal{max-width:480px;margin:auto;padding:8px 0 2px}
+.account-invite-modal h2{font:500 38px/1.03 var(--serif);letter-spacing:-.025em;margin:7px 0 11px;color:#2c2420}
+.account-invite-modal>p:not(.eyebrow){color:#756b64;font-size:13px;line-height:1.75;margin:0 0 17px}
+.account-invite-modal ul{list-style:none;padding:0;margin:0 0 23px;display:grid;gap:11px}
+.account-invite-modal li{display:flex;gap:10px;align-items:center;color:#625951;font-size:12px}
+.account-invite-modal li i{width:17px;color:var(--burgundy);text-align:center}
+.account-invite-modal .button{min-height:50px;font-size:11px}
+.account-invite-signin,.account-invite-later{display:block;text-align:center;margin:13px auto 0;color:var(--burgundy);font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.account-invite-later{border:0;background:none;cursor:pointer;color:#8b817a;text-decoration:none}
+@media(max-width:760px){
+  .account-benefits{padding:25px 20px}.account-benefit-list{grid-template-columns:1fr;gap:17px}.account-guest-note{flex-direction:column}
+  .customer-dashboard-heading h2{font-size:36px}.customer-benefit-strip{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:10px}
+  .customer-account-tabs{gap:20px;margin-top:12px}.customer-account-tabs button{font-size:10px}.customer-account-panel>.section-heading h2{font-size:30px}
+  .account-wishlist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-address-list{grid-template-columns:1fr}.account-detail-grid{grid-template-columns:1fr}.account-detail-grid .field.full{grid-column:auto}
+  .account-order-card{padding:13px}.account-order-meta strong{margin-left:0}.account-saved-cart-line{grid-template-columns:52px 1fr auto;gap:10px}.account-saved-cart-line img{width:52px;height:66px}.account-invite-modal h2{font-size:34px}
+}

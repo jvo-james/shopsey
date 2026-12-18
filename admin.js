@@ -10,7 +10,7 @@ let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
 let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
-let productDraftVariants = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
+let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const sizeOptions = ['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46'];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
@@ -482,9 +482,54 @@ async function uploadFilesToVariant(index, files) {
     toast(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`);
   } catch (error) { if (progress) progress.textContent = error.message; toast(error.message); }
 }
+
+function renderProductVideoEditor() {
+  const host = $('product-video-preview-grid');
+  if (!host) return;
+  host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" controls muted playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
+}
+async function uploadProductVideos(files) {
+  const status = $('product-video-upload-status');
+  const allowed = new Set(['video/mp4','video/webm','video/quicktime','video/x-m4v']);
+  try {
+    for (const file of files) {
+      if (!allowed.has(file.type)) throw new Error(`${file.name}: use MP4, WebM or MOV.`);
+      if (file.size <= 0 || file.size > 100 * 1024 * 1024) throw new Error(`${file.name}: videos must be 100 MB or smaller.`);
+    }
+    status.textContent = `Uploading ${files.length} ${files.length === 1 ? 'video' : 'videos'}…`;
+    for (const file of files) {
+      const config = await api('r2-upload-url', { fileName:file.name, contentType:file.type, size:file.size, mediaKind:'video' });
+      const response = await fetch(config.uploadUrl, { method:'PUT', headers:{ 'Content-Type':file.type, 'Cache-Control':'public, max-age=31536000, immutable' }, body:file });
+      if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS policy and try again.`);
+      productDraftVideos.push({ url:config.publicUrl, key:config.key, name:file.name });
+      renderProductVideoEditor();
+    }
+    status.textContent = `${files.length} ${files.length === 1 ? 'video' : 'videos'} uploaded. Save the product to publish them.`;
+    toast('Product video uploaded.');
+  } catch (error) { status.textContent = error.message; toast(error.message); }
+}
+function bindProductVideoUpload() {
+  const zone = $('product-video-upload-zone'), input = $('product-video-files');
+  $('choose-product-videos')?.addEventListener('click', () => input?.click());
+  input?.addEventListener('change', async () => { if (input.files?.length) await uploadProductVideos([...input.files]); input.value = ''; });
+  $('product-video-preview-grid')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-product-video]'); if (!button) return;
+    const index = Number(button.dataset.removeProductVideo), [removed] = productDraftVideos.splice(index, 1);
+    if (removed?.key) removedImageKeys.push(removed.key);
+    renderProductVideoEditor();
+    const status = $('product-video-upload-status'); if (status) status.textContent = 'Video removed. Save the product to apply the change.';
+  });
+  zone?.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('is-dragging'); });
+  zone?.addEventListener('dragleave', () => zone.classList.remove('is-dragging'));
+  zone?.addEventListener('drop', async event => { event.preventDefault(); zone.classList.remove('is-dragging'); const files = [...(event.dataTransfer?.files || [])].filter(file => file.type.startsWith('video/')); if (files.length) await uploadProductVideos(files); });
+  zone?.addEventListener('paste', async event => { const files = [...(event.clipboardData?.items || [])].filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(file => file?.type.startsWith('video/')); if (files.length) { event.preventDefault(); await uploadProductVideos(files); } });
+}
+
 function productModal(product = null) {
   const isEdit = Boolean(product);
   productDraftVariants = createDraftVariants(product);
+  productDraftVideos = Array.isArray(product?.videos) ? product.videos.map(video => typeof video === 'string' ? { url: video, key: '', name: 'Product video' } : ({ url: video.url || '', key: video.key || '', name: video.name || 'Product video' })).filter(video => video.url) : [];
+  if (!productDraftVideos.length && (product?.videoUrl || product?.video)) productDraftVideos.push({ url: product.videoUrl || product.video, key: '', name: 'Existing product video' });
   removedImageKeys = [];
   $('product-modal-content').innerHTML = `<p class="admin-kicker">${isEdit ? 'Product details' : 'Add to the collection'}</p><h2>${isEdit ? 'Manage product' : 'New product'}</h2><p class="product-editor-intro">Set the details, colour options, photographs and size-by-size stock. Product prices exclude delivery.</p>
   <form class="admin-product-form product-editor-form" id="admin-product-form">
@@ -495,14 +540,17 @@ function productModal(product = null) {
       <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"></label>
       <label>Previous price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice ?? '')}" placeholder="Optional sale price"></label>
       <label class="full">Description<textarea name="description" rows="4" required maxlength="3000" placeholder="Describe the fit, fabric and details…">${safe(product?.description || '')}</textarea></label>
-      <label>Product video URL<input name="videoUrl" type="url" value="${safe(product?.videoUrl || product?.video || '')}" placeholder="Optional hosted video URL"></label>
+      <label>Existing video link <span class="admin-muted-inline">Optional legacy link</span><input name="videoUrl" type="url" value="" placeholder="Optional externally hosted video URL"></label>
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
     </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
+    <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><p class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></p></section>
     <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><button type="button" class="admin-primary-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button></div><div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
   renderVariantEditor();
+  renderProductVideoEditor();
+  bindProductVideoUpload();
   $('add-product-colour').addEventListener('click', () => {
     productDraftVariants.forEach(v => v.storefront = false);
     const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
@@ -512,71 +560,25 @@ function productModal(product = null) {
   $('product-modal-backdrop').classList.add('active');
   $('admin-product-form').addEventListener('submit', event => saveProduct(event, product));
 }
-function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; removedImageKeys = []; }
+function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedImageKeys = []; }
 async function uploadImages(files) {
   const uploads = [];
   const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
-
   for (const file of files) {
-    if (!allowedTypes.has(file.type)) {
-      throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      throw new Error(`${file.name}: image must be 12 MB or smaller.`);
-    }
-
-    // Step 1: ask Netlify for a short-lived, signed R2 upload URL.
-    let config;
-    try {
-      config = await api('r2-upload-url', {
-        fileName: file.name,
-        contentType: file.type,
-        size: file.size
-      });
-    } catch (error) {
-      const detail = error?.message || 'Unknown network error';
-      if (error instanceof TypeError && /fetch/i.test(detail)) {
-        throw new Error(`Could not contact SHOP SEY's secure upload service. The Netlify function r2-upload-url did not respond. Check the latest Netlify deploy and function logs. (${detail})`);
-      }
-      throw new Error(`Could not create a secure upload link for ${file.name}. ${detail}`);
-    }
-
-    if (!config?.uploadUrl || !config?.publicUrl || !config?.key) {
-      throw new Error('SHOP SEY received an incomplete upload response from Netlify. Check the r2-upload-url function and R2 environment variables.');
-    }
-
-    // Step 2: send the file directly to R2 using the signed URL.
-    let response;
-    try {
-      response = await fetch(config.uploadUrl, {
-        method: 'PUT',
-        headers: config.uploadHeaders || {
-          'Content-Type': file.type,
-          'Cache-Control': 'public, max-age=31536000, immutable'
-        },
-        body: file,
-        mode: 'cors',
-        credentials: 'omit'
-      });
-    } catch (error) {
-      const detail = error?.message || 'Browser network request failed';
-      throw new Error(`The secure upload link was created, but your browser could not reach Cloudflare R2 for ${file.name}. Check that the R2 bucket CORS policy allows ${location.origin} with PUT, Content-Type and Cache-Control headers. Also confirm that R2_ENDPOINT and the signed upload URL use the same Cloudflare account. (${detail})`);
-    }
-
-    if (!response.ok) {
-      const responseText = (await response.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 260);
-      throw new Error(`Cloudflare R2 rejected ${file.name} (HTTP ${response.status}). ${responseText || 'Check the signed URL, bucket permissions and R2 credentials.'}`);
-    }
-
+    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: image must be 12 MB or smaller.`);
+    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
+    const response = await fetch(config.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type, 'Cache-Control': 'public, max-age=31536000, immutable' }, body: file });
+    if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
     uploads.push({ url: config.publicUrl, key: config.key, name: file.name });
   }
-
   return uploads;
 }
 async function deleteRemovedR2Images(savedProduct) {
   const usedKeys = new Set();
-  products.filter(p => p.id !== savedProduct.id).forEach(p => (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })));
+  products.filter(p => p.id !== savedProduct.id).forEach(p => { (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })); (p.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); }); });
   (savedProduct.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); }));
+  (savedProduct.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); });
   const toDelete = [...new Set(removedImageKeys)].filter(key => key && !usedKeys.has(key));
   for (const key of toDelete) await api('r2-delete-object', { key }).catch(error => console.warn('Could not remove old R2 image:', error.message));
 }
@@ -614,7 +616,7 @@ async function saveProduct(event, existing) {
       stock, reservedStock, outOfStock, variants,
       sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.name),
       images: allImages, imageKeys, description: String(data.get('description') || '').trim(),
-      videoUrl: String(data.get('videoUrl') || '').trim(), delivery: existing?.delivery || '',
+      videoUrl: String(data.get('videoUrl') || '').trim() || productDraftVideos[0]?.url || '', videos: productDraftVideos.map(video => ({ ...video })), videoKeys: productDraftVideos.map(video => video.key || '').filter(Boolean), delivery: existing?.delivery || '',
       lowStockThreshold: Number(data.get('lowStockThreshold') || 3), active: data.has('active'),
       featured: data.has('featured'), bestseller: data.has('bestseller'), updatedAt: fs.serverTimestamp()
     };

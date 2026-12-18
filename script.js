@@ -18,7 +18,7 @@
   };
   const getProduct = id => getProducts().find(product => product.id === id);
   const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
-  const saveCart = cart => { writeStore(CART_KEY, cart); updateCartUI(); };
+  const saveCart = cart => { writeStore(CART_KEY, cart); updateCartUI(); window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: cart })); };
   const getWishlist = () => readStore(WISHLIST_KEY, []);
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
@@ -62,15 +62,25 @@
 
   function cardMarkup(product) {
     const image = product.images?.[0] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
-    const availability = product.outOfStock && product.availability === 'ready' ? 'Out of stock' : product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
-    const availabilityClass = product.outOfStock && product.availability === 'ready' ? 'availability-out' : product.availability === 'ready' ? 'availability-ready' : product.availability === 'handmade' ? 'availability-custom' : 'availability-china';
     const firstVariant = product.variants?.find(v => v.storefront) || product.variants?.[0];
-    const firstSize = firstVariant?.sizes?.[0]?.size || product.sizes?.[0] || 'One size';
+    const firstSizeRecord = firstVariant?.sizes?.[0];
+    const firstSize = firstSizeRecord?.size || product.sizes?.[0] || 'One size';
     const firstColour = firstVariant?.name || product.colours?.[0] || '';
+    const firstSizeAvailable = firstSizeRecord
+      ? Number(firstSizeRecord.stock || 0) - Number(firstSizeRecord.reservedStock || 0)
+      : Number(product.stock || 0) - Number(product.reservedStock || 0);
+    const variantStockRows = (product.variants || []).flatMap(variant => variant.sizes || []);
+    const totalAvailable = variantStockRows.length
+      ? variantStockRows.reduce((sum, row) => sum + Math.max(0, Number(typeof row === 'string' ? 0 : row.stock || 0) - Number(typeof row === 'string' ? 0 : row.reservedStock || 0)), 0)
+      : Number(product.stock || 0) - Number(product.reservedStock || 0);
+    const fullProductSoldOut = product.availability === 'ready' && (product.outOfStock === true || totalAvailable <= 0);
+    const quickAddUnavailable = product.availability === 'ready' && (fullProductSoldOut || firstSizeAvailable <= 0);
+    const availability = fullProductSoldOut ? 'Out of stock' : product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
+    const availabilityClass = availability === 'Out of stock' ? 'availability-out' : product.availability === 'ready' ? 'availability-ready' : product.availability === 'handmade' ? 'availability-custom' : 'availability-china';
     const saved = getWishlist().includes(product.id);
     return `<article class="product-card" data-product-id="${safe(product.id)}">
       <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span></a>
-      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}">Add to cart</button></div></div></div>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
     </article>`;
   }
 
@@ -106,6 +116,19 @@
   function addToCart(id, size, colour, quantity = 1) {
     const product = getProduct(id);
     if (!product) return;
+    if (product.availability === 'ready') {
+      if (product.outOfStock === true) {
+        showModal(`<p class="eyebrow">SHOP SEY</p><h2>This piece has sold out.</h2><p>It isn't available to order right now. You can save it to your wishlist or ask us about a restock.</p><a class="button button-dark" href="https://wa.me/233249001690?text=${encodeURIComponent(`Hello SHOP SEY, will ${product.name} be restocked?`)}" target="_blank" rel="noreferrer">Ask about a restock</a>`);
+        return;
+      }
+      const variant = (product.variants || []).find(row => String(row.name || '').toLowerCase() === String(colour || '').toLowerCase()) || product.variants?.find(row => row.storefront) || product.variants?.[0];
+      const sizeRow = variant?.sizes?.find(row => String(typeof row === 'string' ? row : row.size).toLowerCase() === String(size || 'One size').toLowerCase());
+      const available = variant ? Number(typeof sizeRow === 'string' ? 0 : sizeRow?.stock || 0) - Number(typeof sizeRow === 'string' ? 0 : sizeRow?.reservedStock || 0) : Number(product.stock || 0) - Number(product.reservedStock || 0);
+      if (available <= 0) {
+        showModal(`<p class="eyebrow">SHOP SEY</p><h2>This option is unavailable.</h2><p>Please open the product page to choose another colour or size.</p><a class="button button-dark" href="product.html?id=${encodeURIComponent(product.id)}">View available options</a>`);
+        return;
+      }
+    }
     const cart = getCart();
     const chinaItems = cart.map(line => getProduct(line.id)).filter(item => item?.availability === 'china');
     if (product.availability === 'china' && chinaItems.some(item => item.preorderWindow !== product.preorderWindow)) {
@@ -124,6 +147,7 @@
     const index = wishlist.indexOf(id);
     if (index > -1) wishlist.splice(index, 1); else wishlist.push(id);
     writeStore(WISHLIST_KEY, wishlist);
+    window.dispatchEvent(new CustomEvent('shopsey-wishlist-changed', { detail: wishlist }));
     document.querySelectorAll(`[data-wishlist="${CSS.escape(id)}"]`).forEach(button => {
       button.innerHTML = `<i class="${wishlist.includes(id) ? 'fa-solid' : 'fa-regular'} fa-heart"></i>`;
       button.setAttribute('aria-label', wishlist.includes(id) ? 'Remove from wishlist' : 'Add to wishlist');
@@ -211,6 +235,31 @@
     document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeSurfaces(); closeModal(); } });
   }
 
+
+  function setupAccountInvitation() {
+    if (!document.body.classList.contains('home-page')) return;
+    const key = 'shopsey_account_invitation_seen_v1';
+    try { if (localStorage.getItem(key) === '1') return; } catch { return; }
+    window.setTimeout(async () => {
+      // Wait until Firebase has restored the persisted session. This prevents signed-in
+      // customers seeing the invitation while auth is still initialising.
+      try {
+        await Promise.race([
+          Promise.resolve(window.SHOPSEY_FIREBASE_READY),
+          new Promise(resolve => window.setTimeout(resolve, 5000))
+        ]);
+      } catch {}
+      if (window.SHOPSEY_FIREBASE?.auth?.currentUser) return;
+      try {
+        if (localStorage.getItem(key) === '1') return;
+        // Set the one-time flag before showing so a refresh cannot reopen the invitation.
+        localStorage.setItem(key, '1');
+      } catch { return; }
+      showModal(`<div class="account-invite-modal"><p class="eyebrow">A little more SHOP SEY</p><h2>Make room for your favourites.</h2><p>Create an account to keep your cart and wishlist with you, save delivery addresses, see your order history and track purchases from one place.</p><ul><li><i class="fa-solid fa-bag-shopping"></i> Pick up your saved cart on another device</li><li><i class="fa-regular fa-heart"></i> Keep your favourite pieces together</li><li><i class="fa-solid fa-location-dot"></i> Save addresses for a quicker checkout</li><li><i class="fa-solid fa-truck-fast"></i> Follow your orders and delivery updates</li><li><i class="fa-solid fa-tag"></i> Hear about member offers when available</li></ul><a class="button button-dark button-full" href="account.html?mode=signup">Create your account</a><a class="account-invite-signin" href="account.html?mode=signin">I already have an account</a><button class="account-invite-later" type="button" data-dismiss-account-invite>Maybe later</button></div>`);
+      document.querySelector('[data-dismiss-account-invite]')?.addEventListener('click', closeModal, { once: true });
+    }, 8500);
+  }
+
   function setupHomeArrivalsCarousel(container) {
     if (!container || container.dataset.carouselReady === 'true') return;
     container.dataset.carouselReady = 'true';
@@ -255,9 +304,9 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts();
+    setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
-  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
+  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, updateCartUI, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
 })();

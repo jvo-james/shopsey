@@ -421,3 +421,5 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
     line-height: 1.68;
   }
 }
+
+.quick-add:disabled,.quick-add[aria-disabled="true"]{background:#c8c1bc!important;border-color:#c8c1bc!important;color:#fff!important;cursor:not-allowed!important;opacity:1!important}

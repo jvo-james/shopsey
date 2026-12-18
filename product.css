@@ -116,3 +116,17 @@
  .review-item h4{font-size:21px}
  .reviews-average{font-size:53px}
 }
+
+/* SHOP SEY: unavailable product treatment */
+.product-sold-out-panel{display:flex;align-items:flex-start;gap:14px;margin:15px 0 4px;padding:17px 18px;background:#f8f3ef;border-left:3px solid #6f1d32;color:#332b28}
+.product-sold-out-panel[hidden]{display:none}
+.sold-out-panel-mark{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#eadbd9;color:#6f1d32;display:grid;place-items:center;font-size:13px}
+.product-sold-out-panel strong{display:block;font:600 14px/1.3 Jost,sans-serif;color:#3b252a;margin:1px 0 4px}
+.product-sold-out-panel p{margin:0 0 8px;color:#726660;font-size:11px;line-height:1.65}
+.product-sold-out-panel a{color:#6f1d32;text-decoration:none;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.product-sold-out-panel a:hover{text-decoration:underline}
+.product-buy-row.is-sold-out .product-quantity{opacity:.45}
+.product-buy-row.is-sold-out .product-add:disabled{background:#c9c1bc;border-color:#c9c1bc;color:#fff;cursor:not-allowed;opacity:1}
+.size-options button:disabled{color:#b8b0aa;background:#f6f4f1;border-color:#e7e1dc;text-decoration:line-through;cursor:not-allowed;opacity:.72}
+.product-video{display:block;width:100%;height:100%;object-fit:contain;background:#181514}
+@media(max-width:760px){.product-sold-out-panel{padding:14px;gap:11px}.sold-out-panel-mark{width:30px;height:30px;flex-basis:30px}.product-sold-out-panel strong{font-size:13px}.product-sold-out-panel p{font-size:10px}}

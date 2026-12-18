@@ -21,8 +21,21 @@
   }
   function activeImages() {
     const variantImages = (selectedVariant()?.images || []).map(imageUrl).filter(Boolean);
-    const images = variantImages.length ? variantImages : (currentProduct?.images || []).map(imageUrl).filter(Boolean);
-    return images;
+    return variantImages.length ? variantImages : (currentProduct?.images || []).map(imageUrl).filter(Boolean);
+  }
+  function activeVideos() {
+    const videos = Array.isArray(currentProduct?.videos)
+      ? currentProduct.videos.map(item => typeof item === 'string' ? item : item?.url).filter(Boolean)
+      : [];
+    if (videos.length) return [...new Set(videos)];
+    const legacy = currentProduct?.video || currentProduct?.videoUrl || '';
+    return legacy ? [legacy] : [];
+  }
+  function activeMedia() {
+    return [
+      ...activeImages().map(src => ({ type: 'image', src })),
+      ...activeVideos().map((src, index) => ({ type: 'video', src, index }))
+    ];
   }
   function selectedSizeRecord() {
     const row = (selectedVariant()?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
@@ -35,61 +48,95 @@
     if (Array.isArray(currentProduct.variants) && currentProduct.variants.length) return Math.max(0, Number(row?.stock || 0) - Number(row?.reservedStock || 0));
     return Math.max(0, Number(currentProduct.stock || 0) - Number(currentProduct.reservedStock || 0));
   }
+  function entireProductSoldOut() {
+    if (!currentProduct || currentProduct.availability !== 'ready') return false;
+    if (currentProduct.outOfStock) return true;
+    if (Array.isArray(currentProduct.variants) && currentProduct.variants.length) {
+      const rows = currentProduct.variants.flatMap(variant => variant.sizes || []);
+      return !rows.length || rows.every(row => Number(typeof row === 'string' ? 0 : row.stock || 0) - Number(typeof row === 'string' ? 0 : row.reservedStock || 0) <= 0);
+    }
+    return Number(currentProduct.stock || 0) - Number(currentProduct.reservedStock || 0) <= 0;
+  }
   function stockText() {
     if (currentProduct.availability === 'china') return 'China order · full payment required';
     if (currentProduct.availability === 'handmade') return 'Custom made · 5–7 working days';
+    if (entireProductSoldOut()) return 'This piece has sold out for now.';
     const count = availableStock();
-    return count <= 0 ? 'Currently out of stock' : `${count} ${count === 1 ? 'piece' : 'pieces'} available`;
+    return count <= 0 ? 'This size or colour is currently unavailable.' : `${count} ${count === 1 ? 'piece' : 'pieces'} available`;
   }
   function updateBuyControls() {
     const stock = availableStock();
+    const readyStock = currentProduct?.availability === 'ready';
+    const unavailable = readyStock && stock <= 0;
+    const soldOut = readyStock && entireProductSoldOut();
     const add = $('product-add');
     if (add) {
-      add.disabled = stock <= 0 || currentProduct?.outOfStock === true;
-      add.textContent = add.disabled ? 'Out of stock' : 'Add to cart';
+      add.disabled = unavailable;
+      add.setAttribute('aria-disabled', String(unavailable));
+      add.textContent = soldOut ? 'Sold out' : unavailable ? 'Unavailable in this option' : 'Add to cart';
     }
+    const down = $('quantity-down');
     const up = $('quantity-up');
-    if (up) up.disabled = Number.isFinite(stock) && quantity >= Math.max(1, stock);
+    if (down) down.disabled = unavailable || quantity <= 1;
+    if (up) up.disabled = unavailable || (Number.isFinite(stock) && quantity >= Math.max(1, stock));
     if ($('product-quantity')) $('product-quantity').textContent = String(quantity);
     const status = $('product-stock-text');
     if (status) status.textContent = stockText();
+    const row = document.querySelector('.product-buy-row');
+    if (row) row.classList.toggle('is-sold-out', soldOut || unavailable);
+    const panel = $('product-sold-out-panel');
+    if (panel) {
+      const show = soldOut || unavailable;
+      panel.hidden = !show;
+      panel.classList.toggle('is-entire-product-sold-out', soldOut);
+      panel.innerHTML = soldOut
+        ? `<span class="sold-out-panel-mark"><i class="fa-solid fa-heart"></i></span><div><strong>This one has sold out.</strong><p>It isn't available to order right now. Save it to your wishlist or ask SHOP SEY if another delivery is expected.</p><a href="https://wa.me/233249001690?text=${encodeURIComponent(`Hello SHOP SEY, will ${currentProduct?.name || 'this item'} be restocked?`)}" target="_blank" rel="noreferrer">Ask about a restock <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`
+        : `<span class="sold-out-panel-mark"><i class="fa-solid fa-circle-info"></i></span><div><strong>This option is unavailable.</strong><p>Choose another colour or size to see what is currently available.</p></div>`;
+    }
   }
   function showImage(index) {
-    const images = activeImages();
-    const video = currentProduct?.video || currentProduct?.videoUrl || '';
-    const mediaCount = images.length + (video ? 1 : 0);
-    if (!mediaCount) return;
-    activeImage = (index + mediaCount) % mediaCount;
+    const media = activeMedia();
+    if (!media.length) return;
+    activeImage = (index + media.length) % media.length;
+    const selected = media[activeImage];
     const mainWrap = document.querySelector('.gallery-main');
     if (!mainWrap) return;
-    if (activeImage < images.length) {
-      mainWrap.innerHTML = `<img id="product-main-image" src="${safe(images[activeImage])}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+    if (selected.type === 'image') {
+      mainWrap.innerHTML = `<img id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     } else {
-      mainWrap.innerHTML = `<video class="product-video" src="${safe(video)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+      mainWrap.innerHTML = `<video class="product-video" src="${safe(selected.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     }
     document.querySelectorAll('.gallery-thumbs button').forEach((button, i) => button.classList.toggle('active', i === activeImage));
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
     $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
   }
   function renderGallery() {
-    const images = activeImages();
-    const video = currentProduct.video || currentProduct.videoUrl || '';
-    const mediaCount = images.length + (video ? 1 : 0);
+    const media = activeMedia();
     activeImage = 0;
-    const thumbs = images.map((src, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-gallery-index="${i}" aria-label="View product image ${i + 1}"><img src="${safe(src)}" alt=""></button>`).join('') + (video ? `<button type="button" data-gallery-index="${images.length}" aria-label="View product video" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video</span></button>` : '');
-    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main"><img id="product-main-image" src="${safe(images[0] || '')}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
+    const thumbs = media.map((item, index) => item.type === 'image'
+      ? `<button type="button" class="${index === 0 ? 'active' : ''}" data-gallery-index="${index}" aria-label="View product image ${index + 1}"><img src="${safe(item.src)}" alt=""></button>`
+      : `<button type="button" data-gallery-index="${index}" aria-label="View product video ${index + 1}" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video ${activeVideos().length > 1 ? index - activeImages().length + 1 : ''}</span></button>`
+    ).join('');
+    const first = media[0];
+    const main = first?.type === 'video'
+      ? `<video class="product-video" src="${safe(first.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
+      : first ? `<img id="product-main-image" src="${safe(first.src)}" alt="${safe(currentProduct.name)}">` : '<div class="product-image-empty">Product photographs will be added shortly.</div>';
+    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main">${main}<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous media"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next media"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
     $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
     document.querySelectorAll('[data-gallery-index]').forEach(button => button.addEventListener('click', () => showImage(Number(button.dataset.galleryIndex))));
-    if (!mediaCount) document.querySelector('.gallery-main').innerHTML = '<div class="product-image-empty">Product photographs will be added shortly.</div>';
+    if (!media.length) document.querySelector('.gallery-main .gallery-controls')?.remove();
   }
   function renderOptionControls() {
     const variants = variantsFor(currentProduct);
     const variant = selectedVariant();
-    const rawSizes = (variant?.sizes?.length ? variant.sizes : currentProduct.sizes || ['One size']).map(item => typeof item === 'string' ? { size: item, stock: 0 } : item);
+    const hasSavedVariants = Array.isArray(currentProduct.variants) && currentProduct.variants.length > 0;
+    const rawSizes = (variant?.sizes?.length ? variant.sizes : currentProduct.sizes || ['One size']).map(item => typeof item === 'string'
+      ? { size: item, stock: hasSavedVariants ? 0 : Number(currentProduct.stock || 0), reservedStock: hasSavedVariants ? 0 : Number(currentProduct.reservedStock || 0) }
+      : item);
     const usableSizes = rawSizes.length ? rawSizes : [{ size: 'One size', stock: Number(currentProduct.stock || 0) }];
     if (!usableSizes.some(item => String(item.size) === String(selectedSize))) selectedSize = usableSizes[0].size;
-    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0 ? 'data-unavailable-size="true"' : ''}>${safe(item.size)}</button>`).join('');
+    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && (currentProduct.outOfStock || Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0) ? 'data-unavailable-size="true" disabled aria-disabled="true"' : ''}>${safe(item.size)}</button>`).join('');
     const colours = variants.map((item, index) => `<button type="button" data-colour-option="${safe(item.name)}" class="${String(item.name).toLowerCase() === String(selectedColour).toLowerCase() ? 'active' : ''}" aria-label="${safe(item.name)}"><span style="--swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span></button>`).join('');
     $('product-options').innerHTML = `<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div></div>${variants.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${safe(selectedColour)}</span></div><div class="colour-options">${colours}</div></div>` : ''}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
@@ -119,15 +166,15 @@
     selectedColour = variants[0]?.name || currentProduct.colours?.[0] || '';
     selectedSize = (variants[0]?.sizes?.[0]?.size || variants[0]?.sizes?.[0] || currentProduct.sizes?.[0] || 'One size');
     quantity = 1;
-    const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : currentProduct.outOfStock ? 'Out of stock' : 'Readily available';
-    const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : 'fa-box-open';
-    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
+    const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : entireProductSoldOut() ? 'Out of stock' : 'Readily available';
+    const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : entireProductSoldOut() ? 'fa-circle-exclamation' : 'fa-box-open';
+    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><aside class="product-sold-out-panel" id="product-sold-out-panel" hidden aria-live="polite"></aside><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
     renderGallery(); renderOptionControls(); updateBuyControls();
     $('product-stock-text').textContent = `${stockText()}. ${currentProduct.delivery || ''}`;
     $('quantity-down').addEventListener('click', () => { quantity = Math.max(1, quantity - 1); updateBuyControls(); });
     $('quantity-up').addEventListener('click', () => { quantity = Math.min(20, quantity + 1, Number.isFinite(availableStock()) ? Math.max(1, availableStock()) : 20); updateBuyControls(); });
     $('product-add').addEventListener('click', () => {
-      if (availableStock() <= 0 && currentProduct.availability === 'ready') return;
+      if (currentProduct.availability === 'ready' && availableStock() <= 0) return;
       window.SHOPSEY.addToCart(currentProduct.id, selectedSize, selectedColour, quantity);
     });
     $('product-wishlist').addEventListener('click', () => {

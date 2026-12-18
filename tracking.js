@@ -22,8 +22,7 @@
       <p class="tracking-help">Need help? <a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">Message SHOP SEY on WhatsApp</a>.</p>
     </div>`;
   }
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
+  async function lookupOrder() {
     if (!form.reportValidity()) return;
     const orderNumber = document.getElementById('tracking-reference').value.trim().toUpperCase();
     const email = document.getElementById('tracking-email').value.trim().toLowerCase();
@@ -36,5 +35,15 @@
     } catch (error) {
       resultNode.innerHTML = `<div class="tracking-error"><strong>Order not found</strong><p>${escape(error.message)}</p><small>Check the order number and email address from your confirmation email.</small></div>`;
     }
-  });
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); lookupOrder(); });
+  // Account order-history links include the order reference and checkout email.
+  // Prefill and open the tracking result directly for a quicker customer journey.
+  const params = new URLSearchParams(location.search);
+  const linkedOrder = params.get('order') || '';
+  const linkedEmail = params.get('email') || '';
+  if (linkedOrder) document.getElementById('tracking-reference').value = linkedOrder;
+  if (linkedEmail) document.getElementById('tracking-email').value = linkedEmail;
+  if (linkedOrder && linkedEmail) lookupOrder();
+
 })();

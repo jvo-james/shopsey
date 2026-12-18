@@ -16,6 +16,7 @@
       <div class="receipt-totals"><div class="receipt-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div>${Number(order.deliveryFee || 0) > 0 ? `<div class="receipt-total-line"><span>Bus delivery</span><strong>${money(order.deliveryFee)}</strong></div>` : ''}<div class="receipt-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div>`;
     actions.hidden = false;
     localStorage.removeItem('shopsey_cart_v1');
+    window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: [] }));
   }
   document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('year').textContent = new Date().getFullYear();
@@ -23,10 +24,13 @@
     const reference = params.get('reference') || params.get('trxref') || sessionStorage.getItem('shopsey_payment_reference');
     if (!reference) { showError('The payment reference is missing from this page.'); return; }
     try {
+      try { await window.SHOPSEY_CUSTOMER_READY; } catch {}
       const response = await fetch(`/.netlify/functions/verify-payment?reference=${encodeURIComponent(reference)}`);
       const result = await response.json();
       if (!response.ok || !result.confirmed || !result.order) throw new Error(result.error || 'The payment is still being verified. Refresh this page in a moment.');
       draw(result.order);
+      const syncSavedCart = window.SHOPSEY_CUSTOMER_ACCOUNT?.syncNow;
+      if (typeof syncSavedCart === 'function') await syncSavedCart().catch(error => console.warn('[SHOP SEY] Could not clear the saved account cart:', error.message));
     } catch (error) { showError(error.message || 'Please refresh this page or contact SHOP SEY.'); }
   });
   document.getElementById('print-receipt')?.addEventListener('click', () => window.print());
