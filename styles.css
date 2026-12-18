@@ -931,3 +931,79 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .site-header .header-account-name{max-width:27px;font-size:8px;letter-spacing:0}
   .site-header .search-trigger{display:inline-flex!important}
 }
+
+
+/* Mobile header refinement: left-align the wordmark and stack the account name below its icon. */
+@media (max-width:760px){
+  .site-header .header-inner{
+    width:calc(100% - 28px);
+    display:grid;
+    grid-template-columns:38px minmax(0,1fr) auto;
+    align-items:center;
+    gap:8px;
+  }
+  .site-header .header-left{min-width:0;gap:0}
+  .site-header .menu-toggle{width:36px;height:40px;min-width:36px;gap:6px}
+  .site-header .menu-toggle span{width:29px;height:1.8px}
+  .site-header .menu-toggle span:nth-child(2){width:22px}
+  .site-header .wordmark{
+    justify-self:start;
+    min-width:0;
+    margin-left:3px;
+    font-size:clamp(18px,5.25vw,20px);
+    letter-spacing:.075em;
+    white-space:nowrap;
+  }
+  .site-header .header-actions{
+    min-width:0;
+    flex:0 0 auto;
+    justify-content:flex-end;
+    align-items:center;
+    gap:7px;
+  }
+  .site-header .icon-control{
+    min-width:31px;
+    min-height:34px;
+    padding:2px;
+  }
+  .site-header .icon-control i{font-size:19px}
+  .site-header .account-trigger{
+    width:48px;
+    min-width:48px;
+    min-height:43px;
+    flex:0 0 48px;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    padding:2px 0;
+  }
+  .site-header .account-trigger i{font-size:19px;line-height:1}
+  .site-header .header-account-name{
+    display:block;
+    width:100%;
+    max-width:48px;
+    margin:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    text-align:center;
+    font-size:8px;
+    line-height:1.1;
+    letter-spacing:.015em;
+    text-transform:none;
+    font-weight:600;
+  }
+  .site-header .search-trigger,.site-header .bag-trigger{width:31px;min-width:31px;flex:0 0 31px}
+  .site-header .search-trigger{display:inline-flex!important}
+}
+@media (max-width:380px){
+  .site-header .header-inner{width:calc(100% - 20px);grid-template-columns:34px minmax(0,1fr) auto;gap:7px}
+  .site-header .menu-toggle{width:33px;min-width:33px}
+  .site-header .wordmark{margin-left:1px;font-size:18px;letter-spacing:.055em}
+  .site-header .header-actions{gap:5px}
+  .site-header .account-trigger{width:44px;min-width:44px;flex-basis:44px}
+  .site-header .header-account-name{max-width:44px;font-size:7.5px}
+  .site-header .search-trigger,.site-header .bag-trigger{width:29px;min-width:29px;flex-basis:29px}
+  .site-header .icon-control i{font-size:18px}
+}
