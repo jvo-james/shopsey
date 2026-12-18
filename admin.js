@@ -62,7 +62,11 @@ async function signIn(email,password) {
 }
 async function refreshCollection(name) {
   const snapshot = await fs.getDocs(fs.collection(db,name));
-  return snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+  const records = snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+  if (name === 'products' && window.SHOPSEY_NORMALIZE_PRODUCT) {
+    return records.map(product => window.SHOPSEY_NORMALIZE_PRODUCT(product.id, product));
+  }
+  return records;
 }
 async function refreshAll() {
   toast('Refreshing store data…');
@@ -658,11 +662,13 @@ async function saveProduct(event, existing) {
       const nextStock = nextVariants.reduce((total, variant) => total + variant.sizes.reduce((sum, row) => sum + Math.max(0, Number(row.stock || 0)), 0), 0);
       const nextReserved = nextVariants.reduce((total, variant) => total + variant.sizes.reduce((sum, row) => sum + Math.max(0, Number(row.reservedStock || 0)), 0), 0);
       if (nextStock < nextReserved) throw new Error(`There are ${nextReserved} units reserved in open checkouts. Stock cannot be reduced below this quantity.`);
-      const finalProduct = { ...product, variants: nextVariants, stock: nextStock, reservedStock: nextReserved };
+      const finalOutOfStock = availability === 'ready' && (data.has('outOfStock') || nextVariants.every(variant => variant.sizes.every(row => Number(row.stock || 0) - Number(row.reservedStock || 0) <= 0)));
+      const finalProduct = { ...product, variants: nextVariants, stock: nextStock, reservedStock: nextReserved, outOfStock: finalOutOfStock, stockStatus: finalOutOfStock ? 'out-of-stock' : 'available' };
       transaction.set(ref, finalProduct, { merge: true });
       savedProduct = { id, ...finalProduct };
     });
     await deleteRemovedR2Images(savedProduct);
+    try { localStorage.removeItem('shopsey_catalog_cache_v5'); } catch {}
     closeProductModal(); await refreshAll(); toast('Product saved. Colour, size and stock options are up to date.');
   } catch (error) { toast(error.message || 'The product could not be saved.'); }
   finally { btn.disabled = false; btn.textContent = existing ? 'Save product' : 'Add product to shop'; }
@@ -671,7 +677,7 @@ async function hideProduct(id) {
   const p=products.find(x=>x.id===id);if(!p)return;
   const restore=p.active===false;
   if(!confirm(restore?`Restore ${p.name} to the shop?`:`Remove ${p.name} from the shop?`))return;
-  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
+  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});try{localStorage.removeItem('shopsey_catalog_cache_v5');}catch{}await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
 }
 async function saveDiscount(event){
   event.preventDefault();const data=new FormData(event.currentTarget);const code=String(data.get('code')).trim().toUpperCase().replace(/\s+/g,'');const value=Number(data.get('value'));

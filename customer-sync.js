@@ -3,6 +3,7 @@
 const CART_KEY = 'shopsey_cart_v1';
 const WISHLIST_KEY = 'shopsey_wishlist_v1';
 const CACHE_PREFIX = 'shopsey_customer_cache_v2_';
+const CART_OWNER_KEY = 'shopsey_cart_owner_uid';
 const CACHE_TTL = 5 * 60 * 1000;
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
@@ -38,13 +39,22 @@ function cacheKey(uid) { return `${CACHE_PREFIX}${uid}`; }
 async function request(method = 'GET', payload = null) {
   if (!currentUser) throw new Error('Sign in to use your SHOP SEY account.');
   const token = await currentUser.getIdToken();
-  const response = await fetch('/.netlify/functions/customer-account', {
-    method,
-    headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
-    ...(payload ? { body: JSON.stringify(payload) } : {})
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let response;
+  try {
+    response = await fetch('/.netlify/functions/customer-account', {
+      method,
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('Your account is taking too long to load. Please try again.');
+    throw error;
+  } finally { clearTimeout(timeout); }
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Your account details could not be saved.');
+  if (!response.ok) { const error = new Error(result.error || 'Your account details could not be saved.'); error.status = response.status; throw error; }
   return result;
 }
 function expose(data) {
@@ -54,14 +64,35 @@ function expose(data) {
   return activeData;
 }
 async function loadAccount(user) {
-  currentUser = user;
   if (!user) {
+    // Do not leave one customer's saved cart or wishlist on a shared device.
+    // Fresh guest shopping remains available after sign-out.
+    if (currentUser) {
+      write(CART_KEY, []);
+      write(WISHLIST_KEY, []);
+      write(CART_OWNER_KEY, 'guest');
+      window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: [] }));
+      window.dispatchEvent(new CustomEvent('shopsey-wishlist-changed', { detail: [] }));
+    }
+    currentUser = null;
     activeData = null;
     window.SHOPSEY_CUSTOMER_DATA = null;
     window.SHOPSEY_CUSTOMER_ACCOUNT = null;
     window.dispatchEvent(new CustomEvent('shopsey-customer-data', { detail: null }));
     return null;
   }
+
+  const previousOwner = read(CART_OWNER_KEY, 'guest');
+  const canUseLocalShoppingData = previousOwner === 'guest' || previousOwner === user.uid;
+  if (!canUseLocalShoppingData) {
+    // A different customer was using this browser. Their local shopping data must
+    // not be merged into the newly signed-in customer's account.
+    write(CART_KEY, []);
+    write(WISHLIST_KEY, []);
+  }
+  write(CART_OWNER_KEY, user.uid);
+  currentUser = user;
+  const userUid = user.uid;
 
   let data = null;
   try {
@@ -70,17 +101,26 @@ async function loadAccount(user) {
       data = cached.data;
     } else {
       data = await request('GET');
+      if (currentUser?.uid !== userUid) return null;
       write(cacheKey(user.uid), { savedAt: Date.now(), data });
     }
   } catch (error) {
+    if (currentUser?.uid !== userUid) return null;
     console.warn('[SHOP SEY] Customer account sync unavailable:', error.message);
+    if (error.status === 403) {
+      try { await window.SHOPSEY_FIREBASE?.authSdk?.signOut(window.SHOPSEY_FIREBASE?.customerAuth); } catch {}
+      activeData = null; window.SHOPSEY_CUSTOMER_DATA = null; window.SHOPSEY_CUSTOMER_ACCOUNT = null;
+      window.dispatchEvent(new CustomEvent('shopsey-customer-data', { detail: null }));
+      return null;
+    }
     const cached = read(cacheKey(user.uid), null);
     data = cached?.data || { email: user.email };
   }
 
+  if (currentUser?.uid !== userUid) return null;
   data = normalizeData(data);
-  const localCart = read(CART_KEY, []);
-  const localWishlist = read(WISHLIST_KEY, []);
+  const localCart = canUseLocalShoppingData ? read(CART_KEY, []) : [];
+  const localWishlist = canUseLocalShoppingData ? read(WISHLIST_KEY, []) : [];
   const mergedCart = mergeCart(localCart, data.savedCart);
   const mergedWishlist = [...new Set([...(data.wishlistIds || []), ...(localWishlist || [])])].slice(0, 200);
   applyingCloudData = true;
@@ -95,18 +135,21 @@ async function loadAccount(user) {
 
   window.SHOPSEY_CUSTOMER_ACCOUNT = {
     get: () => activeData,
-    refresh: async () => { const fresh = await request('GET'); write(cacheKey(user.uid), { savedAt: Date.now(), data: fresh }); return expose(fresh); },
+    refresh: async () => { if (currentUser?.uid !== user.uid) throw new Error('Please sign in again to refresh this account.'); const fresh = await request('GET'); if (currentUser?.uid !== user.uid) throw new Error('Your account changed while loading.'); write(cacheKey(user.uid), { savedAt: Date.now(), data: fresh }); return expose(fresh); },
     save: async patch => {
+      if (currentUser?.uid !== user.uid) throw new Error('Please sign in again to save these details.');
       const result = await request('POST', patch);
+      if (currentUser?.uid !== user.uid) throw new Error('Your account changed while saving.');
       activeData = { ...activeData, ...Object.fromEntries(Object.entries(result).filter(([key]) => ['profile','addresses','savedCart','wishlistIds'].includes(key))) };
       write(cacheKey(user.uid), { savedAt: Date.now(), data: activeData });
       expose(activeData);
       return activeData;
     },
     syncNow: async () => {
-      if (!currentUser) return;
+      if (currentUser?.uid !== user.uid) return;
       const payload = { savedCart: read(CART_KEY, []), wishlistIds: read(WISHLIST_KEY, []) };
       const result = await request('POST', payload);
+      if (currentUser?.uid !== user.uid) return;
       activeData = { ...activeData, savedCart: result.savedCart || payload.savedCart, wishlistIds: result.wishlistIds || payload.wishlistIds };
       write(cacheKey(user.uid), { savedAt: Date.now(), data: activeData });
       expose(activeData);
@@ -127,14 +170,35 @@ function scheduleSync() {
 window.addEventListener('shopsey-cart-changed', scheduleSync);
 window.addEventListener('shopsey-wishlist-changed', scheduleSync);
 
-try { await window.SHOPSEY_FIREBASE_READY; } catch {}
-const firebase = window.SHOPSEY_FIREBASE;
-if (!firebase?.auth || !firebase?.authSdk) {
-  readyResolve(null);
-} else {
-  let resolved = false;
-  firebase.authSdk.onAuthStateChanged(firebase.auth, async user => {
-    try { await loadAccount(user); }
-    finally { if (!resolved) { resolved = true; readyResolve(activeData); } }
-  });
+async function waitForFirebase() {
+  if (window.SHOPSEY_FIREBASE) return;
+  if (window.SHOPSEY_FIREBASE_READY) {
+    await Promise.race([window.SHOPSEY_FIREBASE_READY, new Promise(resolve => setTimeout(resolve, 8000))]);
+    return;
+  }
+  await Promise.race([
+    new Promise(resolve => window.addEventListener('shopsey-firebase-ready', resolve, { once: true })),
+    new Promise(resolve => setTimeout(resolve, 8000))
+  ]);
 }
+
+waitForFirebase().then(() => {
+  const firebase = window.SHOPSEY_FIREBASE;
+  if (!firebase?.customerAuth || !firebase?.authSdk) {
+    readyResolve(null);
+    return;
+  }
+  let resolved = false;
+  firebase.authSdk.onAuthStateChanged(firebase.customerAuth, async user => {
+    try { await loadAccount(user); }
+    catch (error) { console.warn('[SHOP SEY] Customer sync failed:', error.message); }
+    finally {
+      // Checkout waits for profile/address hydration, but the account page does not.
+      // Its auth controls are already attached independently of this promise.
+      if (!resolved) { resolved = true; readyResolve(activeData); }
+    }
+  });
+}).catch(error => {
+  console.warn('[SHOP SEY] Customer authentication initialisation failed:', error.message);
+  readyResolve(null);
+});

@@ -89,3 +89,51 @@
   .account-wishlist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-address-list{grid-template-columns:1fr}.account-detail-grid{grid-template-columns:1fr}.account-detail-grid .field.full{grid-column:auto}
   .account-order-card{padding:13px}.account-order-meta strong{margin-left:0}.account-saved-cart-line{grid-template-columns:52px 1fr auto;gap:10px}.account-saved-cart-line img{width:52px;height:66px}.account-invite-modal h2{font-size:34px}
 }
+
+/* SHOP SEY customer authentication refresh */
+.account-auth-page-heading{text-align:center;max-width:640px;margin:0 auto 28px}
+.account-auth-page-heading h1{font-size:clamp(38px,5vw,54px);margin:5px 0 8px}
+.account-auth-page-heading>p:last-child{font-size:14px;color:#7b7069;line-height:1.7;margin:0}
+.account-layout:not(.is-signed-in){display:block;width:min(500px,100%);margin:0 auto}
+.account-auth-card{width:100%;padding:32px 34px;background:#fff;border:1px solid #e7ded7;box-shadow:0 16px 45px rgba(45,30,23,.055)}
+.account-auth-card[hidden],.account-auth-card [hidden],.account-auth-benefits[hidden]{display:none!important}
+.account-auth-card-heading{display:flex;gap:14px;align-items:center;margin-bottom:25px}
+.account-auth-mark{width:44px;height:44px;display:grid;place-items:center;background:#f6eef0;color:var(--burgundy);border-radius:50%;font-size:17px;flex:0 0 auto}
+.account-auth-card-heading h2{font:500 30px/1.08 var(--serif);margin:0 0 5px;color:#2e2621}
+.account-auth-card-heading p{font-size:13px;line-height:1.5;color:#82776f;margin:0}
+.account-signup-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.account-auth-card .field{display:flex;flex-direction:column;gap:7px;margin:0 0 15px;color:#544a43;font-size:12px;font-weight:600;letter-spacing:.015em}
+.account-auth-card .field input{width:100%;height:51px;padding:0 14px;border:1px solid #ded6cf;border-radius:2px;background:#fff;color:#28211d;font:400 14px var(--sans);outline:none;transition:border-color .18s,box-shadow .18s}
+.account-auth-card .field input::placeholder{color:#a79d95}
+.account-auth-card .field input:focus{border-color:var(--burgundy);box-shadow:0 0 0 3px rgba(111,29,50,.09)}
+.account-auth-card .account-submit{min-height:53px;margin-top:5px;font-size:11px;letter-spacing:.13em}
+.account-auth-links{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0}
+.account-auth-links p{font-size:12px;color:#756b64;margin:0}
+.account-auth-links button,.account-back-signin,.account-resend-code{border:0;background:none;color:var(--burgundy);font:600 12px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:5px 0}
+.account-auth-links .account-reset{font-size:12px}
+.account-signup-links{justify-content:flex-start}
+.account-note{min-height:20px;margin:14px 0 0;color:#81766e;font-size:12px;line-height:1.6}
+.account-note.success{color:#4f765b}
+.account-guest-note{margin-top:19px;padding-top:15px;font-size:11px}
+.account-verification-wrap{margin:7px 0 14px;padding:16px;background:#faf7f4;border:1px solid #eee5de}
+.account-verification-heading{display:flex;align-items:flex-start;gap:11px;margin:0 0 14px}
+.account-verification-icon{width:34px;height:34px;display:grid;place-items:center;background:#f1e4e8;color:var(--burgundy);border-radius:50%;flex:0 0 auto}
+.account-verification-heading strong{display:block;color:#342a25;font:500 17px var(--serif)}
+.account-verification-heading p{color:#81766e;font-size:11px;line-height:1.6;margin:3px 0 0}
+.account-auth-card .account-verification-wrap .field{margin-bottom:6px}
+.account-auth-card #account-verification-code{font-size:20px;letter-spacing:.42em;text-align:center;font-weight:650}
+.account-resend-code{font-size:11px;margin-top:8px}
+.account-auth-benefits{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;background:transparent;padding:19px 0 0;color:#82766f;font-size:11px}
+.account-auth-benefits span{white-space:nowrap}
+.account-auth-benefits i{color:var(--burgundy);margin-right:6px}
+.account-auth-benefits[hidden]{display:none!important}
+@media(max-width:600px){
+  .account-main{padding-top:calc(var(--header-height) + 24px)}
+  .account-auth-page-heading{margin-bottom:22px}
+  .account-auth-page-heading h1{font-size:42px}
+  .account-auth-card{padding:25px 20px}
+  .account-auth-card-heading h2{font-size:27px}
+  .account-signup-fields{grid-template-columns:1fr;gap:0}
+  .account-auth-benefits{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;font-size:10px}
+  .account-auth-links{align-items:flex-start;flex-direction:column;gap:7px}
+}

@@ -48,6 +48,9 @@ service cloud.firestore {
     match /pendingOrders/{orderId} {
       allow read, write: if false;
     }
+    match /customerSignupCodes/{codeId} {
+      allow read, write: if false;
+    }
     match /emailEvents/{emailEventId} {
       allow read, write: if isAdmin();
     }

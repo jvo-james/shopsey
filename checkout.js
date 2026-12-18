@@ -125,7 +125,7 @@
   }
 
   function fillCheckoutFromAccount() {
-    const user = window.SHOPSEY_FIREBASE?.auth?.currentUser;
+    const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
     const data = window.SHOPSEY_CUSTOMER_DATA;
     if (!user || !data) return;
     const profile = data.profile || {};
@@ -157,7 +157,7 @@
     updateDeliveryOptions();
   }
   async function saveCustomerDetailsBeforePayment(customer) {
-    const user = window.SHOPSEY_FIREBASE?.auth?.currentUser;
+    const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
     const checked = $('save-account-details')?.checked;
     if (!user || !checked || String(user.email || '').trim().toLowerCase() !== String(customer.email || '').trim().toLowerCase()) return;
     const api = window.SHOPSEY_CUSTOMER_ACCOUNT;
@@ -195,8 +195,8 @@
       const headers = {'Content-Type':'application/json'};
       // Guest checkout and account checkout both accept the customer's chosen contact email.
       // The backend links the order to a signed-in customer account only when the emails match.
-      if (window.SHOPSEY_FIREBASE?.auth?.currentUser) {
-        headers.Authorization = `Bearer ${await window.SHOPSEY_FIREBASE.auth.currentUser.getIdToken()}`;
+      if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) {
+        headers.Authorization = `Bearer ${await window.SHOPSEY_FIREBASE.customerAuth.currentUser.getIdToken()}`;
       }
       const response = await fetch('/.netlify/functions/create-payment', {
         method:'POST', headers,

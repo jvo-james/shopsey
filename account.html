@@ -23,30 +23,40 @@
 <meta name="twitter:img:src" content="https://shopsey.co/images/shopsey-social.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;450;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="account.css"><link rel="stylesheet" href="account-auth.css"><meta name="description" content="Sign in to your SHOP SEY account to view your orders and account information.">
 </head><body><header class="site-header" id="site-header"><div class="header-inner"><div class="header-left"><button class="menu-toggle icon-control" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button><nav class="desktop-nav" aria-label="Shop categories"><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a></nav></div><a class="wordmark" href="index.html" aria-label="SHOP SEY home">SHOP SEY</a><div class="header-actions"><button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button><button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping cart"><i class="fa-solid fa-cart-shopping"></i><span class="bag-count" id="bag-count">0</span></button></div></div></header><main class="account-main content-width">
-  <div class="account-heading"><p class="eyebrow">A little more SHOP SEY</p><h1>Your account</h1><p>Keep your favourite pieces, delivery details and orders together in one place.</p></div>
+  <div class="account-heading account-auth-page-heading"><p class="eyebrow">SHOP SEY MEMBERS</p><h1>Your account</h1><p>Sign in to pick up where you left off.</p></div>
   <div class="account-layout" id="account-layout">
-    <section class="account-card" id="account-auth-card">
-      <h2 id="account-auth-title">Sign in</h2>
-      <p id="account-auth-intro">Use your email address and password to open your SHOP SEY account.</p>
-      <div class="account-mode-switch"><button type="button" data-account-mode="signin" class="active">Sign in</button><button type="button" data-account-mode="signup">Create account</button></div>
-      <form id="account-form">
+    <section class="account-card account-auth-card" id="account-auth-card">
+      <div class="account-auth-card-heading"><span class="account-auth-mark"><i class="fa-regular fa-user"></i></span><div><h2 id="account-auth-title">Sign in</h2><p id="account-auth-intro">Welcome back. Enter your details below.</p></div></div>
+      <form id="account-form" novalidate>
+        <div class="account-signup-fields" id="account-signup-fields" hidden>
+          <label class="field">First name<input type="text" id="account-first-name" autocomplete="given-name" maxlength="80" placeholder="First name"></label>
+          <label class="field">Last name<input type="text" id="account-last-name" autocomplete="family-name" maxlength="80" placeholder="Last name"></label>
+        </div>
         <label class="field">Email address<input type="email" id="account-email" placeholder="you@example.com" autocomplete="email" required></label>
-        <label class="field">Password<input type="password" id="account-password" placeholder="At least 6 characters" autocomplete="current-password" minlength="6" required></label>
-        <button class="button button-dark button-full" id="account-submit" type="submit">Sign in</button>
+        <label class="field">Password<input type="password" id="account-password" placeholder="Your password" autocomplete="current-password" minlength="6" required></label>
+        <label class="field account-confirm-password" id="account-confirm-password-wrap" hidden>Confirm password<input type="password" id="account-password-confirm" placeholder="Enter your password again" autocomplete="new-password" minlength="6"></label>
+        <div class="account-verification-wrap" id="account-verification-wrap" hidden>
+          <div class="account-verification-heading"><span class="account-verification-icon"><i class="fa-regular fa-envelope"></i></span><div><strong>Check your email</strong><p>We've sent a six-digit verification code. It expires in 10 minutes.</p></div></div>
+          <label class="field">Verification code<input type="text" id="account-verification-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000"></label>
+          <button type="button" class="account-resend-code" id="account-resend-code" hidden>Send a new code</button>
+        </div>
+        <button class="button button-dark button-full account-submit" id="account-submit" type="submit">Sign in</button>
       </form>
-      <button type="button" class="account-reset" id="account-reset">Forgot your password?</button>
-      <p class="account-note" id="account-feedback" aria-live="polite">Your account is private. Only you can see your details and purchases.</p>
-      <div class="account-guest-note"><span>Prefer not to create an account?</span><a href="track-order.html">Track a guest order</a></div>
-    </section>
-    <section class="account-benefits" id="account-benefits">
-      <p class="eyebrow">Made for easier shopping</p><h2>Everything you need,<br>kept together.</h2>
-      <div class="account-benefit-list">
-        <article><i class="fa-solid fa-bag-shopping"></i><div><strong>Your cart follows you</strong><p>Pick up where you left off, even when you change devices.</p></div></article>
-        <article><i class="fa-regular fa-heart"></i><div><strong>Save your favourites</strong><p>Keep a wishlist of the pieces you want to come back to.</p></div></article>
-        <article><i class="fa-solid fa-location-dot"></i><div><strong>Quicker checkout</strong><p>Save your details and delivery addresses. You can change them whenever you need.</p></div></article>
-        <article><i class="fa-solid fa-truck-fast"></i><div><strong>Orders in one place</strong><p>See your purchases, check each order's progress and follow delivery updates.</p></div></article>
-        <article><i class="fa-solid fa-tag"></i><div><strong>Offers worth knowing about</strong><p>Receive news of member offers and special promotions when available.</p></div></article>
+      <div class="account-auth-links" id="account-signin-links">
+        <button type="button" class="account-reset" id="account-reset">Forgot your password?</button>
+        <p>New here? <button type="button" data-account-mode="signup">Create an account</button></p>
       </div>
+      <div class="account-auth-links account-signup-links" id="account-signup-links" hidden>
+        <button type="button" class="account-back-signin" data-account-mode="signin">Already have an account? Sign in</button>
+      </div>
+      <p class="account-note" id="account-feedback" aria-live="polite">Your account details are private and secure.</p>
+      <div class="account-guest-note"><span>Shopping as a guest?</span><a href="track-order.html">Track an order</a></div>
+    </section>
+    <section class="account-benefits account-auth-benefits" id="account-benefits" aria-label="Account benefits">
+      <span><i class="fa-solid fa-bag-shopping"></i> Saved cart</span>
+      <span><i class="fa-regular fa-heart"></i> Your wishlist</span>
+      <span><i class="fa-solid fa-truck-fast"></i> Order tracking</span>
+      <span><i class="fa-solid fa-location-dot"></i> Saved addresses</span>
     </section>
     <section class="customer-dashboard" id="customer-dashboard" hidden>
       <div class="customer-dashboard-heading"><div><p class="eyebrow">Welcome back</p><h2 id="customer-welcome-name">Your SHOP SEY account</h2><p id="customer-welcome-email"></p></div><button type="button" class="account-signout" id="account-signout">Sign out</button></div>

@@ -238,7 +238,7 @@
 
   function setupAccountInvitation() {
     if (!document.body.classList.contains('home-page')) return;
-    const key = 'shopsey_account_invitation_seen_v1';
+    const key = 'shopsey_account_invitation_seen_v3';
     try { if (localStorage.getItem(key) === '1') return; } catch { return; }
     window.setTimeout(async () => {
       // Wait until Firebase has restored the persisted session. This prevents signed-in
@@ -249,7 +249,7 @@
           new Promise(resolve => window.setTimeout(resolve, 5000))
         ]);
       } catch {}
-      if (window.SHOPSEY_FIREBASE?.auth?.currentUser) return;
+      if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
       try {
         if (localStorage.getItem(key) === '1') return;
         // Set the one-time flag before showing so a refresh cannot reopen the invitation.

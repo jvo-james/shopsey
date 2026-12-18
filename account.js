@@ -1,10 +1,12 @@
-await (window.SHOPSEY_FIREBASE_READY || Promise.resolve());
-await (window.SHOPSEY_CUSTOMER_READY || Promise.resolve());
 const $ = id => document.getElementById(id);
 const money = value => `GH₵${Number(value || 0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mode = 'signin';
+let signupCodeRequested = false;
+let signupEmail = '';
+let authStateVersion = 0;
 let firebase = window.SHOPSEY_FIREBASE;
+let customerAuth = firebase?.customerAuth;
 let accountData = window.SHOPSEY_CUSTOMER_DATA || { profile:{}, addresses:[], savedCart:[], wishlistIds:[] };
 
 function feedback(message, success = false, target = 'account-feedback') {
@@ -12,13 +14,55 @@ function feedback(message, success = false, target = 'account-feedback') {
   el.textContent = message || ''; el.classList.toggle('success', success);
 }
 function setMode(next) {
-  mode = next;
+  mode = next === 'signup' ? 'signup' : 'signin';
+  signupCodeRequested = false;
+  signupEmail = '';
+  const signup = mode === 'signup';
   document.querySelectorAll('[data-account-mode]').forEach(button => button.classList.toggle('active', button.dataset.accountMode === mode));
-  $('account-auth-title').textContent = mode === 'signin' ? 'Sign in' : 'Create your account';
-  $('account-auth-intro').textContent = mode === 'signin' ? 'Use your email address and password to open your SHOP SEY account.' : 'Create an account and keep your favourites, cart and orders together.';
-  $('account-submit').textContent = mode === 'signin' ? 'Sign in' : 'Create account';
-  $('account-password').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  $('account-auth-title').textContent = signup ? 'Create your account' : 'Sign in';
+  $('account-auth-intro').textContent = signup ? 'Create an account to save your cart, addresses and orders.' : 'Welcome back. Enter your details below.';
+  $('account-signup-fields').hidden = !signup;
+  $('account-confirm-password-wrap').hidden = !signup;
+  $('account-verification-wrap').hidden = true;
+  $('account-signin-links').hidden = signup;
+  $('account-signup-links').hidden = !signup;
+  $('account-submit').textContent = signup ? 'Send verification code' : 'Sign in';
+  $('account-password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('account-email').autocomplete = signup ? 'off' : 'username';
+  $('account-reset').hidden = signup;
+  $('account-verification-code').value = '';
+  $('account-resend-code').hidden = true;
   feedback('');
+}
+function showSignupCodeStep() {
+  signupCodeRequested = true;
+  signupEmail = $('account-email').value.trim().toLowerCase();
+  $('account-verification-wrap').hidden = false;
+  $('account-verification-code').focus();
+  $('account-submit').textContent = 'Verify & create account';
+  $('account-resend-code').hidden = false;
+}
+async function postAccountFunction(path, body) {
+  const response = await fetch(`/.netlify/functions/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'We could not complete that request. Please try again.');
+  return result;
+}
+async function validateCustomerSession(user) {
+  const token = await user.getIdToken();
+  const response = await fetch('/.netlify/functions/customer-account', {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || 'This account cannot be used for customer sign-in.');
+    error.status = response.status;
+    throw error;
+  }
+  return result;
 }
 function renderOrders(orders) {
   if (!orders.length) {
@@ -28,7 +72,7 @@ function renderOrders(orders) {
   $('order-history-content').innerHTML = orders.map(order => {
     const items = (order.items || []).map(item => `<div class="account-order-item"><img src="${escapeHTML(item.image || '')}" alt=""><div><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(item.size || 'One size')} · ${escapeHTML(item.colour || 'Standard')} · Qty ${Number(item.quantity || 1)}</small></div><span>${money(Number(item.price || 0) * Number(item.quantity || 1))}</span></div>`).join('');
     const date = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-GH',{day:'numeric',month:'long',year:'numeric'}) : 'Date not available';
-    const query = `?order=${encodeURIComponent(order.orderNumber || '')}&email=${encodeURIComponent(firebase?.auth?.currentUser?.email || '')}`;
+    const query = `?order=${encodeURIComponent(order.orderNumber || '')}&email=${encodeURIComponent(customerAuth?.currentUser?.email || '')}`;
     return `<article class="account-order-card"><div class="account-order-header"><div><small>Order reference</small><strong>${escapeHTML(order.orderNumber || '')}</strong></div><span>${escapeHTML(order.orderStatus || 'Order received')}</span></div><div class="account-order-meta"><span>${date}</span><span>${escapeHTML(order.city || '')}${order.city ? ' · ' : ''}${escapeHTML(order.country || 'Ghana')}</span><strong>${money(order.amountPaid)}</strong></div><div class="account-order-items">${items}</div><div class="account-order-footer"><span>Paid via Paystack</span><a href="track-order.html${query}">Track order <i class="fa-solid fa-arrow-right-long"></i></a></div></article>`;
   }).join('');
 }
@@ -71,7 +115,7 @@ function renderSavedCart() {
 }
 function renderAccountData(data) {
   accountData = data || { profile:{}, addresses:[], savedCart:[], wishlistIds:[] };
-  const user = firebase?.auth?.currentUser;
+  const user = customerAuth?.currentUser;
   const name = [accountData.profile?.firstName, accountData.profile?.lastName].filter(Boolean).join(' ');
   $('customer-welcome-name').textContent = name ? `Hello, ${name}` : 'Welcome to your account';
   $('customer-welcome-email').textContent = user?.email || accountData.email || '';
@@ -84,13 +128,13 @@ function renderAccountData(data) {
   }
   renderAddresses(); renderWishlist(); renderSavedCart();
 }
-function setSignedIn(user) {
+function setSignedIn(user, serverData = null) {
   $('account-auth-card').hidden = true;
   $('account-benefits').hidden = true;
   $('customer-dashboard').hidden = false;
   $('account-layout').classList.add('is-signed-in');
   $('account-signout').hidden = false;
-  renderAccountData(window.SHOPSEY_CUSTOMER_DATA || accountData);
+  renderAccountData(serverData || window.SHOPSEY_CUSTOMER_DATA || accountData);
   loadOrders(user).catch(error => { $('order-history-content').innerHTML = `<p class="account-auth-feedback">${escapeHTML(error.message)}</p>`; });
 }
 function setSignedOut() {
@@ -98,6 +142,7 @@ function setSignedOut() {
   $('account-benefits').hidden = false;
   $('customer-dashboard').hidden = true;
   $('account-layout').classList.remove('is-signed-in');
+  $('account-signout').hidden = true;
   $('order-history-content')?.replaceChildren();
 }
 function showAccountTab(tab) {
@@ -114,54 +159,154 @@ function resetAddressForm() {
   feedback('', false, 'address-feedback');
 }
 
+async function waitForCustomerAuth() {
+  if (window.SHOPSEY_FIREBASE?.customerAuth) {
+    firebase = window.SHOPSEY_FIREBASE;
+    customerAuth = firebase.customerAuth;
+    return customerAuth;
+  }
+  const readyEvent = new Promise(resolve => window.addEventListener('shopsey-firebase-ready', resolve, { once: true }));
+  const waiters = [readyEvent, new Promise(resolve => window.setTimeout(resolve, 8000))];
+  if (window.SHOPSEY_FIREBASE_READY && typeof window.SHOPSEY_FIREBASE_READY.then === 'function') {
+    waiters.push(window.SHOPSEY_FIREBASE_READY.catch(() => null));
+  }
+  await Promise.race(waiters);
+  firebase = window.SHOPSEY_FIREBASE;
+  customerAuth = firebase?.customerAuth || null;
+  if (!customerAuth || !firebase?.authSdk) throw new Error('Customer accounts are temporarily unavailable. Please refresh and try again.');
+  return customerAuth;
+}
+
 async function init() {
   $('year').textContent = new Date().getFullYear();
+  const authReady = waitForCustomerAuth();
   document.querySelectorAll('[data-account-mode]').forEach(button => button.addEventListener('click', () => setMode(button.dataset.accountMode)));
   const requestedMode = new URLSearchParams(location.search).get('mode');
   if (requestedMode === 'signup') setMode('signup');
 
-  if (!firebase?.auth || !firebase?.authSdk) {
-    feedback('Customer accounts are not connected yet. Please contact SHOP SEY or track a guest order.');
+  // Attach the account UI immediately. Do not wait for customer profile sync or a
+  // Firestore request before enabling the sign-in/create-account controls.
+  authReady.then(() => {
+    firebase.authSdk.onAuthStateChanged(customerAuth, async user => {
+      const run = ++authStateVersion;
+      if (!user) { setSignedOut(); return; }
+      feedback('Checking your customer account…');
+      try {
+        const customerData = await validateCustomerSession(user);
+        if (run !== authStateVersion) return;
+        setSignedIn(user, customerData);
+        const token = await user.getIdToken();
+        fetch('/.netlify/functions/account-welcome', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+      } catch (error) {
+        if (run !== authStateVersion) return;
+        if (error.status === 403) {
+          await firebase.authSdk.signOut(customerAuth).catch(() => {});
+          setSignedOut();
+          feedback('This email is reserved for SHOP SEY administration. Please use a customer email address here.');
+        } else {
+          setSignedOut();
+          feedback(error.message || 'We could not verify your account. Please try again.');
+        }
+      }
+    });
+  }).catch(error => {
+    feedback(error.message || 'Customer accounts are temporarily unavailable. Please try again later.');
     $('account-submit').disabled = true;
-  } else {
-    firebase.authSdk.onAuthStateChanged(firebase.auth, user => user ? setSignedIn(user) : setSignedOut());
+  });
+
+  $('account-email').addEventListener('input', () => {
+    if (mode === 'signup' && signupCodeRequested && $('account-email').value.trim().toLowerCase() !== signupEmail) {
+      signupCodeRequested = false;
+      $('account-verification-wrap').hidden = true;
+      $('account-verification-code').value = '';
+      $('account-submit').textContent = 'Send verification code';
+      feedback('Email changed. Send a new verification code to this address.');
+    }
+  });
+
+  async function sendSignupCode(button) {
+    const email = $('account-email').value.trim().toLowerCase();
+    const firstName = $('account-first-name').value.trim();
+    const lastName = $('account-last-name').value.trim();
+    if (!firstName || !lastName) throw new Error('Please enter your first and last name.');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+    if ($('account-password').value.length < 6) throw new Error('Your password must contain at least 6 characters.');
+    if ($('account-password').value !== $('account-password-confirm').value) throw new Error('Your passwords do not match.');
+    button.disabled = true; button.textContent = 'Sending code…';
+    try {
+      const result = await postAccountFunction('customer-signup-code', { email, firstName, lastName });
+      showSignupCodeStep();
+      feedback(result.message || 'A six-digit code has been sent to your email. Enter it below to finish creating your account.', true);
+    } finally { button.disabled = false; button.textContent = signupCodeRequested ? 'Verify & create account' : 'Send verification code'; }
   }
 
   $('account-form').addEventListener('submit', async event => {
     event.preventDefault();
-    if (!firebase?.auth) return feedback('Customer accounts are not connected yet.');
-    const button = $('account-submit'); button.disabled = true; button.textContent = mode === 'signin' ? 'Signing in…' : 'Creating account…';
+    const button = $('account-submit');
+    const email = $('account-email').value.trim().toLowerCase();
+    const password = $('account-password').value;
     try {
-      const email = $('account-email').value.trim().toLowerCase();
-      const password = $('account-password').value;
-      if (mode === 'signin') await firebase.authSdk.signInWithEmailAndPassword(firebase.auth, email, password);
-      else await firebase.authSdk.createUserWithEmailAndPassword(firebase.auth, email, password);
-      const user = firebase.auth.currentUser;
-      if (user) {
-        const token = await user.getIdToken();
-        await fetch('/.netlify/functions/account-welcome', {method:'POST',headers:{Authorization:`Bearer ${token}`}}).catch(() => {});
+      await authReady;
+      if (mode === 'signin') {
+        button.disabled = true; button.textContent = 'Signing in…';
+        await firebase.authSdk.signInWithEmailAndPassword(customerAuth, email, password);
+        // The auth-state listener validates that this is a customer identity, not an admin identity.
+      } else if (!signupCodeRequested) {
+        await sendSignupCode(button);
+        return;
+      } else {
+        if (email !== signupEmail) throw new Error('The email address changed. Please request a new verification code.');
+        const code = $('account-verification-code').value.trim();
+        if (!/^\d{6}$/.test(code)) throw new Error('Enter the six-digit code sent to your email.');
+        if (password !== $('account-password-confirm').value) throw new Error('Your passwords do not match.');
+        button.disabled = true; button.textContent = 'Verifying…';
+        const result = await postAccountFunction('customer-verify-signup', {
+          email, code, password,
+          firstName: $('account-first-name').value.trim(),
+          lastName: $('account-last-name').value.trim()
+        });
+        await firebase.authSdk.signInWithCustomToken(customerAuth, result.customToken);
+        feedback('Your email is verified. Your SHOP SEY account is ready.', true);
       }
-      feedback(mode === 'signin' ? 'You are signed in.' : 'Your account has been created.', true);
     } catch (error) {
       const messages = {
-        'auth/invalid-credential':'The email address or password is incorrect.',
-        'auth/email-already-in-use':'An account already exists with this email. Please sign in.',
-        'auth/weak-password':'Use a password with at least 6 characters.',
-        'auth/invalid-email':'Enter a valid email address.'
+        'auth/invalid-credential': 'The email address or password is incorrect.',
+        'auth/user-not-found': 'No customer account was found with this email. Create an account first.',
+        'auth/wrong-password': 'The email address or password is incorrect.',
+        'auth/weak-password': 'Use a password with at least 6 characters.',
+        'auth/invalid-email': 'Enter a valid email address.',
+        'auth/too-many-requests': 'Too many attempts. Please wait a little and try again.'
       };
-      feedback(messages[error.code] || error.message || 'We could not sign you in. Please try again.');
-    } finally { button.disabled = false; button.textContent = mode === 'signin' ? 'Sign in' : 'Create account'; }
+      feedback(messages[error.code] || error.message || 'We could not complete your request. Please try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = mode === 'signin' ? 'Sign in' : signupCodeRequested ? 'Verify & create account' : 'Send verification code';
+    }
+  });
+
+  $('account-resend-code').addEventListener('click', async () => {
+    const button = $('account-resend-code');
+    const email = $('account-email').value.trim().toLowerCase();
+    if (email !== signupEmail) return feedback('Email changed. Please request a new code.');
+    button.disabled = true; button.textContent = 'Sending…';
+    try {
+      const result = await postAccountFunction('customer-signup-code', {
+        email, firstName: $('account-first-name').value.trim(), lastName: $('account-last-name').value.trim()
+      });
+      feedback(result.message || 'A new code has been sent.', true);
+    } catch (error) { feedback(error.message); }
+    finally { button.disabled = false; button.textContent = 'Send a new code'; }
   });
 
   $('account-reset').addEventListener('click', async () => {
-    if (!firebase?.auth) return feedback('Customer accounts are not connected yet.');
+    try { await authReady; } catch (error) { return feedback(error.message); }
     const email = $('account-email').value.trim().toLowerCase();
-    if (!email) return feedback('Enter your email address first.');
-    try { await firebase.authSdk.sendPasswordResetEmail(firebase.auth, email); feedback('Password reset instructions have been sent to your email.', true); }
+    if (!email) return feedback('Enter your customer account email address first.');
+    try { await firebase.authSdk.sendPasswordResetEmail(customerAuth, email); feedback('Password reset instructions have been sent to your email.', true); }
     catch (error) { feedback(error.message || 'We could not send the reset email.'); }
   });
   $('account-signout').addEventListener('click', async () => {
-    try { await firebase.authSdk.signOut(firebase.auth); feedback('You have signed out.', true); }
+    try { await authReady; await firebase.authSdk.signOut(customerAuth); feedback('You have signed out.', true); }
     catch (error) { feedback(error.message || 'Could not sign out.'); }
   });
 
@@ -220,5 +365,4 @@ async function init() {
   window.addEventListener('shopsey-wishlist-changed', () => renderWishlist());
   window.addEventListener('shopsey-cart-changed', () => renderSavedCart());
 }
-
 document.addEventListener('DOMContentLoaded', init);

@@ -312,7 +312,7 @@
       if (!snapshot.exists()) return null;
       const data = snapshot.data();
       if (data.active === false) return null;
-      return { id: snapshot.id, ...data, video: data.video || data.videoUrl || '' };
+      return window.SHOPSEY_NORMALIZE_PRODUCT ? window.SHOPSEY_NORMALIZE_PRODUCT(snapshot.id, data) : { id: snapshot.id, ...data, video: data.video || data.videoUrl || '' };
     }
     // Local sample products are permitted only when Firebase is genuinely not configured.
     if (window.SHOPSEY_CATALOG_SOURCE === 'local') return window.SHOPSEY?.getProduct(id) || null;
