@@ -10,7 +10,8 @@
       "HEAD"
     ],
     "AllowedHeaders": [
-      "Content-Type"
+      "Content-Type",
+      "Cache-Control"
     ],
     "ExposeHeaders": [
       "ETag"

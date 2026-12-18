@@ -1,19 +1,27 @@
-SHOP SEY R2 UPLOAD DIAGNOSTIC PATCH
+SHOP SEY - R2 SIGNED UPLOAD HEADER FIX
 
-Files included:
-- admin.js: improves upload error handling and clearly separates failure to obtain
-  a signed upload URL from failure to PUT the file to Cloudflare R2.
-- R2_CORS_POLICY.json: ready-to-paste CORS policy for the production domain.
+Why this patch is needed:
+The Netlify R2 upload URL function signed the PutObject request with a
+Cache-Control value, while the browser PUT only sent Content-Type. The bucket
+CORS policy also allowed Content-Type only. Signed headers and browser headers
+must match, and CORS must allow every browser-sent header.
 
-IMPORTANT:
-1. Replace admin.js in the repository root.
-2. Open Cloudflare Dashboard > R2 Object Storage > shopsey-products > Settings > CORS Policy.
-3. Replace the bucket CORS policy with the contents of R2_CORS_POLICY.json and save.
-4. Commit/push admin.js and redeploy Netlify.
-5. Test an image upload from https://shopsey.co/admin.html.
+Files to replace:
+- admin.js
+- netlify/functions/r2-upload-url.mjs
 
-The CORS policy allows both https://shopsey.co and https://www.shopsey.co.
-If you also use a Netlify deploy-preview URL, add that exact origin to AllowedOrigins.
-Do not add wildcards for production.
+Cloudflare change:
+1. Open Cloudflare Dashboard > R2 Object Storage > shopsey-products > Settings.
+2. Replace the bucket CORS policy with R2_CORS_POLICY.json.
+3. Save the policy. Keep any additional exact production/deploy-preview origins
+   that you actively use; do not add wildcards unnecessarily.
 
-No API keys or secret values are included in this patch.
+Then:
+1. Commit/push the two code files and deploy on Netlify.
+2. Test a small JPG upload from https://shopsey.co/admin.html.
+
+The function now returns the exact required upload headers to the browser so
+that the signed request and browser PUT remain in sync.
+
+No API keys, bucket credentials or new Netlify environment variables are
+included or required.

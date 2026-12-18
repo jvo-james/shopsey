@@ -550,14 +550,17 @@ async function uploadImages(files) {
     try {
       response = await fetch(config.uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': file.type },
+        headers: config.uploadHeaders || {
+          'Content-Type': file.type,
+          'Cache-Control': 'public, max-age=31536000, immutable'
+        },
         body: file,
         mode: 'cors',
         credentials: 'omit'
       });
     } catch (error) {
       const detail = error?.message || 'Browser network request failed';
-      throw new Error(`The secure upload link was created, but your browser could not reach Cloudflare R2 for ${file.name}. Check that the R2 bucket CORS policy allows ${location.origin} with PUT and the Content-Type header. Also confirm that R2_ENDPOINT and the signed upload URL use the same Cloudflare account. (${detail})`);
+      throw new Error(`The secure upload link was created, but your browser could not reach Cloudflare R2 for ${file.name}. Check that the R2 bucket CORS policy allows ${location.origin} with PUT, Content-Type and Cache-Control headers. Also confirm that R2_ENDPOINT and the signed upload URL use the same Cloudflare account. (${detail})`);
     }
 
     if (!response.ok) {
