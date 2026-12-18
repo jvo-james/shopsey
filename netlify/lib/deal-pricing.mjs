@@ -1,83 +1,60 @@
-const DEALS = Object.freeze({
-  'Deals 3 for 50': { quantity: 3, price: 50 },
-  'Deals 4 for 100': { quantity: 4, price: 100 },
-  'Deals 3 for 100': { quantity: 3, price: 100 },
-  'Deals 3 for 120': { quantity: 3, price: 120 },
-  'Deals 5 for 100': { quantity: 5, price: 100 },
-  'Deals 2 for 150': { quantity: 2, price: 150 },
-  'Deals 2 for 180': { quantity: 2, price: 180 },
-  'Deals 2 for 250': { quantity: 2, price: 250 },
-  'Deals 2 for 100': { quantity: 2, price: 100 },
-  'Deals 2 for 120': { quantity: 2, price: 120 }
-});
+const money2 = value => Math.round(Number(value || 0) * 100) / 100;
 
-export function getDealTerms(product) {
-  return DEALS[String(product?.category || '').trim()] || null;
-}
+export const DEAL_TIERS = {
+  '3-for-50': { id: '3-for-50', quantity: 3, price: 50, label: '3 for GH₵50' },
+  '4-for-100': { id: '4-for-100', quantity: 4, price: 100, label: '4 for GH₵100' },
+  '3-for-100': { id: '3-for-100', quantity: 3, price: 100, label: '3 for GH₵100' },
+  '3-for-120': { id: '3-for-120', quantity: 3, price: 120, label: '3 for GH₵120' },
+  '5-for-100': { id: '5-for-100', quantity: 5, price: 100, label: '5 for GH₵100' },
+  '2-for-150': { id: '2-for-150', quantity: 2, price: 150, label: '2 for GH₵150' },
+  '2-for-180': { id: '2-for-180', quantity: 2, price: 180, label: '2 for GH₵180' },
+  '2-for-250': { id: '2-for-250', quantity: 2, price: 250, label: '2 for GH₵250' },
+  '2-for-100': { id: '2-for-100', quantity: 2, price: 100, label: '2 for GH₵100' },
+  '2-for-120': { id: '2-for-120', quantity: 2, price: 120, label: '2 for GH₵120' }
+};
 
-export function calculateBundleTotal(product, quantity) {
-  const qty = Math.max(0, Math.floor(Number(quantity || 0)));
-  const unit = Math.max(0, Number(product?.price || 0));
-  if (!qty) return 0;
-  const deal = getDealTerms(product);
-  if (!deal || unit <= 0) return Math.round(unit * qty * 100) / 100;
-  const bundles = Math.floor(qty / deal.quantity);
-  const remainder = qty % deal.quantity;
-  const regular = unit * qty;
-  const offer = bundles * deal.price + remainder * unit;
-  return Math.round(Math.min(regular, offer) * 100) / 100;
-}
-
-/**
- * Price a cart across deal categories, not just individual product IDs. A customer
- * may mix products, colours and sizes in the same deal category to complete a pack.
- * Each complete pack uses the category's advertised price (capped at its regular
- * combined value); leftovers are charged at each item's normal unit price.
- */
-export function allocateCartLineTotals(lines, productById) {
-  const lineCents = lines.map(() => 0);
-  const dealGroups = new Map();
-
-  lines.forEach((line, lineIndex) => {
+export function calculateDealPricing(lines, productById) {
+  const lineTotals = lines.map(line => {
     const product = productById.get(line.id);
-    if (!product) throw new Error('A product in the cart could not be priced.');
-    const quantity = Math.max(1, Math.floor(Number(line.quantity || 1)));
-    const deal = getDealTerms(product);
-    if (!deal) {
-      lineCents[lineIndex] += Math.round(Number(product.price || 0) * quantity * 100);
-      return;
-    }
-    const category = String(product.category || '').trim();
-    if (!dealGroups.has(category)) dealGroups.set(category, { deal, units: [] });
-    const group = dealGroups.get(category);
-    for (let unit = 0; unit < quantity; unit++) {
-      group.units.push({ lineIndex, unitCents: Math.max(0, Math.round(Number(product.price || 0) * 100)) });
-    }
+    return Number(product?.price || 0) * Number(line.quantity || 1);
   });
-
-  const appliedCategories = new Set();
-  for (const [category, group] of dealGroups.entries()) {
-    const { deal, units } = group;
-    const bundleCount = Math.floor(units.length / deal.quantity);
-    for (let offset = 0; offset < bundleCount * deal.quantity; offset += deal.quantity) {
-      const pack = units.slice(offset, offset + deal.quantity);
-      const regularCents = pack.reduce((sum, unit) => sum + unit.unitCents, 0);
-      const packCents = Math.min(regularCents, Math.round(deal.price * 100));
-      let assigned = 0;
-      pack.forEach((unit, index) => {
-        const cents = index === pack.length - 1
-          ? packCents - assigned
-          : regularCents > 0 ? Math.floor(packCents * unit.unitCents / regularCents) : 0;
-        lineCents[unit.lineIndex] += cents;
-        assigned += cents;
-      });
-    }
-    units.slice(bundleCount * deal.quantity).forEach(unit => { lineCents[unit.lineIndex] += unit.unitCents; });
-    if (bundleCount > 0) appliedCategories.add(category);
+  const grouped = new Map();
+  lines.forEach((line, index) => {
+    const product = productById.get(line.id);
+    const deal = DEAL_TIERS[product?.dealId];
+    if (!deal) return;
+    if (!grouped.has(deal.id)) grouped.set(deal.id, { ...deal, rows: [] });
+    grouped.get(deal.id).rows.push({ line, index, price: Number(product.price || 0), quantity: Math.max(0, Number(line.quantity || 1)) });
+  });
+  const summaries = [];
+  for (const group of grouped.values()) {
+    const quantity = group.rows.reduce((sum, row) => sum + row.quantity, 0);
+    const bundles = Math.floor(quantity / group.quantity);
+    let remainingUnits = bundles * group.quantity;
+    const bundleRows = group.rows.map(row => {
+      const bundledQuantity = Math.min(row.quantity, remainingUnits);
+      remainingUnits -= bundledQuantity;
+      return { ...row, bundledQuantity, base: bundledQuantity * row.price };
+    });
+    const retailBundleTotal = bundleRows.reduce((sum, row) => sum + row.base, 0);
+    const dealTotal = money2(bundles * group.price);
+    let allocated = 0;
+    const activeRows = bundleRows.filter(row => row.bundledQuantity > 0);
+    activeRows.forEach((row, index) => {
+      const share = index === activeRows.length - 1
+        ? money2(dealTotal - allocated)
+        : retailBundleTotal > 0 ? money2(dealTotal * row.base / retailBundleTotal) : 0;
+      allocated = money2(allocated + share);
+      const remainder = Math.max(0, row.quantity - row.bundledQuantity) * row.price;
+      lineTotals[row.index] = money2(remainder + share);
+    });
+    const regularGroupTotal = group.rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
+    const remainderTotal = money2(Math.max(0, regularGroupTotal - retailBundleTotal));
+    summaries.push({
+      id: group.id, label: group.label, quantity, required: group.quantity, bundles,
+      retailBundleTotal: money2(retailBundleTotal), dealTotal, remainderTotal,
+      savings: money2(Math.max(0, retailBundleTotal - dealTotal))
+    });
   }
-
-  return {
-    lineTotals: lineCents.map(cents => cents / 100),
-    appliedCategories
-  };
+  return { subtotal: money2(lineTotals.reduce((sum, value) => sum + value, 0)), lineTotals, deals: summaries };
 }
