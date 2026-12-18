@@ -56,8 +56,8 @@ export async function handler(event) {
         addresses: Array.isArray(customer.addresses) ? customer.addresses.slice(0, 20).map(cleanAddress) : [],
         savedCart: cleanCart(customer.savedCart),
         wishlistIds: cleanWishlist(customer.wishlistIds),
-        wholesaleApproved: customer.wholesaleApproved === true,
-        email: user.email || customer.email || ''
+        email: user.email || customer.email || '',
+        role: String(customer.role || customer.accountRole || 'customer').toLowerCase()
       });
     }
 

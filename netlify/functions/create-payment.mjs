@@ -2,7 +2,7 @@ import { db, auth, FieldValue } from '../lib/firebase.mjs';
 import { json, parseBody, text, required, fail, methodNotAllowed } from '../lib/http.mjs';
 import { releaseOrderReservations } from '../lib/order-service.mjs';
 import { adjustInventory, imageForLine } from '../lib/inventory.mjs';
-import { allocateCartLineTotals } from '../lib/deal-pricing.mjs';
+import { calculateDealPricing } from '../lib/deal-pricing.mjs';
 
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
 
@@ -13,12 +13,18 @@ export async function handler(event) {
     if (!process.env.PAYSTACK_SECRET_KEY) return json(503, { error: 'Paystack is not connected yet. Add the Paystack secret key in Netlify.' });
     const body = parseBody(event);
     let authenticatedCustomer = null;
+    let authenticatedRole = 'customer';
     const authorization = event.headers?.authorization || event.headers?.Authorization || '';
     if (authorization.startsWith('Bearer ')) {
       if (!auth) throw Object.assign(new Error('Customer sign-in is not available yet.'), { statusCode: 503 });
       authenticatedCustomer = await auth.verifyIdToken(authorization.slice(7), true);
-      const adminDoc = await db.collection('admins').doc(authenticatedCustomer.uid).get();
+      const [adminDoc, customerDoc] = await Promise.all([
+        db.collection('admins').doc(authenticatedCustomer.uid).get(),
+        db.collection('customers').doc(authenticatedCustomer.uid).get()
+      ]);
       if (adminDoc.exists) throw Object.assign(new Error('Please sign in with a customer account or continue as a guest to checkout.'), { statusCode: 403 });
+      const customerRecord = customerDoc.exists ? customerDoc.data() : {};
+      authenticatedRole = String(customerRecord.role || customerRecord.accountRole || 'customer').toLowerCase();
     }
 
     const customer = {
@@ -50,10 +56,10 @@ export async function handler(event) {
 
     const requestedItems = Array.isArray(body.items) ? body.items : [];
     if (!requestedItems.length || requestedItems.length > 30) throw new Error('Your cart is empty or contains too many different items.');
-    const normalized = requestedItems.map((requested, index) => {
+    const normalized = requestedItems.map(requested => {
       const quantity = Math.floor(Number(requested.quantity || 1));
       if (!Number.isFinite(quantity) || quantity < 1 || quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
-      return { index, id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
+      return { id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
     });
     const linesByProduct = new Map();
     normalized.forEach(line => {
@@ -76,45 +82,37 @@ export async function handler(event) {
       const discountSnap = discountRef ? await tx.get(discountRef) : null;
       const productById = new Map();
       const inventoryUpdates = new Map();
-      const customerRef = customerUid ? db.collection('customers').doc(customerUid) : null;
-      const customerSnap = customerRef ? await tx.get(customerRef) : null;
-      const wholesaleApproved = customerSnap?.exists && customerSnap.data().wholesaleApproved === true;
 
       for (const id of linesByProduct.keys()) {
         const snap = productMap.get(id);
         if (!snap?.exists || snap.data().active === false) throw new Error('One of the items in your cart is no longer available. Refresh the shop and try again.');
         const product = snap.data();
-        const isWholesaleProduct = product.wholesaleOnly === true || product.category === 'Wholesale category';
-        if (isWholesaleProduct && !wholesaleApproved) throw new Error(`${product.name || 'This item'} is reserved for approved wholesale customers. Sign in to an approved wholesale account to order it.`);
+        const wholesaleOnly = product.wholesaleOnly === true || String(product.category || '').toLowerCase().startsWith('wholesale');
+        if (wholesaleOnly && authenticatedRole !== 'wholesale') throw new Error('This collection is reserved for wholesale customers. Sign in with a wholesale account to continue.');
         const availability = product.availability || 'ready';
-        if (availability === 'ready') {
-          if (product.outOfStock === true || ['out-of-stock', 'sold-out', 'unavailable'].includes(String(product.stockStatus || '').toLowerCase())) {
-            throw new Error(`${product.name || 'This item'} is currently out of stock. Please remove it from your cart.`);
-          }
-          inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
-        }
+        if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
         const price = Number(product.price || 0);
         if (!Number.isFinite(price) || price <= 0) throw new Error(`The price for ${product.name} is not set correctly.`);
         productById.set(id, { ...product, availability, price });
       }
 
-      // Deal categories are mix-and-match. The server groups all products in the
-      // same deal category, regardless of product, size or colour, then prices each
-      // complete bundle at the category offer. This is the payment authority.
-      const bundlePricing = allocateCartLineTotals(normalized, productById);
+      const dealPricing = calculateDealPricing(normalized, productById);
       const items = normalized.map((line, index) => {
         const product = productById.get(line.id);
-        const lineTotal = bundlePricing.lineTotals[index] ?? money2(product.price * line.quantity);
+        const variant = (product.variants || []).find(row => String(row.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
+        const variantBreakdown = variant?.isColorSet || variant?.breakdown
+          ? String(variant.breakdown || (variant.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', '))
+          : '';
+        const lineTotal = money2(dealPricing.lineTotals[index] || product.price * line.quantity);
         return {
           id: line.id, name: product.name, category: product.category || '',
-          image: imageForLine(product, line), price: product.price, unitPrice: product.price,
-          lineTotal, dealApplied: bundlePricing.appliedCategories.has(String(product.category || '').trim()), quantity: line.quantity,
-          size: line.size, colour: line.colour, availability: product.availability,
+          image: imageForLine(product, line), price: money2(lineTotal / line.quantity), retailPrice: product.price,
+          lineTotal, dealId: product.dealId || '', quantity: line.quantity,
+          size: line.size, colour: line.colour, variantBreakdown, availability: product.availability,
           delivery: product.delivery || ''
         };
       });
-      // Sum line totals after the server-authoritative mix-and-match bundle pricing.
-      const subtotal = money2(items.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0));
+      const subtotal = money2(dealPricing.subtotal);
       let discount = 0;
       let discountCode = '';
       if (submittedCode) {
@@ -131,7 +129,7 @@ export async function handler(event) {
       const amountDue = money2(subtotal - discount + deliveryFee);
       const amountKobo = Math.round(amountDue * 100);
       const pending = {
-        reference, customer, customerUid, items, subtotal, discount, discountCode, deliveryFee,
+        reference, customer, customerUid, items, subtotal, regularSubtotal: money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee,
         amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
         orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,
         stockReservationsReleased: false, discountReserved: Boolean(discountCode),
