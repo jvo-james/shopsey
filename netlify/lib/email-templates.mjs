@@ -38,6 +38,12 @@ export function orderStatusEmail(order, status, note = '') {
   return { subject: `Your SHOP SEY order update · ${order.orderNumber}`, html: shell('Order update', 'Your order status has changed.', body), text };
 }
 
+
+export function customerSignupCodeEmail({ firstName, code }) {
+  const body = `${p(`Hello ${escapeHtml(firstName || 'there')}, use the code below to verify your email address and finish creating your SHOP SEY account.`)}<div style="margin:26px 0;padding:22px 18px;background:#f8f5f2;text-align:center"><div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#877a72">Your verification code</div><div style="font-family:Arial,sans-serif;font-size:34px;letter-spacing:9px;font-weight:bold;color:#6f1d32;margin-top:10px">${escapeHtml(code)}</div></div>${p('This code expires in 10 minutes. If you did not request a SHOP SEY account, you can ignore this email.')}`;
+  return { subject: `${code} is your SHOP SEY verification code`, html: shell('Email verification', 'Verify your email address.', body), text: `Your SHOP SEY verification code is ${code}. It expires in 10 minutes.` };
+}
+
 export function accountWelcomeEmail(customer) {
   const body = `${p(`Hello ${escapeHtml(customer.firstName || 'there')}, your SHOP SEY account is ready. You can now sign in to view orders placed while using this email address.`)}${p('Guest checkout is always available too. For guest purchases, use the order number and checkout email on the tracking page.')}`;
   return { subject: 'Welcome to SHOP SEY', html: shell('Your account is ready', 'Welcome to SHOP SEY.', body), text: 'Your SHOP SEY account is ready. Sign in to see orders placed with this account.' };
