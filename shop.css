@@ -53,7 +53,11 @@
 .product-card-current-price{color:#5b1a2b;font-weight:650}
 .product-card-price.is-sale .product-card-current-price{color:var(--burgundy)}
 
-.shop-category-links{row-gap:12px;column-gap:19px}
-.shop-category-links a{font-size:11px;line-height:1.5;padding:5px 0;color:#625851}
-.shop-category-links a:hover,.shop-category-links a:focus-visible{color:#6f1d32;border-color:#6f1d32}
-@media(max-width:760px){.shop-category-links{max-height:none;gap:10px 14px}.shop-category-links a{font-size:10px;padding:4px 0}}
+/* Department browser overrides after the original catalogue styles. */
+.shop-main .shop-category-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;padding:0;border:0}
+.shop-main .shop-category-links .shop-department-card{border:1px solid #e9e1db;background:#fff}
+.shop-main .shop-category-links .shop-department-card[open]{grid-column:span 2;border-color:#d8c2b9;box-shadow:0 10px 26px rgba(56,34,25,.055)}
+.shop-main .shop-department-panel a{display:flex;align-items:center;justify-content:space-between;min-height:30px;padding:4px 0;border:0;border-bottom:1px solid #f1ece8;color:#62564f;font-size:10px;letter-spacing:0;text-transform:none}
+.shop-main .shop-department-panel a:hover{color:var(--burgundy)}
+@media(max-width:1160px){.shop-main .shop-category-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.shop-main .shop-category-links{grid-template-columns:1fr}.shop-main .shop-category-links .shop-department-card[open]{grid-column:auto}}

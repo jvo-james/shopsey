@@ -34,7 +34,7 @@
     backdrop.classList.add('is-active');
     document.body.classList.add('no-scroll');
     if (id === 'menu-drawer') document.getElementById('menu-toggle')?.setAttribute('aria-expanded','true');
-    if (id === 'search-drawer') setTimeout(() => document.getElementById('site-search-input')?.focus(), 250);
+    if (id === 'search-drawer') { searchMarkup(document.getElementById('site-search-input')?.value || ''); setTimeout(() => document.getElementById('site-search-input')?.focus(), 180); }
   }
   function closeSurfaces(clearBody = true) {
     allDrawers.forEach(id => {
@@ -185,11 +185,107 @@
     });
   }
 
-  function searchMarkup(query) {
-    const results = getProducts().filter(product => `${product.name} ${product.category} ${product.colours?.join(' ')}`.toLowerCase().includes(query.toLowerCase())).slice(0,5);
+  function normaliseSearchText(value) {
+    return String(value ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9₵ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function productSearchIndex(product) {
+    const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
+    const variantWords = (product.variants || []).flatMap(variant => [
+      variant.name, variant.label, variant.value, variant.colour, variant.color, variant.breakdown,
+      ...(variant.colours || []), ...(variant.colors || []),
+      ...(variant.setColors || []).flatMap(item => [item.name, item.quantity]),
+      ...(variant.sizes || []).map(size => typeof size === 'string' ? size : size.size)
+    ]);
+    return normaliseSearchText([
+      product.name, product.category, product.description, product.shortDescription, product.sku,
+      product.availability, product.statusText, product.delivery, product.brand,
+      ...(product.colours || []), ...(product.colors || []), ...(product.sizes || []),
+      ...(product.tags || []), ...variantWords, deal?.label, ...(deal ? ['cedi', 'cedis', 'ghana cedis', 'ghs'] : [])
+    ].flat().filter(Boolean).join(' '));
+  }
+  function searchWordDistanceAtMostOne(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    if (a === b) return true;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    if (i < a.length || j < b.length) edits++;
+    return edits <= 1;
+  }
+  function searchTokenScore(token, words) {
+    const singular = token.length > 4 && token.endsWith('ies') ? `${token.slice(0, -3)}y`
+      : token.length > 3 && token.endsWith('s') && !token.endsWith('ss') ? token.slice(0, -1) : token;
+    const forms = new Set([token, singular]);
+    if (['colour', 'colours'].includes(token)) forms.add('color');
+    if (['color', 'colors'].includes(token)) forms.add('colour');
+    let best = 0;
+    for (const form of forms) {
+      for (const word of words) {
+        if (word === form) best = Math.max(best, 12);
+        else if (form.length >= 3 && word.includes(form)) best = Math.max(best, 8);
+        else if (word.length >= 4 && form.length >= 4 && form.includes(word)) best = Math.max(best, 5);
+        else if (form.length >= 4 && word.length >= 4 && searchWordDistanceAtMostOne(form, word)) best = Math.max(best, 3);
+      }
+    }
+    return best;
+  }
+  function searchScore(product, rawQuery) {
+    const query = normaliseSearchText(rawQuery);
+    const name = normaliseSearchText(product.name);
+    const category = normaliseSearchText(product.category);
+    const index = productSearchIndex(product);
+    const deal = Boolean(product.dealId);
+    const rawTokens = query.split(' ').filter(Boolean);
+    const tokens = rawTokens.filter(token => !['the', 'a', 'an', 'for', 'with', 'and', 'of', 'in', 'find', 'me', 'please', 'colour', 'colours', 'color', 'colors', 'set', 'sets', 'size', 'sizes'].includes(token));
+    const searchableTokens = tokens.filter(token => !['deal', 'deals'].includes(token));
+    if (!tokens.length) return rawTokens.some(token => ['deal', 'deals'].includes(token)) && deal ? 55 : 0;
+    if (tokens.every(token => ['deal', 'deals'].includes(token))) return deal ? 55 : 0;
+    const words = index.split(' ');
+    const scores = searchableTokens.map(token => searchTokenScore(token, words));
+    if (scores.some(score => score === 0)) return 0;
+    let score = scores.reduce((total, value) => total + value, 0);
+    if (name === query) score += 160;
+    else if (name.startsWith(query)) score += 110;
+    else if (name.includes(query)) score += 82;
+    if (category === query) score += 78;
+    else if (category.includes(query)) score += 52;
+    if (normaliseSearchText(product.sku) === query) score += 130;
+    if (rawTokens.includes('deal') || rawTokens.includes('deals')) score += deal ? 28 : -25;
+    if (deal && query.includes('₵')) score += 12;
+    return score;
+  }
+
+  function searchMarkup(rawQuery = '') {
+    const query = String(rawQuery || '').toLowerCase().trim().replace(/\s+/g, ' ');
+    const discovery = document.getElementById('search-discovery');
+    const resultsShell = document.getElementById('search-results-shell');
     const container = document.getElementById('search-results');
-    if (!container) return;
-    container.innerHTML = results.length ? results.map(product => `<a class="search-result" href="product.html?id=${encodeURIComponent(product.id)}"><img src="${safe(product.images?.[0] || '')}" alt=""><span><strong>${safe(product.name)}</strong><span>${money(product.price)}</span></span></a>`).join('') : (query ? '<p class="search-hint">No pieces found. Try another search.</p>' : '');
+    const count = document.getElementById('search-results-count');
+    const viewAll = document.getElementById('search-view-all');
+    if (!container || !resultsShell || !discovery) return;
+    discovery.hidden = Boolean(query);
+    resultsShell.hidden = !query;
+    if (!query) { container.innerHTML = ''; return; }
+    const ranked = getProducts().map(product => ({ product, score: searchScore(product, query) }))
+      .filter(row => row.score > 0)
+      .sort((a, b) => b.score - a.score || String(a.product.name || '').localeCompare(String(b.product.name || '')));
+    const products = ranked.slice(0, 8).map(row => row.product);
+    if (count) count.textContent = `${ranked.length} ${ranked.length === 1 ? 'piece' : 'pieces'} found for “${rawQuery}”`;
+    if (viewAll) viewAll.href = `shop.html?q=${encodeURIComponent(rawQuery)}`;
+    container.innerHTML = products.length ? products.map(product => {
+      const image = product.images?.[0] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
+      const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
+      return `<a class="search-product" href="product.html?id=${encodeURIComponent(product.id)}">
+        <span class="search-product-image"><img src="${safe(image)}" alt="${safe(product.name)}" loading="lazy">${deal ? `<small>${safe(deal.label)}</small>` : ''}</span>
+        <span class="search-product-copy"><small>${safe(product.category || 'SHOP SEY')}</small><strong>${safe(product.name)}</strong><b>${money(product.price)}</b></span>
+      </a>`;
+    }).join('') : `<div class="search-no-results"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><strong>No pieces found just yet.</strong><p>Try a broader term, another colour or browse a department below.</p><div><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Bags">Bags</a></div></div>`;
   }
 
   function updateAccountHeader(user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, data = window.SHOPSEY_CUSTOMER_DATA || null) {
@@ -225,6 +321,36 @@
     attachAuthListener();
     window.addEventListener('shopsey-firebase-ready', attachAuthListener);
     Promise.resolve(window.SHOPSEY_FIREBASE_READY).then(attachAuthListener).catch(() => updateAccountHeader(null, null));
+  }
+
+
+  function setupMegaMenus() {
+    const menus = [...document.querySelectorAll('.nav-mega-dropdown')];
+    if (!menus.length) return;
+    menus.forEach(menu => {
+      menu.querySelector('summary')?.addEventListener('click', event => {
+        if (!window.matchMedia('(min-width: 1321px) and (hover: hover)').matches) return;
+        event.preventDefault();
+        menus.forEach(other => { if (other !== menu) other.removeAttribute('open'); });
+        menu.setAttribute('open', '');
+      });
+      menu.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'mouse' && window.matchMedia('(min-width: 1321px) and (hover: hover)').matches) {
+          menus.forEach(other => { if (other !== menu) other.removeAttribute('open'); });
+          menu.setAttribute('open', '');
+        }
+      });
+      menu.addEventListener('pointerleave', event => {
+        if (event.pointerType === 'mouse' && !menu.contains(document.activeElement)) menu.removeAttribute('open');
+      });
+      menu.addEventListener('focusin', () => menu.setAttribute('open', ''));
+      menu.addEventListener('focusout', event => {
+        if (!menu.contains(event.relatedTarget)) menu.removeAttribute('open');
+      });
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!event.target.closest('.desktop-nav')) menus.forEach(menu => menu.removeAttribute('open'));
+    });
   }
 
   function setupHeader() {
@@ -266,6 +392,23 @@
       if (query) window.location.href = `shop.html?q=${encodeURIComponent(query)}`;
     });
     document.getElementById('site-search-input')?.addEventListener('input', event => searchMarkup(event.target.value.trim()));
+    window.addEventListener('shopsey-catalog-ready', () => searchMarkup(document.getElementById('site-search-input')?.value || ''));
+    window.addEventListener('shopsey-customer-data', () => searchMarkup(document.getElementById('site-search-input')?.value || ''));
+    document.addEventListener('click', event => {
+      const suggestion = event.target.closest('[data-search-term]');
+      if (!suggestion) return;
+      const input = document.getElementById('site-search-input');
+      if (!input) return;
+      input.value = suggestion.dataset.searchTerm || '';
+      searchMarkup(input.value);
+      input.focus();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        closeSurfaces();
+        document.querySelectorAll('.nav-mega-dropdown[open]').forEach(item => item.removeAttribute('open'));
+      }
+    });
     document.getElementById('modal-close')?.addEventListener('click', closeModal);
     document.getElementById('modal-backdrop')?.addEventListener('click', event => { if (event.target.id === 'modal-backdrop') closeModal(); });
     document.getElementById('byline-trigger')?.addEventListener('click', () => showModal(`<p class="eyebrow">Website design & development</p><h2>JVO_WEB</h2><p>For website enquiries and project details, reach out through either of the contacts below.</p><div class="developer-details"><a href="https://www.snapchat.com/add/jvo_james" target="_blank" rel="noreferrer"><i class="fa-brands fa-snapchat"></i> Snapchat: jvo_james</a><a href="https://wa.me/233594121246" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> WhatsApp: 059 412 1246</a></div>`));
@@ -370,7 +513,7 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupHeader(); setupAccountHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
+    setupHeader(); setupAccountHeader(); setupMegaMenus(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
