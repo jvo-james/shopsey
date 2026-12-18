@@ -1,14 +1,19 @@
-SHOP SEY SNAPCHAT LINK PREVIEW FIX
+SHOP SEY R2 UPLOAD DIAGNOSTIC PATCH
 
-This small patch fixes the missing SHOP SEY link thumbnail on Snapchat and adds the SHOP SEY favicon across the site.
+Files included:
+- admin.js: improves upload error handling and clearly separates failure to obtain
+  a signed upload URL from failure to PUT the file to Cloudflare R2.
+- R2_CORS_POLICY.json: ready-to-paste CORS policy for the production domain.
 
-Files in this patch are intended to be extracted into your existing website repository root. Merge the included images/ folder into your existing images/ folder; do not remove product images.
+IMPORTANT:
+1. Replace admin.js in the repository root.
+2. Open Cloudflare Dashboard > R2 Object Storage > shopsey-products > Settings > CORS Policy.
+3. Replace the bucket CORS policy with the contents of R2_CORS_POLICY.json and save.
+4. Commit/push admin.js and redeploy Netlify.
+5. Test an image upload from https://shopsey.co/admin.html.
 
-The public preview artwork is served from:
-https://shopsey.co/images/shopsey-social.jpg
+The CORS policy allows both https://shopsey.co and https://www.shopsey.co.
+If you also use a Netlify deploy-preview URL, add that exact origin to AllowedOrigins.
+Do not add wildcards for production.
 
-The HTML head includes absolute Open Graph and X/Twitter metadata on public pages. The image is 1200x630 JPEG. The metadata is static HTML so Snapchat's preview bot does not need to run JavaScript.
-
-After deployment, test by sharing https://shopsey.co/ in a new Snapchat chat. Snap says URL previews use og:title and og:image and cache each URL for 30 minutes. A previously shared raw URL may show its old preview until the cache expires.
-
-No API keys, Firebase rules, Paystack, Resend, Cloudflare R2 credentials or store data are changed.
+No API keys or secret values are included in this patch.

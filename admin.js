@@ -516,14 +516,58 @@ function closeProductModal() { $('product-modal-backdrop').classList.remove('act
 async function uploadImages(files) {
   const uploads = [];
   const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
+
   for (const file of files) {
-    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
-    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: image must be 12 MB or smaller.`);
-    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
-    const response = await fetch(config.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-    if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
+    if (!allowedTypes.has(file.type)) {
+      throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      throw new Error(`${file.name}: image must be 12 MB or smaller.`);
+    }
+
+    // Step 1: ask Netlify for a short-lived, signed R2 upload URL.
+    let config;
+    try {
+      config = await api('r2-upload-url', {
+        fileName: file.name,
+        contentType: file.type,
+        size: file.size
+      });
+    } catch (error) {
+      const detail = error?.message || 'Unknown network error';
+      if (error instanceof TypeError && /fetch/i.test(detail)) {
+        throw new Error(`Could not contact SHOP SEY's secure upload service. The Netlify function r2-upload-url did not respond. Check the latest Netlify deploy and function logs. (${detail})`);
+      }
+      throw new Error(`Could not create a secure upload link for ${file.name}. ${detail}`);
+    }
+
+    if (!config?.uploadUrl || !config?.publicUrl || !config?.key) {
+      throw new Error('SHOP SEY received an incomplete upload response from Netlify. Check the r2-upload-url function and R2 environment variables.');
+    }
+
+    // Step 2: send the file directly to R2 using the signed URL.
+    let response;
+    try {
+      response = await fetch(config.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+        mode: 'cors',
+        credentials: 'omit'
+      });
+    } catch (error) {
+      const detail = error?.message || 'Browser network request failed';
+      throw new Error(`The secure upload link was created, but your browser could not reach Cloudflare R2 for ${file.name}. Check that the R2 bucket CORS policy allows ${location.origin} with PUT and the Content-Type header. Also confirm that R2_ENDPOINT and the signed upload URL use the same Cloudflare account. (${detail})`);
+    }
+
+    if (!response.ok) {
+      const responseText = (await response.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 260);
+      throw new Error(`Cloudflare R2 rejected ${file.name} (HTTP ${response.status}). ${responseText || 'Check the signed URL, bucket permissions and R2 credentials.'}`);
+    }
+
     uploads.push({ url: config.publicUrl, key: config.key, name: file.name });
   }
+
   return uploads;
 }
 async function deleteRemovedR2Images(savedProduct) {
