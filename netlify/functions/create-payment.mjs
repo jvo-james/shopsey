@@ -2,6 +2,7 @@ import { db, auth, FieldValue } from '../lib/firebase.mjs';
 import { json, parseBody, text, required, fail, methodNotAllowed } from '../lib/http.mjs';
 import { releaseOrderReservations } from '../lib/order-service.mjs';
 import { adjustInventory, imageForLine } from '../lib/inventory.mjs';
+import { allocateCartLineTotals } from '../lib/deal-pricing.mjs';
 
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
 
@@ -49,10 +50,10 @@ export async function handler(event) {
 
     const requestedItems = Array.isArray(body.items) ? body.items : [];
     if (!requestedItems.length || requestedItems.length > 30) throw new Error('Your cart is empty or contains too many different items.');
-    const normalized = requestedItems.map(requested => {
+    const normalized = requestedItems.map((requested, index) => {
       const quantity = Math.floor(Number(requested.quantity || 1));
       if (!Number.isFinite(quantity) || quantity < 1 || quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
-      return { id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
+      return { index, id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
     });
     const linesByProduct = new Map();
     normalized.forEach(line => {
@@ -75,28 +76,45 @@ export async function handler(event) {
       const discountSnap = discountRef ? await tx.get(discountRef) : null;
       const productById = new Map();
       const inventoryUpdates = new Map();
+      const customerRef = customerUid ? db.collection('customers').doc(customerUid) : null;
+      const customerSnap = customerRef ? await tx.get(customerRef) : null;
+      const wholesaleApproved = customerSnap?.exists && customerSnap.data().wholesaleApproved === true;
 
       for (const id of linesByProduct.keys()) {
         const snap = productMap.get(id);
         if (!snap?.exists || snap.data().active === false) throw new Error('One of the items in your cart is no longer available. Refresh the shop and try again.');
         const product = snap.data();
+        const isWholesaleProduct = product.wholesaleOnly === true || product.category === 'Wholesale category';
+        if (isWholesaleProduct && !wholesaleApproved) throw new Error(`${product.name || 'This item'} is reserved for approved wholesale customers. Sign in to an approved wholesale account to order it.`);
         const availability = product.availability || 'ready';
-        if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
+        if (availability === 'ready') {
+          if (product.outOfStock === true || ['out-of-stock', 'sold-out', 'unavailable'].includes(String(product.stockStatus || '').toLowerCase())) {
+            throw new Error(`${product.name || 'This item'} is currently out of stock. Please remove it from your cart.`);
+          }
+          inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
+        }
         const price = Number(product.price || 0);
         if (!Number.isFinite(price) || price <= 0) throw new Error(`The price for ${product.name} is not set correctly.`);
         productById.set(id, { ...product, availability, price });
       }
 
-      const items = normalized.map(line => {
+      // Deal categories are mix-and-match. The server groups all products in the
+      // same deal category, regardless of product, size or colour, then prices each
+      // complete bundle at the category offer. This is the payment authority.
+      const bundlePricing = allocateCartLineTotals(normalized, productById);
+      const items = normalized.map((line, index) => {
         const product = productById.get(line.id);
+        const lineTotal = bundlePricing.lineTotals[index] ?? money2(product.price * line.quantity);
         return {
           id: line.id, name: product.name, category: product.category || '',
-          image: imageForLine(product, line), price: product.price, quantity: line.quantity,
+          image: imageForLine(product, line), price: product.price, unitPrice: product.price,
+          lineTotal, dealApplied: bundlePricing.appliedCategories.has(String(product.category || '').trim()), quantity: line.quantity,
           size: line.size, colour: line.colour, availability: product.availability,
           delivery: product.delivery || ''
         };
       });
-      const subtotal = money2(items.reduce((sum, item) => sum + item.price * item.quantity, 0));
+      // Sum line totals after the server-authoritative mix-and-match bundle pricing.
+      const subtotal = money2(items.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0));
       let discount = 0;
       let discountCode = '';
       if (submittedCode) {
