@@ -129,6 +129,7 @@ function renderAccountData(data) {
   renderAddresses(); renderWishlist(); renderSavedCart();
 }
 function setSignedIn(user, serverData = null) {
+  $('account-session-loading').hidden = true;
   $('account-auth-card').hidden = true;
   $('account-benefits').hidden = true;
   $('customer-dashboard').hidden = false;
@@ -138,6 +139,7 @@ function setSignedIn(user, serverData = null) {
   loadOrders(user).catch(error => { $('order-history-content').innerHTML = `<p class="account-auth-feedback">${escapeHTML(error.message)}</p>`; });
 }
 function setSignedOut() {
+  $('account-session-loading').hidden = true;
   $('account-auth-card').hidden = false;
   $('account-benefits').hidden = false;
   $('customer-dashboard').hidden = true;
@@ -190,7 +192,10 @@ async function init() {
     firebase.authSdk.onAuthStateChanged(customerAuth, async user => {
       const run = ++authStateVersion;
       if (!user) { setSignedOut(); return; }
-      feedback('Checking your customer account…');
+      $('account-auth-card').hidden = true;
+      $('account-benefits').hidden = true;
+      $('customer-dashboard').hidden = true;
+      $('account-session-loading').hidden = false;
       try {
         const customerData = await validateCustomerSession(user);
         if (run !== authStateVersion) return;
@@ -210,6 +215,9 @@ async function init() {
       }
     });
   }).catch(error => {
+    $('account-session-loading').hidden = true;
+    $('account-auth-card').hidden = false;
+    $('account-benefits').hidden = false;
     feedback(error.message || 'Customer accounts are temporarily unavailable. Please try again later.');
     $('account-submit').disabled = true;
   });

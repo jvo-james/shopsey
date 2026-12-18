@@ -14,9 +14,7 @@
   const getProducts = () => {
     const overrides = readStore(OVERRIDES_KEY, {});
     const custom = readStore(CUSTOM_KEY, []);
-    const merged = [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
-    const wholesaleAccess = window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true;
-    return merged.filter(product => !(product.wholesaleOnly === true || product.category === 'Wholesale category') || wholesaleAccess);
+    return [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
   };
   const getProduct = id => getProducts().find(product => product.id === id);
   const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
@@ -80,9 +78,10 @@
     const availability = fullProductSoldOut ? 'Out of stock' : product.availability === 'ready' ? 'Readily available' : product.availability === 'handmade' ? 'Custom made' : 'China order';
     const availabilityClass = availability === 'Out of stock' ? 'availability-out' : product.availability === 'ready' ? 'availability-ready' : product.availability === 'handmade' ? 'availability-custom' : 'availability-china';
     const saved = getWishlist().includes(product.id);
+    const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
     return `<article class="product-card" data-product-id="${safe(product.id)}">
-      <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span></a>
-      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p>${window.SHOPSEY_TAXONOMY?.getDealTerms(product) ? `<p class="product-card-deal"><i class="fa-solid fa-tags"></i> ${window.SHOPSEY_TAXONOMY.getDealTerms(product).quantity} for ${money(window.SHOPSEY_TAXONOMY.getDealTerms(product).price)}</p>` : ''}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
+      <a class="product-card-image" href="product.html?id=${encodeURIComponent(product.id)}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span>${deal ? `<span class="product-card-deal"><i class="fa-solid fa-tag"></i>${safe(deal.label)}</span>` : ''}</a>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="product.html?id=${encodeURIComponent(product.id)}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${product.colours?.length ? ` · ${safe(product.colours.join(', '))}` : ''}</p><div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
     </article>`;
   }
 
@@ -92,23 +91,52 @@
     document.querySelectorAll('#drawer-bag-count').forEach(node => node.textContent = `(${count})`);
   }
 
+  function calculateCartDeals(cart) {
+    return typeof window.SHOPSEY_CALCULATE_DEALS === 'function'
+      ? window.SHOPSEY_CALCULATE_DEALS(cart, getProduct)
+      : { subtotal: cart.reduce((sum, line) => sum + Number(getProduct(line.id)?.price || 0) * Number(line.quantity || 1), 0), lineTotals: cart.map(line => Number(getProduct(line.id)?.price || 0) * Number(line.quantity || 1)), deals: [] };
+  }
+
+  function renderCartDealProgress(deals) {
+    return deals.filter(deal => deal.quantity > 0).map(deal => {
+      const pending = deal.quantity % deal.required;
+      const complete = deal.bundles > 0 && pending === 0;
+      const statusText = complete
+        ? `${deal.label} deal applied. You saved ${money(deal.savings)}.`
+        : deal.bundles > 0
+          ? `${deal.bundles} ${deal.bundles === 1 ? 'bundle' : 'bundles'} of ${deal.label} applied. Add ${deal.remaining} more ${deal.remaining === 1 ? 'item' : 'items'} for the next bundle.`
+          : `Add ${deal.remaining} more ${deal.remaining === 1 ? 'item' : 'items'} for ${deal.label}.${deal.potentialSavings > 0 ? ` Save ${money(deal.potentialSavings)} when you complete it.` : ''}`;
+      const priceCompare = deal.bundles > 0
+        ? `<div class="cart-deal-price-compare"><span>Bundle total</span><s>${money(deal.retailBundleTotal)}</s><strong>${money(deal.dealTotal)}</strong></div>`
+        : '';
+      return `<section class="cart-deal-progress ${deal.bundles > 0 ? 'is-applied' : ''}"><div class="cart-deal-progress-top"><span class="cart-deal-icon"><i class="fa-solid ${deal.bundles > 0 ? 'fa-circle-check' : 'fa-tag'}"></i></span><div><strong>${safe(statusText)}</strong><a href="shop.html?deal=${encodeURIComponent(deal.id)}">View eligible items</a></div></div>${priceCompare}<div class="cart-deal-track"><span style="width:${Math.max(0, Math.min(100, deal.progress))}%"></span></div><div class="cart-deal-progress-foot"><span>${pending || (deal.bundles ? 0 : deal.quantity)} of ${deal.required} pieces towards next bundle</span><span>${deal.label}</span></div></section>`;
+    }).join('');
+  }
+
   function renderCartDrawer() {
     const container = document.getElementById('cart-drawer-items');
     if (!container) return;
     const cart = getCart();
+    const pricing = calculateCartDeals(cart);
     if (!cart.length) {
       container.innerHTML = `<div class="cart-empty"><i class="fa-solid fa-cart-shopping"></i><h3>Your cart is empty</h3><p>Take a look through the latest pieces.</p><a class="button button-dark" href="shop.html">Explore the collection</a></div>`;
     } else {
-      const pricing = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, getProduct) || { lineTotals: cart.map(line => (getProduct(line.id)?.price || 0) * line.quantity), subtotal: cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0) };
-      container.innerHTML = cart.map((line, lineIndex) => {
+      const progress = renderCartDealProgress(pricing.deals);
+      const lines = cart.map((line, index) => {
         const product = getProduct(line.id);
         if (!product) return '';
-        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${money(pricing.lineTotals[lineIndex] ?? product.price * line.quantity)}</div></div>`;
+        const retailTotal = Number(product.price || 0) * Number(line.quantity || 1);
+        const lineTotal = Number(pricing.lineTotals[index] ?? retailTotal);
+        const variant = (product.variants || []).find(item => String(item.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
+        const packBreakdown = variant?.isColorSet || variant?.breakdown
+          ? String(variant.breakdown || (variant.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', '))
+          : '';
+        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p>${packBreakdown ? `<p class="cart-line-variant">Variant: ${safe(line.colour)}: ${safe(packBreakdown)}</p>` : ''}<p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
       }).join('');
+      container.innerHTML = `${progress}${lines}`;
     }
-    const subtotal = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, getProduct).subtotal ?? cart.reduce((sum, line) => sum + ((getProduct(line.id)?.price || 0) * line.quantity), 0);
     const subtotalNode = document.getElementById('drawer-subtotal');
-    if (subtotalNode) subtotalNode.textContent = money(subtotal);
+    if (subtotalNode) subtotalNode.textContent = money(pricing.subtotal);
     const checkout = document.getElementById('drawer-checkout');
     if (checkout) { checkout.style.opacity = cart.length ? '1' : '.45'; checkout.setAttribute('aria-disabled', cart.length ? 'false' : 'true'); checkout.style.pointerEvents = cart.length ? 'auto' : 'none'; }
     updateBagCount();
@@ -162,6 +190,41 @@
     const container = document.getElementById('search-results');
     if (!container) return;
     container.innerHTML = results.length ? results.map(product => `<a class="search-result" href="product.html?id=${encodeURIComponent(product.id)}"><img src="${safe(product.images?.[0] || '')}" alt=""><span><strong>${safe(product.name)}</strong><span>${money(product.price)}</span></span></a>`).join('') : (query ? '<p class="search-hint">No pieces found. Try another search.</p>' : '');
+  }
+
+  function updateAccountHeader(user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, data = window.SHOPSEY_CUSTOMER_DATA || null) {
+    const trigger = document.getElementById('header-account-trigger');
+    const name = document.getElementById('header-account-name');
+    const signedIn = Boolean(user);
+    const firstName = String(data?.profile?.firstName || user?.displayName?.trim().split(/\s+/)[0] || '').trim();
+    if (name) {
+      name.textContent = firstName;
+      name.hidden = !signedIn || !firstName;
+    }
+    if (trigger) trigger.setAttribute('aria-label', signedIn ? (firstName ? `My account, ${firstName}` : 'My account') : 'Sign in to your account');
+    const activeRole = window.SHOPSEY_CATALOG_ACCESS || data?.role || 'customer';
+    const wholesale = signedIn && String(activeRole).toLowerCase() === 'wholesale';
+    document.querySelectorAll('[data-wholesale-nav]').forEach(node => { node.hidden = !wholesale; });
+  }
+
+  function setupAccountHeader() {
+    const current = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null;
+    updateAccountHeader(current, window.SHOPSEY_CUSTOMER_DATA || null);
+    window.addEventListener('shopsey-customer-data', event => {
+      updateAccountHeader(window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, event.detail || null);
+    });
+    window.addEventListener('shopsey-catalog-ready', () => {
+      updateAccountHeader(window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, window.SHOPSEY_CUSTOMER_DATA || null);
+    });
+    const attachAuthListener = () => {
+      const firebase = window.SHOPSEY_FIREBASE;
+      if (!firebase?.customerAuth || !firebase?.authSdk || setupAccountHeader.authAttached) return;
+      setupAccountHeader.authAttached = true;
+      firebase.authSdk.onAuthStateChanged(firebase.customerAuth, user => updateAccountHeader(user, window.SHOPSEY_CUSTOMER_DATA || null));
+    };
+    attachAuthListener();
+    window.addEventListener('shopsey-firebase-ready', attachAuthListener);
+    Promise.resolve(window.SHOPSEY_FIREBASE_READY).then(attachAuthListener).catch(() => updateAccountHeader(null, null));
   }
 
   function setupHeader() {
@@ -241,26 +304,26 @@
 
   function setupAccountInvitation() {
     if (!document.body.classList.contains('home-page')) return;
-    const key = 'shopsey_account_invitation_seen_v3';
-    try { if (localStorage.getItem(key) === '1') return; } catch { return; }
-    window.setTimeout(async () => {
-      // Wait until Firebase has restored the persisted session. This prevents signed-in
-      // customers seeing the invitation while auth is still initialising.
+    const key = 'shopsey_account_invitation_seen_v4';
+    const legacyKey = 'shopsey_account_invitation_seen_v3';
+    try {
+      if (localStorage.getItem(key) === '1' || localStorage.getItem(legacyKey) === '1') return;
+    } catch { return; }
+    (async () => {
+      // The catalogue loader resolves only after Firebase has restored the saved session.
+      try { await Promise.race([Promise.resolve(window.SHOPSEY_FIREBASE_READY), new Promise(resolve => setTimeout(resolve, 12000))]); } catch {}
+      const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null;
       try {
-        await Promise.race([
-          Promise.resolve(window.SHOPSEY_FIREBASE_READY),
-          new Promise(resolve => window.setTimeout(resolve, 5000))
-        ]);
-      } catch {}
-      if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
-      try {
-        if (localStorage.getItem(key) === '1') return;
-        // Set the one-time flag before showing so a refresh cannot reopen the invitation.
+        if (localStorage.getItem(key) === '1' || localStorage.getItem(legacyKey) === '1') return;
+        // Record both signed-in and signed-out first visits so the invitation never returns later.
         localStorage.setItem(key, '1');
       } catch { return; }
-      showModal(`<div class="account-invite-modal"><p class="eyebrow">A little more SHOP SEY</p><h2>Make room for your favourites.</h2><p>Create an account to keep your cart and wishlist with you, save delivery addresses, see your order history and track purchases from one place.</p><ul><li><i class="fa-solid fa-bag-shopping"></i> Pick up your saved cart on another device</li><li><i class="fa-regular fa-heart"></i> Keep your favourite pieces together</li><li><i class="fa-solid fa-location-dot"></i> Save addresses for a quicker checkout</li><li><i class="fa-solid fa-truck-fast"></i> Follow your orders and delivery updates</li><li><i class="fa-solid fa-tag"></i> Hear about member offers when available</li></ul><a class="button button-dark button-full" href="account.html?mode=signup">Create your account</a><a class="account-invite-signin" href="account.html?mode=signin">I already have an account</a><button class="account-invite-later" type="button" data-dismiss-account-invite>Maybe later</button></div>`);
+      if (user) return;
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
+      showModal(`<div class="account-invite-modal"><div class="account-invite-art"><span class="account-invite-monogram">S</span><span class="account-invite-orbit"></span><span class="account-invite-label">THE SHOP SEY EDIT</span></div><div class="account-invite-copy"><p class="eyebrow">A little more SHOP SEY</p><h2>Your favourites,<br><em>all in one place.</em></h2><p class="account-invite-lead">Make your next visit feel like yours. Save the pieces you love and keep your shopping details close.</p><div class="account-invite-benefits"><div><i class="fa-regular fa-heart"></i><span><strong>Keep your favourites</strong><small>Your wishlist, ready whenever you are.</small></span></div><div><i class="fa-solid fa-bag-shopping"></i><span><strong>Pick up where you left off</strong><small>Your cart stays with your account.</small></span></div><div><i class="fa-solid fa-truck-fast"></i><span><strong>Follow every order</strong><small>Delivery updates in one place.</small></span></div></div><a class="button button-dark button-full" href="account.html?mode=signup">Create your account <i class="fa-solid fa-arrow-right"></i></a><div class="account-invite-bottom"><a href="account.html?mode=signin">Already have an account? Sign in</a><button type="button" data-dismiss-account-invite>Maybe later</button></div></div></div>`);
       document.querySelector('[data-dismiss-account-invite]')?.addEventListener('click', closeModal, { once: true });
-    }, 8500);
+    })();
   }
 
   function setupHomeArrivalsCarousel(container) {
@@ -294,25 +357,6 @@
     start();
   }
 
-  function renderHomeTaxonomy() {
-    const taxonomy = window.SHOPSEY_TAXONOMY;
-    if (!taxonomy) return;
-    const dealHost = document.getElementById('home-deal-categories');
-    if (dealHost) dealHost.innerHTML = Object.entries(taxonomy.dealCategories).map(([name, deal]) => `<a class="home-deal-link" href="shop.html?category=${encodeURIComponent(name)}"><span>${safe(name)}</span><strong>${money(deal.price)}</strong></a>`).join('');
-    const moreHost = document.getElementById('home-more-categories');
-    if (moreHost) {
-      const excluded = new Set(['Tops','Dresses','Pants','Shoes','Bags','Essentials', ...Object.keys(taxonomy.dealCategories)]);
-      const categories = taxonomy.categories.filter(name => !excluded.has(name) && (name !== 'Wholesale category' || window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true));
-      moreHost.innerHTML = categories.map(name => `<a href="shop.html?category=${encodeURIComponent(name)}">${safe(name)}</a>`).join('');
-    }
-    const mobileHost = document.getElementById('mobile-extra-categories');
-    if (mobileHost) {
-      const core = new Set(['Tops','Dresses','Pants','Shoes','Bags','Essentials']);
-      const categories = taxonomy.categories.filter(name => !core.has(name) && (name !== 'Wholesale category' || window.SHOPSEY_CATALOG_WHOLESALE_ACCESS === true || window.SHOPSEY_CUSTOMER_DATA?.wholesaleApproved === true));
-      mobileHost.innerHTML = categories.map(name => `<a href="shop.html?category=${encodeURIComponent(name)}">${safe(name)}</a>`).join('');
-    }
-  }
-
   function renderHomeProducts() {
     const all = getProducts();
     const container = document.getElementById('home-products');
@@ -322,14 +366,13 @@
   }
 
   window.addEventListener('shopsey-catalog-ready', () => {
-    renderHomeProducts(); renderHomeTaxonomy();
+    renderHomeProducts();
   });
-  window.addEventListener('shopsey-customer-data', () => { renderHomeProducts(); renderHomeTaxonomy(); });
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); renderHomeTaxonomy(); setupAccountInvitation();
+    setupHeader(); setupAccountHeader(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
-  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, renderHomeTaxonomy, updateCartUI, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
+  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, updateCartUI, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
 })();

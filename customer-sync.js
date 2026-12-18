@@ -32,8 +32,8 @@ function normalizeData(data = {}) {
     addresses: Array.isArray(data.addresses) ? data.addresses : [],
     savedCart: Array.isArray(data.savedCart) ? data.savedCart : [],
     wishlistIds: Array.isArray(data.wishlistIds) ? data.wishlistIds : [],
-    wholesaleApproved: data.wholesaleApproved === true,
-    email: data.email || currentUser?.email || ''
+    email: data.email || currentUser?.email || '',
+    role: String(data.role || 'customer').toLowerCase()
   };
 }
 function cacheKey(uid) { return `${CACHE_PREFIX}${uid}`; }

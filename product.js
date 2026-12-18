@@ -136,14 +136,30 @@
       : item);
     const usableSizes = rawSizes.length ? rawSizes : [{ size: 'One size', stock: Number(currentProduct.stock || 0) }];
     if (!usableSizes.some(item => String(item.size) === String(selectedSize))) selectedSize = usableSizes[0].size;
+    const sizeNote = value => {
+      const match = String(value || '').match(/^Free\s*\(\s*(\d+)\s*-\s*(\d+)\s*\)$/i);
+      return match ? `Stretch fit designed to comfortably fit UK sizes ${match[1]} to ${match[2]}.` : '';
+    };
     const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && (currentProduct.outOfStock || Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0) ? 'data-unavailable-size="true" disabled aria-disabled="true"' : ''}>${safe(item.size)}</button>`).join('');
-    const colours = variants.map((item, index) => `<button type="button" data-colour-option="${safe(item.name)}" class="${String(item.name).toLowerCase() === String(selectedColour).toLowerCase() ? 'active' : ''}" aria-label="${safe(item.name)}"><span style="--swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span></button>`).join('');
-    const composition = String(variant?.composition || '').trim();
-    $('product-options').innerHTML = `<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div></div>${variants.length ? `<div class="product-option"><div class="option-heading"><span>Colour / set</span><span id="selected-colour-label">${safe(selectedColour)}</span></div><div class="colour-options">${colours}</div>${composition ? `<p class="product-colour-composition"><span>Set includes</span>${safe(composition)}</p>` : ''}</div>` : ''}`;
+    const colours = variants.map(item => {
+      const isSet = Boolean(item.isColorSet || item.colorSetId || item.breakdown || (Array.isArray(item.setColors) && item.setColors.length > 0));
+      const active = String(item.name).toLowerCase() === String(selectedColour).toLowerCase();
+      if (!isSet) return `<button type="button" data-colour-option="${safe(item.name)}" class="${active ? 'active' : ''}" aria-label="${safe(item.name)}"><span style="--swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span></button>`;
+      const setColors = Array.isArray(item.setColors) ? item.setColors : [];
+      const pieceCount = setColors.reduce((sum, colour) => sum + Number(colour.quantity || 1), 0) || Number(item.pieceCount || 0);
+      const dots = setColors.flatMap(colour => Array.from({ length: Math.max(1, Number(colour.quantity || 1)) }, () => colour)).slice(0, 6).map(colour => `<i style="--set-swatch:${safe(window.SHOPSEY_COLOR_HEX?.[colour.name] || swatches[colour.name] || '#b4aaa0')}"></i>`).join('');
+      return `<button type="button" data-colour-option="${safe(item.name)}" class="color-set-option ${active ? 'active' : ''}" aria-label="Choose ${safe(item.name)}"><span class="color-set-dots">${dots}</span><span class="color-set-copy"><strong>${safe(item.name)}</strong><small>${pieceCount ? `${pieceCount} piece set` : 'Complete colour set'}</small></span><i class="fa-solid fa-check color-set-check" aria-hidden="true"></i></button>`;
+    }).join('');
+    const isSelectedSet = Boolean(variant?.isColorSet || variant?.colorSetId || variant?.breakdown || (Array.isArray(variant?.setColors) && variant.setColors.length > 0));
+    const setBreakdown = variant?.breakdown || (variant?.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', ');
+    const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === currentProduct.dealId);
+    $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></div>${variants.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${safe(selectedColour)}</span></div><div class="${variants.some(item => item.isColorSet || item.colorSetId || item.breakdown || (Array.isArray(item.setColors) && item.setColors.length > 0)) ? 'colour-choice-list' : 'colour-options'}">${colours}</div>${isSelectedSet ? `<div class="color-set-breakdown"><span class="color-set-breakdown-icon"><i class="fa-solid fa-box-open"></i></span><p><strong>Pack breakdown</strong><span>${safe(setBreakdown || 'This colour option is sold as a complete set.')}</span><small>Sold as a complete set. Individual colours cannot be selected.</small></p></div>` : ''}</div>` : ''}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
       if (button.dataset.unavailableSize === 'true' && currentProduct.availability === 'ready') return;
       selectedSize = button.dataset.sizeOption; quantity = 1;
       document.querySelectorAll('[data-size-option]').forEach(item => item.classList.toggle('active', item === button));
+      const note = $('size-fit-note');
+      if (note) { note.textContent = sizeNote(selectedSize); note.hidden = !note.textContent; }
       updateBuyControls();
     }));
     document.querySelectorAll('[data-colour-option]').forEach(button => button.addEventListener('click', () => {
@@ -169,7 +185,7 @@
     quantity = 1;
     const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : entireProductSoldOut() ? 'Out of stock' : 'Readily available';
     const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : entireProductSoldOut() ? 'fa-circle-exclamation' : 'fa-box-open';
-    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p>${window.SHOPSEY_TAXONOMY?.getDealTerms(currentProduct) ? `<p class="product-bundle-offer"><i class="fa-solid fa-tags" aria-hidden="true"></i><span>Mix and match ${window.SHOPSEY_TAXONOMY.getDealTerms(currentProduct).quantity} from this collection for <strong>${window.SHOPSEY_TAXONOMY.money(window.SHOPSEY_TAXONOMY.getDealTerms(currentProduct).price)}</strong></span></p>` : ''}<p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><aside class="product-sold-out-panel" id="product-sold-out-panel" hidden aria-live="polite"></aside><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
+    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><aside class="product-sold-out-panel" id="product-sold-out-panel" hidden aria-live="polite"></aside><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
     renderGallery(); renderOptionControls(); updateBuyControls();
     $('product-stock-text').textContent = `${stockText()}. ${currentProduct.delivery || ''}`;
     $('quantity-down').addEventListener('click', () => { quantity = Math.max(1, quantity - 1); updateBuyControls(); });
@@ -306,18 +322,9 @@
     });
   }
   async function fetchExactProduct(id) {
-    const firebase = window.SHOPSEY_FIREBASE;
-    const firestore = firebase?.firestore;
-    if (firebase?.db && firestore?.doc && firestore?.getDoc) {
-      const snapshot = await firestore.getDoc(firestore.doc(firebase.db, 'products', id));
-      if (!snapshot.exists()) return null;
-      const data = snapshot.data();
-      if (data.active === false) return null;
-      return window.SHOPSEY_NORMALIZE_PRODUCT ? window.SHOPSEY_NORMALIZE_PRODUCT(snapshot.id, data) : { id: snapshot.id, ...data, video: data.video || data.videoUrl || '' };
-    }
-    // Local sample products are permitted only when Firebase is genuinely not configured.
-    if (window.SHOPSEY_CATALOG_SOURCE === 'local') return window.SHOPSEY?.getProduct(id) || null;
-    return null;
+    // The server has already filtered the catalogue according to the signed-in customer's role.
+    // Do not bypass that access check with a direct browser Firestore read.
+    return window.SHOPSEY?.getProduct(id) || null;
   }
   function registerResolvedProduct(product) {
     const rows = Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];

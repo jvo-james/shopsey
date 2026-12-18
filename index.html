@@ -34,7 +34,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;450;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="customer-header.css">
 </head>
 <body class="home-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -42,13 +41,24 @@
     <div class="header-inner">
       <div class="header-left">
         <button class="menu-toggle icon-control" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
-        <nav class="desktop-nav" aria-label="Shop categories">
-          <a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a>
-        </nav>
+        <nav class="desktop-nav" aria-label="Shop categories"><a class="nav-deals" href="shop.html?deals=1">Deals <span>Shop offers</span></a>
+          <details class="nav-dropdown"><summary>Clothing</summary><div class="nav-dropdown-panel nav-clothing-panel">
+            <div class="nav-dropdown-group"><strong>Tops &amp; One-Pieces</strong><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Bodysuits">Bodysuits</a><a href="shop.html?category=Romper">Rompers</a><a href="shop.html?category=Jumpsuit">Jumpsuits</a></div>
+            <div class="nav-dropdown-group"><strong>Bottoms</strong><a href="shop.html?category=Jeans">Jeans</a><a href="shop.html?category=Palazzo">Palazzo</a><a href="shop.html?category=Shorts">Shorts</a><a href="shop.html?category=Skirts">Skirts</a></div>
+            <div class="nav-dropdown-group"><strong>Dresses &amp; Sets</strong><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Short%20dress">Short dresses</a><a href="shop.html?category=Two%20piece">Two piece</a></div>
+            <div class="nav-dropdown-group"><strong>Intimates &amp; Lounge</strong><a href="shop.html?category=Lingerie">Lingerie</a><a href="shop.html?category=Underwear">Underwear</a><a href="shop.html?category=Body%20shapers">Body shapers</a><a href="shop.html?category=Night%20wear">Night wear</a></div>
+          </div></details>
+          <details class="nav-dropdown"><summary>Shoes &amp; Accessories</summary><div class="nav-dropdown-panel">
+            <a href="shop.html?category=Footwear">Footwear</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Girly%20essentials">Girly essentials</a>
+          </div></details>
+          <details class="nav-dropdown"><summary>Home &amp; Lifestyle</summary><div class="nav-dropdown-panel">
+            <a href="shop.html?category=Decor%20items">Decor items</a><a href="shop.html?category=Kitchen%20finds">Kitchen finds</a>
+          </div></details>
+          <a href="shop.html?category=Wholesale%20category" data-wholesale-nav hidden>Wholesale</a></nav>
       </div>
       <a class="wordmark" href="index.html" aria-label="SHOP SEY home">SHOP SEY</a>
-      <div class="header-actions"><a class="account-header-link" data-customer-header href="account.html" hidden aria-hidden="true" aria-label="Your account"><i class="fa-regular fa-user" aria-hidden="true"></i><span data-customer-header-name></span></a>
-        <button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <div class="header-actions">
+        <a class="icon-control account-trigger" id="header-account-trigger" href="account.html" aria-label="My account"><i class="fa-regular fa-circle-user" aria-hidden="true"></i><span class="header-account-name" id="header-account-name" hidden></span></a><button class="icon-control search-trigger" id="search-trigger" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
         <button class="icon-control bag-trigger" id="cart-trigger" aria-label="Open shopping cart"><i class="fa-solid fa-cart-shopping"></i><span class="bag-count" id="bag-count">0</span></button>
       </div>
     </div>
@@ -62,10 +72,36 @@
         <p class="hero-eyebrow">A LITTLE SOMETHING FOR YOU</p>
         <h1>Hey, Pretty! <i class="fa-solid fa-heart hero-heart-icon" aria-hidden="true"></i></h1>
         <p class="hero-lead">All your girly needs, in one place.</p><p class="hero-description">From stylish outfits to pretty accessories, find all your fashion favourites right here.</p>
-        <div class="hero-actions"><a class="button button-light" href="shop.html">Explore the collection</a></div>
+        <div class="hero-actions"><a class="button button-light" href="shop.html">Explore the collection</a><a class="hero-secondary-link" href="shop.html?deals=1">Shop Mix &amp; Match Deals</a></div>
       </div>
       <div class="hero-caption"><span>SHOP SEY</span><span>Everyday pieces, at good prices</span></div>
     </section>
+    <section class="home-shop-deals content-width" aria-labelledby="home-deals-title">
+      <header class="home-section-heading"><div><p class="eyebrow">The more-you-shop edit</p><h2 id="home-deals-title">Shop by deal</h2><p class="home-deals-intro">Choose a bundle, find your pieces and let your cart do the maths.</p></div><a class="plain-link" href="shop.html?deals=1">View all deals</a></header>
+      <div class="home-deal-strip" role="list" aria-label="Available bundle deals">
+        <a class="home-deal-card home-deal-featured" href="shop.html?deal=3-for-50" role="listitem"><span class="home-deal-kicker">A little treat</span><strong>3 <small>FOR</small> GH₵50</strong><span class="home-deal-foot">Pick your three</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+        <a class="home-deal-card" href="shop.html?deal=4-for-100" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>4 <small>FOR</small> GH₵100</strong><span class="home-deal-foot">Four good finds</span></a>
+        <a class="home-deal-card" href="shop.html?deal=3-for-100" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>3 <small>FOR</small> GH₵100</strong><span class="home-deal-foot">Three to love</span></a>
+        <a class="home-deal-card" href="shop.html?deal=3-for-120" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>3 <small>FOR</small> GH₵120</strong><span class="home-deal-foot">Make it a set</span></a>
+        <a class="home-deal-card" href="shop.html?deal=5-for-100" role="listitem"><span class="home-deal-kicker">Best bundle</span><strong>5 <small>FOR</small> GH₵100</strong><span class="home-deal-foot">Five favourites</span></a>
+        <a class="home-deal-card" href="shop.html?deal=2-for-150" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>2 <small>FOR</small> GH₵150</strong><span class="home-deal-foot">Pair your picks</span></a>
+        <a class="home-deal-card" href="shop.html?deal=2-for-180" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>2 <small>FOR</small> GH₵180</strong><span class="home-deal-foot">Two-piece offer</span></a>
+        <a class="home-deal-card" href="shop.html?deal=2-for-250" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>2 <small>FOR</small> GH₵250</strong><span class="home-deal-foot">Pair your picks</span></a>
+        <a class="home-deal-card" href="shop.html?deal=2-for-100" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>2 <small>FOR</small> GH₵100</strong><span class="home-deal-foot">A little extra</span></a>
+        <a class="home-deal-card" href="shop.html?deal=2-for-120" role="listitem"><span class="home-deal-kicker">Bundle price</span><strong>2 <small>FOR</small> GH₵120</strong><span class="home-deal-foot">Two good finds</span></a>
+      </div>
+    </section>
+    <section class="home-quick-categories content-width" aria-labelledby="home-quick-category-title">
+      <header class="home-section-heading"><div><p class="eyebrow">Start somewhere lovely</p><h2 id="home-quick-category-title">Find your thing</h2></div><a class="plain-link" href="shop.html">Explore all categories</a></header>
+      <div class="home-quick-category-grid">
+        <a href="shop.html?category=Two%20piece"><img data-shopsey-image="categorySetsBackground" alt="Coordinated outfit set" loading="lazy"><span>Two-Piece</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+        <a href="shop.html?category=Dresses"><img data-shopsey-image="categoryDressesBackground" alt="Dress collection" loading="lazy"><span>Dresses</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+        <a href="shop.html?category=Body%20shapers"><img data-shopsey-image="categoryTopsBackground" alt="Fashion essentials" loading="lazy"><span>Body Shapers</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+        <a href="shop.html?category=Bags"><img data-shopsey-image="categoryAccessoriesBackground" alt="Bags and accessories" loading="lazy"><span>Bags</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+        <a href="shop.html?category=Kitchen%20finds"><img data-shopsey-image="homeBag" alt="Lifestyle finds" loading="lazy"><span>Kitchen Finds</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+      </div>
+    </section>
+
 
     <section class="home-arrivals content-width" aria-labelledby="new-arrivals-title">
       <header class="home-section-heading"><div><p class="eyebrow">Just added</p><h2 id="new-arrivals-title">New at SHOP SEY</h2></div><a class="plain-link" href="shop.html?sort=newest">See all new arrivals</a></header>
@@ -77,27 +113,8 @@
       <div class="home-editorial-copy"><p class="eyebrow">A dress for the plans</p><h2 id="dress-feature-title">Something<br>to go out in.</h2><p>From an easy day look to a dress for the evening, find a style that feels right.</p><a href="shop.html?category=Dresses" class="plain-link">Shop dresses</a></div>
     </section>
 
-    <section class="home-categories content-width" aria-labelledby="category-heading">
-      <header class="home-section-heading"><div><p class="eyebrow">Find your thing</p><h2 id="category-heading">Shop by category</h2></div><a class="plain-link" href="shop.html">View the full shop</a></header>
-      <div class="home-category-grid">
-        <a class="home-category home-category-tops" href="shop.html?category=Tops"><img data-shopsey-image="categoryTops" alt="Blue shirt" loading="lazy"><span>Tops</span></a>
-        <a class="home-category home-category-dresses" href="shop.html?category=Dresses"><img data-shopsey-image="categoryDresses" alt="Black dress" loading="lazy"><span>Dresses</span></a>
-        <a class="home-category home-category-pants" href="shop.html?category=Pants"><img data-shopsey-image="categoryPants" alt="Wide-leg trousers" loading="lazy"><span>Pants</span></a>
-        <a class="home-category home-category-shoes" href="shop.html?category=Shoes"><img data-shopsey-image="categoryShoes" alt="Brown leather shoes" loading="lazy"><span>Shoes</span></a>
-        <a class="home-category home-category-bags" href="shop.html?category=Bags"><img data-shopsey-image="categoryBags" alt="Blue woven bag" loading="lazy"><span>Bags</span></a>
-        <a class="home-category home-category-essentials" href="shop.html?category=Essentials"><img data-shopsey-image="categoryEssentials" alt="Gold pendant necklace" loading="lazy"><span>Essentials</span></a>
-      </div>
-    </section>
 
 
-    <section class="home-deal-categories content-width" aria-labelledby="home-deals-title">
-      <header class="home-section-heading"><div><p class="eyebrow">Good prices, more to love</p><h2 id="home-deals-title">Shop the deals</h2></div><a class="plain-link" href="shop.html">Browse every offer</a></header>
-      <div class="home-deal-grid" id="home-deal-categories"></div>
-    </section>
-    <section class="home-more-categories content-width" aria-labelledby="home-more-categories-title">
-      <header class="home-section-heading"><div><p class="eyebrow">There's more to find</p><h2 id="home-more-categories-title">More categories</h2></div><a class="plain-link" href="shop.html">Shop all</a></header>
-      <div class="home-category-pills" id="home-more-categories"></div>
-    </section>
     <section class="home-bag-feature" aria-labelledby="bag-feature-title">
       <div class="home-bag-image"><img data-shopsey-image="homeBag" alt="Fashion bag detail" loading="lazy"></div>
       <div class="home-bag-copy"><p class="eyebrow">The finishing touch</p><h2 id="bag-feature-title">A bag goes<br>a long way.</h2><p>Pick a shape you love and take it everywhere.</p><a href="shop.html?category=Bags" class="plain-link">Browse bags</a></div>
@@ -142,17 +159,20 @@
   </footer>
 
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
-  <aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu" aria-label="Mobile navigation">
-  <section class="mobile-menu-group"><h2>DISCOVER &amp; SHOP</h2>
-    <a href="shop.html">Shop all</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Pants">Pants</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Essentials">Essentials</a><div id="mobile-extra-categories" class="mobile-extra-categories"></div>
+  <aside class="side-drawer menu-drawer" id="menu-drawer" aria-hidden="true"><div class="drawer-head"><span>SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button></div><nav class="mobile-menu" aria-label="Mobile navigation"><section class="mobile-menu-group"><h2>DEALS</h2><a class="mobile-deals-link" href="shop.html?deals=1">Shop all deals</a><a href="shop.html?deal=3-for-50">3 for GH₵50</a><a href="shop.html?deal=4-for-100">4 for GH₵100</a><a href="shop.html?deal=3-for-100">3 for GH₵100</a><a href="shop.html?deal=3-for-120">3 for GH₵120</a><a href="shop.html?deal=5-for-100">5 for GH₵100</a><a href="shop.html?deal=2-for-150">2 for GH₵150</a><a href="shop.html?deal=2-for-180">2 for GH₵180</a><a href="shop.html?deal=2-for-250">2 for GH₵250</a><a href="shop.html?deal=2-for-100">2 for GH₵100</a><a href="shop.html?deal=2-for-120">2 for GH₵120</a></section>
+  <section class="mobile-menu-group mobile-clothing-group"><h2>CLOTHING</h2>
+    <div class="mobile-nav-subgroup"><h3>Tops &amp; One-Pieces</h3><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Bodysuits">Bodysuits</a><a href="shop.html?category=Romper">Rompers</a><a href="shop.html?category=Jumpsuit">Jumpsuits</a></div>
+    <div class="mobile-nav-subgroup"><h3>Bottoms</h3><a href="shop.html?category=Jeans">Jeans</a><a href="shop.html?category=Palazzo">Palazzo</a><a href="shop.html?category=Shorts">Shorts</a><a href="shop.html?category=Skirts">Skirts</a></div>
+    <div class="mobile-nav-subgroup"><h3>Dresses &amp; Sets</h3><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Short%20dress">Short dresses</a><a href="shop.html?category=Two%20piece">Two piece</a></div>
+    <div class="mobile-nav-subgroup"><h3>Intimates &amp; Lounge</h3><a href="shop.html?category=Lingerie">Lingerie</a><a href="shop.html?category=Underwear">Underwear</a><a href="shop.html?category=Body%20shapers">Body shapers</a><a href="shop.html?category=Night%20wear">Night wear</a></div>
   </section>
-  <section class="mobile-menu-group"><h2>ORDERS</h2>
-    <a href="shipping.html">Delivery information</a><a href="track-order.html">Track Order</a><a href="account.html">My account</a><a href="contact.html">Contact Us</a>
-  </section>
-</nav><div class="drawer-note">Orders and enquiries<br><a href="https://wa.me/233249001690">024 900 1690</a></div></aside>
+  <section class="mobile-menu-group"><h2>SHOES &amp; ACCESSORIES</h2><a href="shop.html?category=Footwear">Footwear</a><a href="shop.html?category=Shoes">Shoes</a><a href="shop.html?category=Bags">Bags</a><a href="shop.html?category=Girly%20essentials">Girly essentials</a></section>
+  <section class="mobile-menu-group"><h2>HOME &amp; LIFESTYLE</h2><a href="shop.html?category=Decor%20items">Decor items</a><a href="shop.html?category=Kitchen%20finds">Kitchen finds</a></section>
+  <section class="mobile-menu-group" data-wholesale-nav hidden><h2>WHOLESALE</h2><a href="shop.html?category=Wholesale%20category">Wholesale collection</a></section>
+  <section class="mobile-menu-group"><h2>YOUR SHOP</h2><a href="shop.html">Shop all</a><a href="wishlist.html">Saved pieces</a><a href="shipping.html">Delivery information</a><a href="track-order.html">Track order</a><a href="account.html">My account</a><a href="contact.html">Contact us</a></section></nav><div class="drawer-note">Orders and enquiries<br><a href="https://wa.me/233249001690">024 900 1690</a></div></aside>
   <aside class="side-drawer cart-drawer" id="cart-drawer" aria-hidden="true"><div class="drawer-head"><div><span class="drawer-kicker">SHOP SEY</span><h2>Shopping cart <span id="drawer-bag-count">(0)</span></h2></div><button class="drawer-close" data-close-drawers aria-label="Close shopping cart"><i class="fa-solid fa-xmark"></i></button></div><div class="cart-drawer-body" id="cart-drawer-items"></div><div class="cart-drawer-foot"><div class="drawer-subtotal"><span>Subtotal</span><strong id="drawer-subtotal">GH₵0.00</strong></div><p>Delivery is not included and will be confirmed separately.</p><a href="checkout.html" class="button button-dark button-full" id="drawer-checkout">Continue to checkout</a><a class="continue-shopping" href="shop.html" data-close-drawers>Keep shopping</a></div></aside>
   <aside class="search-drawer" id="search-drawer" aria-hidden="true"><div class="search-drawer-inner"><div class="drawer-head"><span>Search SHOP SEY</span><button class="drawer-close" data-close-drawers aria-label="Close search"><i class="fa-solid fa-xmark"></i></button></div><form class="site-search-form" id="site-search-form"><i class="fa-solid fa-magnifying-glass"></i><input id="site-search-input" type="search" placeholder="Search pieces or categories" autocomplete="off"><button type="submit">Search</button></form><div class="search-results" id="search-results"></div></div></aside>
   <div class="modal-backdrop" id="modal-backdrop"><div class="site-modal" role="dialog" aria-modal="true"><button class="modal-close" id="modal-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button><div id="modal-content"></div></div></div>
-  <script src="images.js"></script><script src="store-taxonomy.js"></script><script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script type="module" src="customer-sync.js"></script><script src="script.js"></script>
-<script src="customer-header.js"></script></body>
+  <script src="images.js"></script><script src="storefront-config.js"></script><script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script type="module" src="customer-sync.js"></script><script src="script.js"></script>
+</body>
 </html>

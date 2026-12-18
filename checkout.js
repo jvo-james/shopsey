@@ -9,7 +9,7 @@
   let activeDiscountCode = '';
   let discountRate = 0;
   let subtotal = 0, discount = 0, deliveryFee = 0, amountDue = 0;
-  let cartPricing = { subtotal: 0, lineTotals: [], appliedDeals: [] };
+  let dealPricing = { subtotal:0, regularSubtotal:0, lineTotals:[], deals:[] };
   let deliverySettings = null;
   let deliveryIsAccra = null;
 
@@ -30,8 +30,11 @@
     return document.querySelector('input[name="deliveryMethod"]:checked')?.value || '';
   }
   function calculate() {
-    cartPricing = window.SHOPSEY_TAXONOMY?.calculateCartPricing(cart, productFor) || { subtotal: cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), lineTotals: cart.map(line => Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1)), appliedDeals: [] };
-    subtotal = cartPricing.subtotal;
+    const dealCalculator = window.SHOPSEY_CALCULATE_DEALS;
+    dealPricing = typeof dealCalculator === 'function'
+      ? dealCalculator(cart, productFor)
+      : { subtotal:cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), regularSubtotal:0, lineTotals:[], deals:[] };
+    subtotal = Number(dealPricing.subtotal || 0);
     discount = Math.min(subtotal, subtotal * discountRate);
     deliveryFee = selectedDeliveryMethod() === 'Bus delivery' ? 25 : 0;
     amountDue = Math.round((subtotal - discount + deliveryFee) * 100) / 100;
@@ -63,7 +66,6 @@
   }
 
   function render() {
-    calculate();
     const list = $('checkout-items');
     if (!cart.length) {
       list.innerHTML = '<div class="checkout-empty"><p>Your cart is empty.</p><a href="shop.html">Return to the shop</a></div>';
@@ -71,13 +73,28 @@
       $('checkout-error').textContent = 'Add a piece to your cart before continuing.';
       return;
     }
-    list.innerHTML = cart.map((line, lineIndex) => {
+    calculate();
+    list.innerHTML = cart.map((line, index) => {
       const product = productFor(line.id); if (!product) return '';
+      const quantity = Number(line.quantity || 1);
+      const original = Number(product.price || 0) * quantity;
+      const activePrice = Number(dealPricing.lineTotals[index] ?? original);
       const status = product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available';
-      const deal = window.SHOPSEY_TAXONOMY?.getDealTerms(product);
-      const dealNote = deal ? `<p class="checkout-deal-note">Mix and match ${deal.quantity} from this deal collection for ${money(deal.price)}. Complete bundles are priced automatically.</p>` : '';
-      return `<div class="checkout-item"><img src="${product.images?.[0] || ''}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${line.size || 'One size'}${line.colour ? ` · ${line.colour}` : ''} · Qty ${line.quantity}</p><p>${status}</p>${dealNote}</div><div class="checkout-item-price">${money(cartPricing.lineTotals[lineIndex] ?? Number(product.price||0)*Number(line.quantity||1))}</div></div>`;
+      const selectedVariant = (product.variants || []).find(variant => String(variant.label || variant.name || variant.value || '') === String(line.colour || ''));
+      const breakdown = selectedVariant?.breakdown || selectedVariant?.setColors?.map(item => `${item.quantity || 1} ${item.name || item.colour}`).join(', ') || '';
+      const variantText = [line.size || 'One size', line.colour ? `Colour: ${line.colour}` : '', breakdown ? `Pack breakdown: ${breakdown}` : '', `Qty ${quantity}`].filter(Boolean).join(' · ');
+      const priceMarkup = activePrice < original - .005 ? `<s>${money(original)}</s><strong>${money(activePrice)}</strong>` : `<strong>${money(activePrice)}</strong>`;
+      return `<div class="checkout-item"><img src="${product.images?.[0] || ''}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${variantText}</p><p>${status}</p></div><div class="checkout-item-price">${priceMarkup}</div></div>`;
     }).join('');
+    const dealNotice = $('checkout-deal-progress');
+    if (dealNotice) {
+      dealNotice.innerHTML = (dealPricing.deals || []).map(deal => {
+        const title = deal.label || `${deal.required} item bundle`;
+        if (deal.applied) return `<div class="checkout-deal-status is-applied"><i class="fa-solid fa-check"></i><div><strong>${title} deal applied</strong><small>You saved ${money(deal.savings)} on this bundle.</small></div><span class="checkout-deal-price-compare"><s>${money(deal.retailBundleTotal)}</s><strong>${money(deal.dealTotal)}</strong></span></div>`;
+        return `<div class="checkout-deal-status"><i class="fa-solid fa-bag-shopping"></i><div><strong>Add ${deal.remaining} more for ${deal.label}</strong><small>${deal.quantity} items unlock this bundle price.</small></div><a href="shop.html?deal=${encodeURIComponent(deal.id)}">Shop deal</a></div>`;
+      }).join('');
+      dealNotice.hidden = !dealPricing.deals?.length;
+    }
     $('checkout-subtotal').textContent = money(subtotal);
     $('checkout-discount').textContent = `−${money(discount)}`;
     $('discount-row').hidden = discount <= 0;
