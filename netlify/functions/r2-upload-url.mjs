@@ -14,6 +14,7 @@ const VIDEO_TYPES = new Map([
 ]);
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const OBJECT_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 function r2Client() {
   const { R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
@@ -52,11 +53,12 @@ export async function handler(event) {
       Bucket: bucket,
       Key: key,
       ContentType: type,
-      CacheControl: 'public, max-age=31536000, immutable'
+      CacheControl: OBJECT_CACHE_CONTROL
     });
     const uploadUrl = await getSignedUrl(r2Client(), command, { expiresIn: 300 });
     return json(200, {
       uploadUrl,
+      uploadHeaders: { 'Content-Type': type, 'Cache-Control': OBJECT_CACHE_CONTROL },
       publicUrl: `${publicBase}/${key}`,
       key,
       originalName: String(fileName).slice(0, 160),
