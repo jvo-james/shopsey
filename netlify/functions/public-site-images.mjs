@@ -4,6 +4,7 @@ import { json, methodNotAllowed } from '../lib/http.mjs';
 const ALLOWED_ASSETS = new Set([
   'brandSocialCard',
   'brandFavicon',
+  'welcomeModalPhoto',
   'homeHero',
   'categoryDressesBackground',
   'categoryTopsBackground',
