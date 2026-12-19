@@ -67,7 +67,7 @@
       return `
       <details class="shop-department-card${group.name === 'Wholesale' ? ' shop-department-wholesale' : ''}">
         <summary>
-          <span class="shop-department-photo"><img src="${escapeHtml(image)}" data-shopsey-image="${escapeHtml(group.image)}" alt="${escapeHtml(group.name)} collection" loading="lazy"><span class="shop-department-photo-tag">${String(index + 1).padStart(2,'0')}</span></span>
+          <span class="shop-department-photo"><img src="${escapeHtml(image)}" data-shopsey-image="${escapeHtml(group.image)}" alt="${escapeHtml(group.name)} collection" loading="lazy"></span>
           <span class="shop-department-copy"><strong>${escapeHtml(group.name)}</strong><em>${escapeHtml(group.description)}</em><small>${group.count ? `${group.count} ${group.count === 1 ? 'piece' : 'pieces'} available` : `${categoryCount} categories`}</small></span>
           <span class="shop-department-toggle" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
         </summary>
