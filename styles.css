@@ -1320,3 +1320,154 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .account-invite-copy { padding-top: 42px; padding-bottom: 34px; }
 }
 
+
+
+/* SHOP SEY welcome modal: soft, feminine and simple. */
+.modal-backdrop:has(.account-invite-modal) {
+  padding: 20px;
+  background: rgba(54, 31, 39, .42);
+  backdrop-filter: blur(2px);
+}
+.modal-backdrop:has(.account-invite-modal) .site-modal {
+  width: min(440px, calc(100vw - 36px));
+  max-height: 90vh;
+  padding: 0;
+  overflow: hidden;
+  background: #fff9fa;
+  border: 1px solid #f0dce2;
+  border-radius: 14px;
+  box-shadow: 0 22px 70px rgba(79, 37, 51, .19);
+}
+.modal-backdrop:has(.account-invite-modal) .site-modal::before {
+  display: block;
+  height: 6px;
+  background: #d98ba2;
+  content: "";
+}
+.modal-backdrop:has(.account-invite-modal) .modal-close {
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #f0dce2;
+  border-radius: 50%;
+  background: #fff;
+  color: #805263;
+}
+.modal-backdrop:has(.account-invite-modal) .modal-close:hover {
+  background: #fbeef2;
+  color: #783e54;
+}
+.modal-backdrop:has(.account-invite-modal) .modal-close i { font-size: 13px; }
+.account-invite-modal {
+  display: block;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 43px 42px 34px;
+  background: #fff9fa;
+}
+.account-invite-photo { display: none !important; }
+.account-invite-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  text-align: center;
+}
+.account-invite-copy .account-invite-eyebrow {
+  margin: 0 0 13px;
+  color: #b66c83;
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: .19em;
+}
+.account-invite-copy h2 {
+  max-width: 100%;
+  margin: 0 0 13px;
+  color: #583744;
+  font-family: var(--serif, Georgia, serif);
+  font-size: clamp(34px, 7vw, 41px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+}
+.account-invite-lead {
+  max-width: 310px;
+  margin: 0 auto 24px;
+  color: #806d73;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.account-invite-copy .button {
+  width: 100%;
+  min-height: 49px;
+  border: 1px solid #b95f7b;
+  border-radius: 7px;
+  background: #b95f7b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .025em;
+  text-transform: none;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.account-invite-copy .button:hover {
+  border-color: #a94e6b;
+  background: #a94e6b;
+  transform: translateY(-1px);
+}
+.account-invite-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  width: 100%;
+  margin-top: 19px;
+}
+.account-invite-bottom span,
+.account-invite-bottom a,
+.account-invite-bottom button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #866f77;
+  font-size: 11px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.account-invite-bottom a {
+  color: #a94e6b;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-invite-bottom button {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-invite-bottom button:hover,
+.account-invite-bottom a:hover { color: #71384e; }
+@media (max-width: 520px) {
+  .modal-backdrop:has(.account-invite-modal) { padding: 14px; }
+  .modal-backdrop:has(.account-invite-modal) .site-modal {
+    width: min(420px, calc(100vw - 28px));
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .account-invite-modal { padding: 39px 25px 26px; }
+  .account-invite-copy h2 { font-size: clamp(31px, 9vw, 37px); }
+  .account-invite-lead { margin-bottom: 20px; font-size: 12px; }
+  .account-invite-bottom { justify-content: center; gap: 9px 15px; }
+}
+@media (max-width: 360px) {
+  .account-invite-modal { padding: 34px 20px 23px; }
+  .account-invite-copy h2 { font-size: 30px; }
+  .account-invite-bottom { align-items: center; flex-direction: column; }
+}

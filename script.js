@@ -464,8 +464,7 @@
       if (user) return;
       await new Promise(resolve => setTimeout(resolve, 1100));
       if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
-      const welcomeImage = safe(window.SHOPSEY_IMAGES?.accountWelcomeImage || 'images/women-04-hover.webp');
-      showModal(`<div class="account-invite-modal"><div class="account-invite-photo"><img src="${welcomeImage}" alt="A blouse from the SHOP SEY collection" loading="eager" onerror="this.onerror=null;this.src='images/women-04-front.webp'"></div><div class="account-invite-copy"><p class="account-invite-eyebrow">WELCOME TO SHOP SEY</p><h2>We're glad you're here.</h2><p class="account-invite-lead">Create an account to save the pieces you love and keep track of your orders. Shopping with us is even easier when you have an account.</p><a class="button button-dark button-full" href="account.html?mode=signup">Create an account</a><div class="account-invite-bottom"><span>Already have an account? <a href="account.html?mode=signin">Sign in</a></span><button type="button" data-dismiss-account-invite>Keep browsing</button></div></div></div>`);
+      showModal(`<div class="account-invite-modal"><div class="account-invite-copy"><p class="account-invite-eyebrow">SHOP SEY</p><h2>Welcome, lovely!</h2><p class="account-invite-lead">Create an account to save your favourite pieces and keep track of your orders.</p><a class="button button-dark button-full" href="account.html?mode=signup">Create an account</a><div class="account-invite-bottom"><span>Already have an account? <a href="account.html?mode=signin">Sign in</a></span><button type="button" data-dismiss-account-invite>Maybe later</button></div></div></div>`);
       document.querySelector('[data-dismiss-account-invite]')?.addEventListener('click', closeModal, { once: true });
     })();
   }
