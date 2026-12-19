@@ -35,6 +35,7 @@ export async function handler(event) {
     const { fileName = '', contentType = '', size = 0, mediaKind = 'image' } = parseBody(event);
     const type = String(contentType).toLowerCase();
     const isVideo = mediaKind === 'video';
+    const isSiteImage = mediaKind === 'site-image';
     const extension = (isVideo ? VIDEO_TYPES : IMAGE_TYPES).get(type);
     const bytes = Number(size);
     if (!extension) return json(400, { error: isVideo ? 'Use an MP4, WebM or MOV video.' : 'Use a JPG, PNG, WebP, AVIF or GIF image.' });
@@ -47,7 +48,7 @@ export async function handler(event) {
     if (!bucket || !publicBase) {
       return json(503, { error: 'Set R2_BUCKET_NAME and R2_PUBLIC_BASE_URL in Netlify before uploading images.' });
     }
-    const prefix = isVideo ? 'products/videos' : 'products/images';
+    const prefix = isVideo ? 'products/videos' : isSiteImage ? 'site/images' : 'products/images';
     const key = `${prefix}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
     const command = new PutObjectCommand({
       Bucket: bucket,
@@ -62,7 +63,7 @@ export async function handler(event) {
       publicUrl: `${publicBase}/${key}`,
       key,
       originalName: String(fileName).slice(0, 160),
-      mediaKind: isVideo ? 'video' : 'image',
+      mediaKind: isVideo ? 'video' : isSiteImage ? 'site-image' : 'image',
       maxBytes
     });
   } catch (error) {
