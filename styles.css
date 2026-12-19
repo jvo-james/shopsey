@@ -383,8 +383,8 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 
 /* Clear, colour-coded availability labels on product photography */
 .product-image-availability.availability-ready{background:#35ed68;color:#10391e;border:1px solid #19ce4d}
-.product-image-availability.availability-custom{background:#f4ead8;color:#775322;border:1px solid #e7d6b8}
-.product-image-availability.availability-china{background:#35ed68;color:#10391e;border:1px solid #19ce4d}
+.product-image-availability.availability-custom{background:#ff69b4;color:#57112d;border:1px solid #ed4598}
+.product-image-availability.availability-china{background:#38c8f2;color:#08374b;border:1px solid #17a9d2}
 .product-image-availability.availability-out{background:#ed3434;color:#fff;border:1px solid #d82020}
 
 
