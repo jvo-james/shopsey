@@ -34,7 +34,7 @@
   const legacyCategories = ['Pants', 'Essentials'];
   const categories = [...new Set([...categoryGroups.flatMap(group => group.categories), ...legacyCategories])];
   const dealMap = Object.fromEntries(deals.map(deal => [deal.id, deal]));
-  const colourHex = { Black: '#171717', Pink: '#d9a5b5', Blue: '#7997b3', Brown: '#6b4935', Wine: '#69263a', Nude: '#c6a48a', White: '#f7f7f5', Yellow: '#e3c64d', Grey: '#888888', Peach: '#e7a58f' };
+  const colourHex = { Black: '#171717', Pink: '#d9a5b5', Blue: '#7997b3', Purple: '#8b5cf6', Brown: '#6b4935', Wine: '#69263a', Nude: '#c6a48a', White: '#f7f7f5', Yellow: '#e3c64d', Grey: '#888888', Peach: '#e7a58f' };
 
   function calculateDealPricing(lines, getProduct) {
     const lineTotals = lines.map(line => Number(getProduct(line.id)?.price || 0) * Number(line.quantity || 1));

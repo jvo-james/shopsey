@@ -8,7 +8,7 @@
   let quantity = 1;
   let activeImage = 0;
   let reviewRows = [];
-  const swatches = { Burgundy:'#6f1d32', Black:'#171717', Champagne:'#c9b18e', Cream:'#eee5d8', Olive:'#687052', Chocolate:'#5b4035', Ivory:'#f3eee4', Stone:'#b6a999', Wine:'#69263a', Oatmeal:'#c7bba8', Grey:'#888888', Tan:'#ae7d50', 'Washed Blue':'#7997b3', 'Dark Indigo':'#28364a', 'Blue Stripe':'#a9c0cd', White:'#f7f7f5', Tortoise:'#7b5135', Natural:'#d9c7a9', Sky:'#a4c4dc', Gold:'#c5a46d', Blue:'#7997b3', Red:'#9e2932', Brown:'#6b4935', Silver:'#bfc3c7' };
+  const swatches = { Burgundy:'#6f1d32', Black:'#171717', Champagne:'#c9b18e', Cream:'#eee5d8', Olive:'#687052', Chocolate:'#5b4035', Ivory:'#f3eee4', Stone:'#b6a999', Wine:'#69263a', Oatmeal:'#c7bba8', Grey:'#888888', Tan:'#ae7d50', 'Washed Blue':'#7997b3', 'Dark Indigo':'#28364a', 'Blue Stripe':'#a9c0cd', White:'#f7f7f5', Tortoise:'#7b5135', Natural:'#d9c7a9', Sky:'#a4c4dc', Gold:'#c5a46d', Blue:'#7997b3', Purple:'#8b5cf6', Red:'#9e2932', Brown:'#6b4935', Silver:'#bfc3c7' };
 
   function variantsFor(product) {
     return Array.isArray(product?.variants) && product.variants.length
@@ -104,7 +104,7 @@
     if (selected.type === 'image') {
       mainWrap.innerHTML = `<img id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     } else {
-      mainWrap.innerHTML = `<video class="product-video" src="${safe(selected.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+      mainWrap.innerHTML = `<video class="product-video" src="${safe(selected.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     }
     document.querySelectorAll('.gallery-thumbs button').forEach((button, i) => button.classList.toggle('active', i === activeImage));
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
@@ -119,7 +119,7 @@
     ).join('');
     const first = media[0];
     const main = first?.type === 'video'
-      ? `<video class="product-video" src="${safe(first.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
+      ? `<video class="product-video" src="${safe(first.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
       : first ? `<img id="product-main-image" src="${safe(first.src)}" alt="${safe(currentProduct.name)}">` : '<div class="product-image-empty">Product photographs will be added shortly.</div>';
     document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main">${main}<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous media"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next media"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
     $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));

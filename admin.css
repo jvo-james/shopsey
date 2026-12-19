@@ -153,3 +153,24 @@
   .set-colour-row select,.set-colour-row input{font-size:10px;padding:0 6px}
   .set-colour-remove{width:32px}
 }
+
+
+/* Clear, per-file upload progress for product photos and videos. */
+.admin-upload-progress-slot{margin-top:12px}
+.admin-upload-progress{padding:12px 13px;background:#fff;border:1px solid #eee5de}
+.admin-upload-progress-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;font-size:10px;line-height:1.45;color:#67584f}
+.admin-upload-progress-top span{min-width:0;overflow-wrap:anywhere}
+.admin-upload-progress-top strong{flex:0 0 auto;font-size:11px;color:#6f1d32;font-variant-numeric:tabular-nums}
+.admin-upload-progress-track{height:7px;overflow:hidden;margin-top:9px;background:#eee7e1;border-radius:99px}
+.admin-upload-progress-track span{display:block;height:100%;width:0;background:#8a3450;border-radius:99px;transition:width .16s ease}
+.admin-upload-progress small{display:block;margin-top:7px;font-size:9px;line-height:1.45;color:#8c8078}
+.admin-upload-progress.is-complete{border-color:#cfe8d6;background:#f8fcf9}
+.admin-upload-progress.is-complete .admin-upload-progress-top strong{color:#16803d}
+.admin-upload-progress.is-complete .admin-upload-progress-track span{background:#20a34a}
+.admin-upload-progress.has-error{border-color:#f0cece;background:#fffafa}
+.admin-upload-progress.has-error .admin-upload-progress-top strong{color:#bd3030}
+.admin-upload-progress.has-error .admin-upload-progress-track span{background:#d33b3b}
+.product-video-upload-status{margin-top:12px}
+.product-video-upload-status:empty{display:none}
+.product-video-preview video::-webkit-media-controls{display:none!important}
+.product-video-preview video::-webkit-media-controls-enclosure{display:none!important}

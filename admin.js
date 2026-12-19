@@ -11,6 +11,9 @@ let db, auth, fs, authSdk, currentUser = null;
 let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
+const productVariantUploadStates = new Map();
+const uploadingVariants = new Set();
+let productVideoUploadState = null, productVideoUploading = false;
 const sizeOptions = [...new Set(['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46', ...(window.SHOPSEY_FREE_SIZES || [])])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = window.SHOPSEY_CATEGORIES || ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
@@ -391,7 +394,7 @@ async function bulkUpdateOrders(){
   try{for(const reference of selectedOrders)await api('admin-order-status',{reference,status,note:'Order updated by SHOP SEY.'});selectedOrders.clear();await refreshAll();toast('Selected orders have been updated.');}
   catch(error){toast(error.message);}finally{btn.disabled=false;btn.textContent='Apply';renderOrders();}
 }
-const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d', Wine:'#69263a', Nude:'#c6a48a', Yellow:'#e3c64d', Peach:'#e7a58f' };
+const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Purple:'#8b5cf6', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d', Wine:'#69263a', Nude:'#c6a48a', Yellow:'#e3c64d', Peach:'#e7a58f' };
 function imageValue(value) { return typeof value === 'string' ? value : (value?.url || value?.src || ''); }
 function createDraftVariants(product) {
   if (Array.isArray(product?.variants) && product.variants.length) return product.variants.map((variant, index) => {
@@ -438,7 +441,7 @@ function renderVariantEditor() {
     const nameField = `<label class="variant-name-field"><span>${isSet ? 'Set name' : 'Colour name'}</span><input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="${isSet ? 'e.g. Biker Pink Set' : 'e.g. Burgundy'}"></label>`;
     const singleColourTools = !isSet ? `<label class="variant-colour-picker"><span>Colour shade</span><input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><div class="variant-swatch-picker"><div><h4>Choose a colour</h4><p>Pick the closest shade. The colour name will be shown to customers.</p></div><div class="variant-swatch-grid">${swatches}</div></div>` : '';
     const setBuilder = isSet ? `<div class="variant-subsection variant-set-builder"><div class="variant-subsection-head"><div><h4>What's inside this set?</h4><p>Add each colour and the number of pieces included. No individual colour choice is shown to customers.</p></div><span class="variant-set-count">${pieceCount} pcs</span></div><div class="set-colour-list">${setRows}</div><button type="button" class="admin-soft-button set-colour-add" data-add-set-colour="${vi}"><i class="fa-solid fa-plus"></i> Add a colour to this set</button>${setSummary}<input type="hidden" value="${safe(variant.breakdown || '')}" data-variant-breakdown="${vi}"></div>` : '';
-    return `<article class="product-variant-card ${isSet ? 'is-colour-set' : 'is-single-colour'}" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Option ${vi + 1}</span><h3>${safe(variant.name || (isSet ? 'New colour set' : 'New colour'))}</h3><span class="variant-type-badge">${isSet ? 'Complete set' : 'Single colour'}</span></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove option</button></div><div class="product-variant-fields">${optionType}${nameField}<label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as the main option shown in the shop</label></div>${singleColourTools}${setBuilder}<div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Enter how many pieces are available for each size in this option.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photos</h4><p>Upload photos for this colour or set. Choose the first photo customers should see.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
+    return `<article class="product-variant-card ${isSet ? 'is-colour-set' : 'is-single-colour'}" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Option ${vi + 1}</span><h3>${safe(variant.name || (isSet ? 'New colour set' : 'New colour'))}</h3><span class="variant-type-badge">${isSet ? 'Complete set' : 'Single colour'}</span></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove option</button></div><div class="product-variant-fields">${optionType}${nameField}<label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as the main option shown in the shop</label></div>${singleColourTools}${setBuilder}<div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Enter how many pieces are available for each size in this option.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photos</h4><p>Upload photos for this colour or set. Choose the first photo customers should see.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><div class="admin-upload-progress-slot" data-upload-progress="${vi}" aria-live="polite">${uploadProgressMarkup(productVariantUploadStates.get(variant))}</div></div></article>`;
   }).join('');
   host.innerHTML = colourCards || '<p class="variant-empty">Add a single colour or a colour set to start.</p>';
   bindVariantEditor(host);
@@ -476,6 +479,7 @@ function bindVariantEditor(host) {
     } else if (removeVariant) {
       if (productDraftVariants.length <= 1) return toast('Keep at least one colour option.');
       const index = Number(removeVariant.dataset.removeVariant);
+      if (uploadingVariants.has(productDraftVariants[index])) return toast('Please let this option finish uploading before removing it.');
       const removed = productDraftVariants.splice(index, 1)[0];
       removed.imageKeys?.forEach(key => { if (key) removedImageKeys.push(key); });
       if (!productDraftVariants.some(v => v.storefront)) productDraftVariants[0].storefront = true;
@@ -548,7 +552,11 @@ function bindVariantEditor(host) {
     if (storefront) { const index = Number(storefront.dataset.storefrontVariant); productDraftVariants.forEach((v, i) => v.storefront = i === index); renderVariantEditor(); }
     if (size) productDraftVariants[Number(size.dataset.variantSize)].sizes[Number(size.dataset.sizeIndex)].size = size.value;
     if (stock) productDraftVariants[Number(stock.dataset.variantStock)].sizes[Number(stock.dataset.sizeIndex)].stock = Math.max(0, Math.floor(Number(stock.value || 0)));
-    if (files?.files?.length) await uploadFilesToVariant(Number(files.dataset.variantFiles), [...files.files]);
+    if (files?.files?.length) {
+      const selectedFiles = [...files.files];
+      files.value = '';
+      await uploadFilesToVariant(Number(files.dataset.variantFiles), selectedFiles);
+    }
   }, listenerOptions);
   host.addEventListener('dragover', event => { if (event.target.closest('[data-drop-variant]')) { event.preventDefault(); event.target.closest('[data-drop-variant]').classList.add('is-dragging'); } }, listenerOptions);
   host.addEventListener('dragleave', event => event.target.closest('[data-drop-variant]')?.classList.remove('is-dragging'), listenerOptions);
@@ -564,53 +572,161 @@ function bindVariantEditor(host) {
     if (files.length) { event.preventDefault(); await uploadFilesToVariant(Number(zone.dataset.dropVariant), files); }
   }, listenerOptions);
 }
+function uploadProgressMarkup(state) {
+  if (!state) return '';
+  const percent = Math.max(0, Math.min(100, Number(state.percent || 0)));
+  const stateClass = state.error ? 'has-error' : state.done ? 'is-complete' : '';
+  return `<div class="admin-upload-progress ${stateClass}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}</div>`;
+}
+function setVariantUploadProgress(variant, state) {
+  productVariantUploadStates.set(variant, state);
+  const index = productDraftVariants.indexOf(variant);
+  if (index < 0) return;
+  const node = document.querySelector(`[data-upload-progress="${index}"]`);
+  if (node) node.innerHTML = uploadProgressMarkup(state);
+}
+function setProductVideoUploadProgress(state) {
+  productVideoUploadState = state;
+  const node = $('product-video-upload-status');
+  if (node) node.innerHTML = uploadProgressMarkup(state);
+}
+function uploadToR2WithProgress(uploadUrl, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.setRequestHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    xhr.upload.addEventListener('progress', event => {
+      if (event.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    });
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`Could not upload ${file.name}. Check the Cloudflare R2 bucket CORS settings and try again.`));
+    };
+    xhr.onerror = () => reject(new Error(`The connection stopped while uploading ${file.name}. Please try that file again.`));
+    xhr.onabort = () => reject(new Error(`The upload for ${file.name} was cancelled.`));
+    xhr.ontimeout = () => reject(new Error(`The upload for ${file.name} took too long. Please try again.`));
+    xhr.timeout = 10 * 60 * 1000;
+    xhr.send(file);
+  });
+}
+async function uploadImages(files, { onProgress, onUploaded } = {}) {
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
+  for (const file of files) {
+    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: image must be 12 MB or smaller.`);
+  }
+  const uploaded = [];
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    const completed = uploaded.length;
+    onProgress?.({ index, total: files.length, completed, file, phase: 'Preparing', filePercent: 0 });
+    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
+    await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
+      onProgress?.({ index, total: files.length, completed, file, phase: 'Uploading', filePercent });
+    });
+    const item = { url: config.publicUrl, key: config.key, name: file.name };
+    uploaded.push(item);
+    onUploaded?.(item, { index, total: files.length, completed: uploaded.length, file });
+  }
+  return uploaded;
+}
 async function uploadFilesToVariant(index, files) {
-  const progress = document.querySelector(`[data-upload-progress="${index}"]`);
-  if (progress) progress.textContent = `Uploading ${files.length} ${files.length === 1 ? 'photo' : 'photos'}…`;
+  const variant = productDraftVariants[index];
+  if (!variant || !files.length) return;
+  if (uploadingVariants.has(variant)) return toast('Please let the current photo uploads finish first.');
+  uploadingVariants.add(variant);
+  const total = files.length;
+  const updateProgress = info => {
+    const overall = ((info.index + (info.filePercent || 0) / 100) / total) * 100;
+    setVariantUploadProgress(variant, {
+      label: `${info.phase === 'Preparing' ? 'Preparing' : 'Uploading'} photo ${info.index + 1} of ${total} · ${info.file.name}`,
+      percent: overall,
+      detail: info.phase === 'Preparing' ? 'Getting this photo ready…' : `${Math.round(info.filePercent || 0)}% of this photo uploaded`
+    });
+  };
+  setVariantUploadProgress(variant, { label: `Preparing photo 1 of ${total}`, percent: 0, detail: 'Your photos will be added one at a time.' });
   try {
-    const uploaded = await uploadImages(files);
-    productDraftVariants[index].images.push(...uploaded.map(item => item.url));
-    productDraftVariants[index].imageKeys.push(...uploaded.map(item => item.key));
-    renderVariantEditor();
-    toast(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`);
-  } catch (error) { if (progress) progress.textContent = error.message; toast(error.message); }
+    await uploadImages(files, {
+      onProgress: updateProgress,
+      onUploaded: (item, meta) => {
+        variant.images.push(item.url);
+        variant.imageKeys.push(item.key);
+        setVariantUploadProgress(variant, {
+          label: `Added photo ${meta.completed} of ${total}`,
+          percent: Math.round((meta.completed / total) * 100),
+          detail: `${item.name} is ready. The next photo will appear as soon as it finishes.`
+        });
+        renderVariantEditor();
+      }
+    });
+    setVariantUploadProgress(variant, { label: `All ${total} ${total === 1 ? 'photo is' : 'photos are'} uploaded`, percent: 100, detail: 'You can now save the product.', done: true });
+    toast(`${total} ${total === 1 ? 'photo' : 'photos'} uploaded.`);
+  } catch (error) {
+    const state = productVariantUploadStates.get(variant) || {};
+    setVariantUploadProgress(variant, { ...state, label: 'Upload stopped', detail: error.message, error: true });
+    toast(error.message);
+  } finally {
+    uploadingVariants.delete(variant);
+  }
 }
 
 function renderProductVideoEditor() {
   const host = $('product-video-preview-grid');
   if (!host) return;
-  host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" controls muted playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
+  host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" autoplay muted loop playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
 }
 async function uploadProductVideos(files) {
-  const status = $('product-video-upload-status');
   const allowed = new Set(['video/mp4','video/webm','video/quicktime','video/x-m4v']);
+  if (productVideoUploading) return toast('Please let the current video upload finish first.');
+  for (const file of files) {
+    if (!allowed.has(file.type)) return toast(`${file.name}: use MP4, WebM or MOV.`);
+    if (file.size <= 0 || file.size > 100 * 1024 * 1024) return toast(`${file.name}: videos must be 100 MB or smaller.`);
+  }
+  if (!files.length) return;
+  productVideoUploading = true;
+  const total = files.length;
+  setProductVideoUploadProgress({ label: `Preparing video 1 of ${total}`, percent: 0, detail: 'Videos will be uploaded and added one at a time.' });
   try {
-    for (const file of files) {
-      if (!allowed.has(file.type)) throw new Error(`${file.name}: use MP4, WebM or MOV.`);
-      if (file.size <= 0 || file.size > 100 * 1024 * 1024) throw new Error(`${file.name}: videos must be 100 MB or smaller.`);
-    }
-    status.textContent = `Uploading ${files.length} ${files.length === 1 ? 'video' : 'videos'}…`;
-    for (const file of files) {
-      const config = await api('r2-upload-url', { fileName:file.name, contentType:file.type, size:file.size, mediaKind:'video' });
-      const response = await fetch(config.uploadUrl, { method:'PUT', headers:{ 'Content-Type':file.type, 'Cache-Control':'public, max-age=31536000, immutable' }, body:file });
-      if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS policy and try again.`);
-      productDraftVideos.push({ url:config.publicUrl, key:config.key, name:file.name });
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      setProductVideoUploadProgress({ label: `Preparing video ${index + 1} of ${total} · ${file.name}`, percent: (index / total) * 100, detail: 'Getting this video ready…' });
+      const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'video' });
+      await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
+        const overall = ((index + filePercent / 100) / total) * 100;
+        setProductVideoUploadProgress({ label: `Uploading video ${index + 1} of ${total} · ${file.name}`, percent: overall, detail: `${Math.round(filePercent)}% of this video uploaded` });
+      });
+      productDraftVideos.push({ url: config.publicUrl, key: config.key, name: file.name });
       renderProductVideoEditor();
+      setProductVideoUploadProgress({ label: `Added video ${index + 1} of ${total}`, percent: ((index + 1) / total) * 100, detail: `${file.name} is ready. The next video will appear as soon as it finishes.` });
     }
-    status.textContent = `${files.length} ${files.length === 1 ? 'video' : 'videos'} uploaded. Save the product to publish them.`;
-    toast('Product video uploaded.');
-  } catch (error) { status.textContent = error.message; toast(error.message); }
+    setProductVideoUploadProgress({ label: `All ${total} ${total === 1 ? 'video is' : 'videos are'} uploaded`, percent: 100, detail: 'Save the product to publish them.', done: true });
+    toast(`${total} ${total === 1 ? 'video' : 'videos'} uploaded.`);
+  } catch (error) {
+    const state = productVideoUploadState || {};
+    setProductVideoUploadProgress({ ...state, label: 'Upload stopped', detail: error.message, error: true });
+    toast(error.message);
+  } finally {
+    productVideoUploading = false;
+  }
 }
 function bindProductVideoUpload() {
   const zone = $('product-video-upload-zone'), input = $('product-video-files');
   $('choose-product-videos')?.addEventListener('click', () => input?.click());
-  input?.addEventListener('change', async () => { if (input.files?.length) await uploadProductVideos([...input.files]); input.value = ''; });
+  input?.addEventListener('change', async () => {
+    const files = [...(input.files || [])];
+    if (files.length) await uploadProductVideos(files);
+    input.value = '';
+  });
   $('product-video-preview-grid')?.addEventListener('click', event => {
     const button = event.target.closest('[data-remove-product-video]'); if (!button) return;
+    if (productVideoUploading) return toast('Please let the video upload finish before changing this list.');
     const index = Number(button.dataset.removeProductVideo), [removed] = productDraftVideos.splice(index, 1);
     if (removed?.key) removedImageKeys.push(removed.key);
     renderProductVideoEditor();
-    const status = $('product-video-upload-status'); if (status) status.textContent = 'Video removed. Save the product to apply the change.';
+    const status = $('product-video-upload-status'); if (status) status.innerHTML = 'Video removed. Save the product to apply the change.';
   });
   zone?.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('is-dragging'); });
   zone?.addEventListener('dragleave', () => zone.classList.remove('is-dragging'));
@@ -622,6 +738,7 @@ function productModal(product = null) {
   const isEdit = Boolean(product);
   productDraftVariants = createDraftVariants(product);
   productDraftVideos = Array.isArray(product?.videos) ? product.videos.map(video => typeof video === 'string' ? { url: video, key: '', name: 'Product video' } : ({ url: video.url || '', key: video.key || '', name: video.name || 'Product video' })).filter(video => video.url) : [];
+  productVariantUploadStates.clear(); productVideoUploadState = null; productVideoUploading = false;
   if (!productDraftVideos.length && (product?.videoUrl || product?.video)) productDraftVideos.push({ url: product.videoUrl || product.video, key: '', name: 'Existing product video' });
   removedImageKeys = [];
   $('product-modal-content').innerHTML = `<p class="admin-kicker">${isEdit ? 'Product details' : 'Add to the collection'}</p><h2>${isEdit ? 'Manage product' : 'New product'}</h2><p class="product-editor-intro">Set the details, colour options, photographs and size-by-size stock. Product prices exclude delivery.</p>
@@ -637,7 +754,7 @@ function productModal(product = null) {
       <label>Existing video link <span class="admin-muted-inline">Optional legacy link</span><input name="videoUrl" type="url" value="" placeholder="Optional externally hosted video URL"></label>
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
     </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label><input name="wholesaleOnly" type="checkbox" ${product?.wholesaleOnly || String(product?.category || '').toLowerCase().startsWith('wholesale') ? 'checked' : ''}> Wholesale customers only</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
-    <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><p class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></p></section>
+    <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><div class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></div></section>
     <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sets and stock</h3><p>Add individual colour choices or complete colour packs. Each option has its own photos, sizes and stock.</p></div><div class="product-variant-add-actions"><button type="button" class="admin-soft-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add single colour</button><div class="product-set-preset-control"><label for="colour-set-preset">Or choose a saved colour set</label><div><select id="colour-set-preset" aria-label="Choose a saved colour set"><option value="">Choose a colour set</option>${(window.SHOPSEY_COLOR_SETS || []).map(set => `<option value="${safe(set.id)}">${safe(set.title)}</option>`).join('')}</select><button type="button" class="admin-primary-button" id="add-product-colour-set"><i class="fa-solid fa-plus"></i> Add set</button></div></div><button type="button" class="admin-soft-button admin-custom-set-button" id="add-custom-colour-set"><i class="fa-solid fa-layer-group"></i> Create my own set</button></div></div><div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
@@ -671,20 +788,7 @@ function productModal(product = null) {
   $('product-modal-backdrop').classList.add('active');
   $('admin-product-form').addEventListener('submit', event => saveProduct(event, product));
 }
-function closeProductModal() { $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedImageKeys = []; }
-async function uploadImages(files) {
-  const uploads = [];
-  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
-  for (const file of files) {
-    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
-    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: image must be 12 MB or smaller.`);
-    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
-    const response = await fetch(config.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type, 'Cache-Control': 'public, max-age=31536000, immutable' }, body: file });
-    if (!response.ok) throw new Error(`Could not upload ${file.name}. Check the R2 bucket CORS settings and try again.`);
-    uploads.push({ url: config.publicUrl, key: config.key, name: file.name });
-  }
-  return uploads;
-}
+function closeProductModal() { if (uploadingVariants.size || productVideoUploading) return toast('Please let uploads finish before closing this product.'); $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedImageKeys = []; productVariantUploadStates.clear(); productVideoUploadState = null; }
 async function deleteRemovedR2Images(savedProduct) {
   const usedKeys = new Set();
   products.filter(p => p.id !== savedProduct.id).forEach(p => { (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })); (p.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); }); });
@@ -694,7 +798,9 @@ async function deleteRemovedR2Images(savedProduct) {
   for (const key of toDelete) await api('r2-delete-object', { key }).catch(error => console.warn('Could not remove old R2 image:', error.message));
 }
 async function saveProduct(event, existing) {
-  event.preventDefault(); const form = event.currentTarget; const btn = form.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Saving product…';
+  event.preventDefault();
+  if (uploadingVariants.size || productVideoUploading) return toast('Please wait for the current photo and video uploads to finish before saving.');
+  const form = event.currentTarget; const btn = form.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Saving product…';
   try {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
