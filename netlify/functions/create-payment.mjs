@@ -5,6 +5,7 @@ import { adjustInventory, imageForLine } from '../lib/inventory.mjs';
 import { calculateDealPricing } from '../lib/deal-pricing.mjs';
 
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
+const PROCESSING_FEE_RATE = 0.0195;
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return methodNotAllowed(['POST']);
@@ -126,10 +127,12 @@ export async function handler(event) {
         discount = money2(Math.max(0, Math.min(subtotal, discount)));
         discountCode = submittedCode;
       }
-      const amountDue = money2(subtotal - discount + deliveryFee);
+      const amountBeforeProcessing = money2(subtotal - discount + deliveryFee);
+      const processingFee = money2(amountBeforeProcessing * PROCESSING_FEE_RATE);
+      const amountDue = money2(amountBeforeProcessing + processingFee);
       const amountKobo = Math.round(amountDue * 100);
       const pending = {
-        reference, customer, customerUid, items, subtotal, regularSubtotal: money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee,
+        reference, customer, customerUid, items, subtotal, regularSubtotal: money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
         amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
         orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,
         stockReservationsReleased: false, discountReserved: Boolean(discountCode),
@@ -141,11 +144,11 @@ export async function handler(event) {
       if (discountRef) tx.update(discountRef, { reservedUses: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       tx.set(pendingRef, pending);
       tx.set(transactionRef, {
-        reference, status: 'initiated', amount: amountDue, deliveryFee, currency: 'GHS',
+        reference, status: 'initiated', amount: amountDue, deliveryFee, processingFee, currency: 'GHS',
         customerEmail: customer.email, customerName: `${customer.firstName} ${customer.lastName}`,
         createdAt: FieldValue.serverTimestamp()
       });
-      return { amountDue, amountKobo, deliveryFee };
+      return { amountDue, amountKobo, deliveryFee, processingFee };
     });
 
     let paystackResponse, result;
@@ -155,7 +158,7 @@ export async function handler(event) {
         headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
           callback_url: `${siteUrl}/confirmation.html?reference=${encodeURIComponent(reference)}`,
-          metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
+          metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
         })
       });
       result = await paystackResponse.json().catch(() => ({}));
@@ -167,6 +170,6 @@ export async function handler(event) {
     }
 
     await pendingRef.set({ accessCode: result.data.access_code }, { merge: true });
-    return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, deliveryFee: totals.deliveryFee, currency: 'GHS' });
+    return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, currency: 'GHS' });
   } catch (error) { return fail(error, error.statusCode || 400); }
 }
