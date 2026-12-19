@@ -52,6 +52,7 @@
     const content = document.getElementById('modal-content');
     if (!modal || !content) return;
     content.innerHTML = html;
+    window.SHOPSEY_APPLY_IMAGES?.(content);
     modal.classList.add('is-active');
     document.body.classList.add('no-scroll');
   }
@@ -464,7 +465,7 @@
       if (user) return;
       await new Promise(resolve => setTimeout(resolve, 1100));
       if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
-      showModal(`<div class="account-invite-modal"><div class="account-invite-copy"><p class="account-invite-eyebrow">SHOP SEY</p><h2>Welcome, lovely!</h2><p class="account-invite-lead">Create an account to save your favourite pieces and keep track of your orders.</p><a class="button button-dark button-full" href="account.html?mode=signup">Create an account</a><div class="account-invite-bottom"><span>Already have an account? <a href="account.html?mode=signin">Sign in</a></span><button type="button" data-dismiss-account-invite>Maybe later</button></div></div></div>`);
+      showModal(`<div class="account-invite-modal"><div class="account-invite-photo"><img data-shopsey-image="welcomeModalPhoto" src="images/women-12-back.webp" alt="A look from the SHOP SEY collection" loading="eager"></div><div class="account-invite-copy"><p class="account-invite-eyebrow">SHOP SEY</p><h2>A little more <em>Shop Sey</em></h2><p class="account-invite-lead">Save the pieces you love, pick up your cart whenever you are ready and keep an eye on your orders.</p><ul class="account-invite-benefits"><li>Save your favourite pieces</li><li>Your cart stays with you</li><li>Follow your orders</li></ul><a class="button button-dark button-full" href="account.html?mode=signup">Create your account</a><div class="account-invite-bottom"><span>Already have an account? <a href="account.html?mode=signin">Sign in</a></span><button type="button" data-dismiss-account-invite>Maybe later</button></div></div></div>`);
       document.querySelector('[data-dismiss-account-invite]')?.addEventListener('click', closeModal, { once: true });
     })();
   }

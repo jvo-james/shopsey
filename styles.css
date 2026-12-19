@@ -1471,3 +1471,271 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .account-invite-copy h2 { font-size: 30px; }
   .account-invite-bottom { align-items: center; flex-direction: column; }
 }
+
+/* SHOP SEY welcome invitation: blush, burgundy and a real collection photo. */
+.modal-backdrop:has(.account-invite-modal) {
+  padding: 22px;
+  background: rgba(39, 24, 30, .56);
+  backdrop-filter: blur(2px);
+}
+.modal-backdrop:has(.account-invite-modal) .site-modal {
+  width: min(760px, calc(100vw - 44px));
+  max-height: min(590px, 91vh);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #f0dce2;
+  border-radius: 9px;
+  background: #fff7f8;
+  box-shadow: 0 22px 65px rgba(41, 17, 27, .24);
+}
+.modal-backdrop:has(.account-invite-modal) .site-modal::before {
+  display: none;
+}
+.modal-backdrop:has(.account-invite-modal) .modal-close {
+  z-index: 5;
+  top: 13px;
+  right: 13px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #efd9e0;
+  border-radius: 50%;
+  background: rgba(255, 249, 250, .96);
+  color: #741b36;
+}
+.modal-backdrop:has(.account-invite-modal) .modal-close:hover {
+  background: #f8e8ed;
+  color: #5b1429;
+}
+.account-invite-modal {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  align-items: stretch;
+  min-height: 475px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: #fff7f8;
+}
+.account-invite-photo {
+  display: block !important;
+  position: relative;
+  min-width: 0;
+  min-height: 475px;
+  overflow: hidden;
+  background: #efd0d9;
+}
+.account-invite-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center 24%;
+}
+.account-invite-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  padding: 48px clamp(28px, 4vw, 48px) 36px;
+  background: #fff7f8;
+  text-align: left;
+}
+.account-invite-copy .account-invite-eyebrow {
+  margin: 0 0 12px;
+  color: #a65b72;
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: .17em;
+}
+.account-invite-copy h2 {
+  max-width: 390px;
+  margin: 0 30px 13px 0;
+  color: #401725;
+  font-family: var(--serif, Georgia, serif);
+  font-size: clamp(31px, 4vw, 43px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -.025em;
+}
+.account-invite-copy h2 em {
+  color: #8b2947;
+  font-style: italic;
+  font-weight: 400;
+}
+.account-invite-lead {
+  max-width: 390px;
+  margin: 0 0 17px;
+  color: #715a61;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.account-invite-benefits {
+  display: grid;
+  gap: 0;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #f0dfe4;
+}
+.account-invite-benefits li {
+  position: static;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0dfe4;
+  color: #583a44;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.account-invite-benefits li::before {
+  content: none;
+}
+.account-invite-copy .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 49px;
+  border: 1px solid #741b36;
+  border-radius: 4px;
+  background: #741b36;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  transition: background .18s ease, border-color .18s ease;
+}
+.account-invite-copy .button:hover {
+  transform: none;
+  border-color: #5d142b;
+  background: #5d142b;
+}
+.account-invite-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  width: 100%;
+  margin-top: 16px;
+}
+.account-invite-bottom span,
+.account-invite-bottom a,
+.account-invite-bottom button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #765f66;
+  font-size: 11px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.account-invite-bottom a {
+  color: #842541;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-invite-bottom button {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-invite-bottom button:hover,
+.account-invite-bottom a:hover {
+  color: #4d1426;
+}
+@media (max-width: 620px) {
+  .modal-backdrop:has(.account-invite-modal) {
+    padding: 13px;
+  }
+  .modal-backdrop:has(.account-invite-modal) .site-modal {
+    width: min(480px, calc(100vw - 26px));
+    max-height: 93vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 8px;
+  }
+  .account-invite-modal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 145px auto;
+    min-height: 0;
+  }
+  .account-invite-photo {
+    min-height: 145px;
+  }
+  .account-invite-photo img {
+    object-position: center 21%;
+  }
+  .account-invite-copy {
+    padding: 24px 24px 22px;
+  }
+  .account-invite-copy .account-invite-eyebrow {
+    margin-bottom: 8px;
+    font-size: 9px;
+  }
+  .account-invite-copy h2 {
+    margin: 0 32px 9px 0;
+    font-size: clamp(29px, 8vw, 36px);
+  }
+  .account-invite-lead {
+    margin-bottom: 13px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .account-invite-benefits {
+    margin-bottom: 16px;
+  }
+  .account-invite-benefits li {
+    padding: 7px 0;
+    font-size: 11px;
+  }
+  .account-invite-copy .button {
+    min-height: 46px;
+  }
+  .account-invite-bottom {
+    margin-top: 13px;
+    gap: 8px 12px;
+  }
+  .account-invite-bottom span,
+  .account-invite-bottom a,
+  .account-invite-bottom button {
+    font-size: 10px;
+  }
+  .modal-backdrop:has(.account-invite-modal) .modal-close {
+    top: 10px;
+    right: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .account-invite-modal {
+    grid-template-rows: 125px auto;
+  }
+  .account-invite-photo {
+    min-height: 125px;
+  }
+  .account-invite-copy {
+    padding: 20px 18px 18px;
+  }
+  .account-invite-copy h2 {
+    font-size: 28px;
+  }
+}
+@media (max-height: 620px) and (min-width: 621px) {
+  .modal-backdrop:has(.account-invite-modal) .site-modal {
+    max-height: 94vh;
+    overflow-y: auto;
+  }
+  .account-invite-modal,
+  .account-invite-photo {
+    min-height: 410px;
+  }
+  .account-invite-copy {
+    padding-top: 34px;
+    padding-bottom: 26px;
+  }
+}

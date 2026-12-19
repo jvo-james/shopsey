@@ -40,8 +40,8 @@ const siteImageGroups = [
   { title:'Shop by deal cards', description:'Each deal has its own photo. Keep these images consistent in style and brightness.', assets:[
     ['dealCard3For50','3 for GH₵50',''],['dealCard4For100','4 for GH₵100',''],['dealCard3For100','3 for GH₵100',''],['dealCard3For120','3 for GH₵120',''],['dealCard5For100','5 for GH₵100',''],['dealCard2For150','2 for GH₵150',''],['dealCard2For180','2 for GH₵180',''],['dealCard2For250','2 for GH₵250',''],['dealCard2For100','2 for GH₵100',''],['dealCard2For120','2 for GH₵120','']
   ]},
-  { title:'Other pages', description:'Photos used on the contact and delivery information pages and fallback product cards.', assets:[
-    ['contactHero','Contact page banner',''],['shippingHero','Delivery information banner',''],['fallbackFashion','Fallback fashion photo','']
+  { title:'Other pages', description:'Photos used on the contact and delivery information pages, the welcome pop-up and fallback product cards.', assets:[
+    ['welcomeModalPhoto','Welcome pop-up photo','The photo shown in the first-visit welcome pop-up.'],['contactHero','Contact page banner',''],['shippingHero','Delivery information banner',''],['fallbackFashion','Fallback fashion photo','']
   ]}
 ];
 let siteImageOverrides = {}, siteImageKeys = {}, siteImageOriginalKeys = {};

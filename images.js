@@ -2,6 +2,7 @@
 window.SHOPSEY_IMAGES = {
   "brandSocialCard": "images/shopsey-social.jpg",
   "brandFavicon": "images/shopsey-favicon.png",
+  "welcomeModalPhoto": "images/women-12-back.webp",
   "homeHero": "https://images.unsplash.com/photo-1776273920158-510b171e936f?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400",
   "categoryDressesBackground": "https://images.unsplash.com/photo-1566206091558-7f218b696731?auto=format&fit=crop&w=900&q=82",
   "categoryTopsBackground": "https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=900&q=82",
