@@ -4,6 +4,7 @@
   const categories = window.SHOPSEY_CATEGORIES || [];
   const departmentContent = {
     'Clothing': {
+      image: 'departmentClothing',
       icon: 'fa-shirt',
       description: 'Tops, bottoms, dresses and the pieces in between.',
       groups: [
@@ -14,16 +15,19 @@
       ]
     },
     'Shoes & Accessories': {
+      image: 'departmentShoes',
       icon: 'fa-bag-shopping',
       description: 'The finishing touches, from everyday bags to footwear.',
       groups: [{ title: 'Accessories & Shoes', items: ['Footwear', 'Shoes', 'Bags', 'Girly essentials'] }]
     },
     'Home & Lifestyle': {
+      image: 'departmentHome',
       icon: 'fa-house',
       description: 'Useful finds and little details for your space.',
       groups: [{ title: 'Around the Home', items: ['Decor items', 'Kitchen finds'] }]
     },
     'Wholesale': {
+      image: 'departmentWholesale',
       icon: 'fa-boxes-stacked',
       description: 'Bulk buying for approved wholesale accounts.',
       groups: [{ title: 'Wholesale Collection', items: ['Wholesale category'] }]
@@ -57,16 +61,20 @@
       const count = products.filter(product => base.categories.some(category => category.toLowerCase() === String(product.category || '').toLowerCase())).length;
       return { name, ...content, groups, count };
     }).filter(Boolean);
-    links.innerHTML = visibleGroups.map((group, index) => `
+    links.innerHTML = visibleGroups.map((group, index) => {
+      const image = window.SHOPSEY_IMAGES?.[group.image] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
+      const categoryCount = group.groups.reduce((n, row) => n + row.items.length, 0);
+      return `
       <details class="shop-department-card${group.name === 'Wholesale' ? ' shop-department-wholesale' : ''}">
         <summary>
-          <span class="shop-department-icon"><i class="fa-solid ${group.icon}" aria-hidden="true"></i></span>
-          <span class="shop-department-copy"><small>DEPARTMENT ${String(index + 1).padStart(2,'0')}</small><strong>${escapeHtml(group.name)}</strong><em>${escapeHtml(group.description)}</em></span>
-          <span class="shop-department-count">${group.count ? `${group.count} ${group.count === 1 ? 'piece' : 'pieces'}` : `${group.groups.reduce((n, row) => n + row.items.length, 0)} categories`}</span>
-          <span class="shop-department-toggle"><i class="fa-solid fa-plus" aria-hidden="true"></i></span>
+          <span class="shop-department-photo"><img src="${escapeHtml(image)}" data-shopsey-image="${escapeHtml(group.image)}" alt="${escapeHtml(group.name)} collection" loading="lazy"><span class="shop-department-photo-tag">${String(index + 1).padStart(2,'0')}</span></span>
+          <span class="shop-department-copy"><strong>${escapeHtml(group.name)}</strong><em>${escapeHtml(group.description)}</em><small>${group.count ? `${group.count} ${group.count === 1 ? 'piece' : 'pieces'} available` : `${categoryCount} categories`}</small></span>
+          <span class="shop-department-toggle" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
         </summary>
-        <div class="shop-department-panel">${group.groups.map(row => `<section><h3>${escapeHtml(row.title)}</h3><div>${row.items.map(item => `<a href="shop.html?category=${encodeURIComponent(item)}">${escapeHtml(item)}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`).join('')}</div></section>`).join('')}</div>
-      </details>`).join('');
+        <div class="shop-department-panel">${group.groups.map(row => `<section><h3>${escapeHtml(row.title)}</h3><div>${row.items.map(item => `<a href="shop.html?category=${encodeURIComponent(item)}">${escapeHtml(item)}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>`).join('')}</div></section>`).join('')}</div>
+      </details>`;
+    }).join('');
+    window.SHOPSEY_APPLY_IMAGES?.(links);
   }
   function populateCategoryChoices() {
     const category = byId('category-filter');
@@ -134,10 +142,19 @@
       if (title) title.textContent = 'Shop by deals';
       if (eyebrow) eyebrow.textContent = 'MORE FOR LESS';
       if (intro) intro.textContent = 'Browse every bundle offer in one place. Pick your favourites and let the cart keep track of your progress.';
-    } else if (!searchParam) {
+    } else if (searchParam) {
+      if (title) title.textContent = 'Search results';
+      if (eyebrow) eyebrow.textContent = 'YOUR SEARCH';
+      if (intro) intro.textContent = `Showing matches for “${searchParam}”. Browse the results below.`;
+    } else if ((byId('category-filter')?.value || 'all') !== 'all') {
+      const category = byId('category-filter').value;
+      if (title) title.textContent = category;
+      if (eyebrow) eyebrow.textContent = 'SHOP BY CATEGORY';
+      if (intro) intro.textContent = `Browse ${category.toLowerCase()} available at SHOP SEY.`;
+    } else {
       if (title) title.textContent = 'Shop all';
       if (eyebrow) eyebrow.textContent = 'SHOP SEY';
-      if (intro) intro.textContent = 'Explore the full SHOP SEY edit. Prices are shown before delivery.';
+      if (intro) intro.textContent = 'Browse the full SHOP SEY collection. Prices are shown before delivery.';
     }
   }
   function productSearchText(product) {
@@ -205,7 +222,7 @@
     const visible = filtered.slice(0, visibleCount);
     container.innerHTML = visible.map(window.SHOPSEY.cardMarkup).join('');
     const count = byId('shop-count');
-    if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} to discover`;
+    if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
     const visibleCountNode = byId('shop-visible-count');
     const loadWrap = byId('shop-load-more-wrap');
     if (visibleCountNode) visibleCountNode.textContent = `Showing ${visible.length} of ${filtered.length} pieces`;
@@ -216,9 +233,14 @@
     if (browser) browser.hidden = Boolean(dealParam || dealsOnly || searchParam || categoryValue !== 'all');
     updatePageHeading();
   }
-  document.addEventListener('DOMContentLoaded', async () => {
+  // shop.js is loaded at the end of shop.html, after the page markup. Initialise
+  // synchronously so a requested search, category or deal is visible immediately.
+  const initialiseShop = async () => {
     populateCategoryChoices();
     initialiseFiltersFromUrl();
+    // Render the requested destination immediately using the local/cache catalogue.
+    // The secure Firebase catalogue replaces it as soon as it is ready.
+    renderShop();
     ['category-filter','availability-filter','sort-filter'].forEach(id => {
       byId(id)?.addEventListener('change', () => { visibleCount = PAGE_SIZE; syncFiltersToUrl(); renderShop(); });
     });
@@ -237,5 +259,6 @@
     renderShop();
     window.addEventListener('shopsey-catalog-ready', () => { populateCategoryChoices(); renderShop(); });
     window.addEventListener('shopsey-customer-data', () => { populateCategoryChoices(); renderShop(); });
-  });
+  };
+  initialiseShop();
 })();

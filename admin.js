@@ -17,6 +17,35 @@ const categories = window.SHOPSEY_CATEGORIES || ['Tops','Dresses','Pants','Shoes
 const dealOptions = window.SHOPSEY_DEALS || [];
 const availabilityOptions = [{value:'ready',label:'Readily available'},{value:'handmade',label:'Custom made'},{value:'china',label:'China order'}];
 
+const siteImageGroups = [
+  { title:'Brand images', description:'The browser icon and image shown when someone shares your website link.', assets:[
+    ['brandFavicon','Browser icon','The small icon shown in browser tabs.'],
+    ['brandSocialCard','Link preview image','The image shown when someone shares your website link.']
+  ]},
+  { title:'Homepage', description:'The main photos customers see on the home page.', assets:[
+    ['homeHero','Main homepage banner','The large image behind the homepage welcome message.'],
+    ['homeEditorial','Homepage feature','The large image beside the featured collection text.'],
+    ['homeBag','Bag feature','The image used for the featured bag shortcut.'],
+    ['homeDeliveryBackground','Delivery section','The background image used in the delivery feature.']
+  ]},
+  { title:'Homepage category cards', description:'Photos used on the quick category links.', assets:[
+    ['categorySetsBackground','Two-Piece category',''],['categoryDressesBackground','Dresses category',''],['categoryTopsBackground','Body Shapers category',''],['categoryAccessoriesBackground','Bags category',''],['categoryKitchenBackground','Kitchen Finds category','']
+  ]},
+  { title:'Shop departments', description:'The large image cards above the product catalogue.', assets:[
+    ['departmentClothing','Clothing department',''],['departmentShoes','Shoes & accessories department',''],['departmentHome','Home & lifestyle department',''],['departmentWholesale','Wholesale collection','']
+  ]},
+  { title:'Header drop-down images', description:'The feature photos shown when customers open a department from the main header.', assets:[
+    ['navDeals','Deals menu',''],['navClothing','Clothing menu',''],['navAccessories','Shoes & accessories menu',''],['navLifestyle','Home & lifestyle menu','']
+  ]},
+  { title:'Shop by deal cards', description:'Each deal has its own photo. Keep these images consistent in style and brightness.', assets:[
+    ['dealCard3For50','3 for GH₵50',''],['dealCard4For100','4 for GH₵100',''],['dealCard3For100','3 for GH₵100',''],['dealCard3For120','3 for GH₵120',''],['dealCard5For100','5 for GH₵100',''],['dealCard2For150','2 for GH₵150',''],['dealCard2For180','2 for GH₵180',''],['dealCard2For250','2 for GH₵250',''],['dealCard2For100','2 for GH₵100',''],['dealCard2For120','2 for GH₵120','']
+  ]},
+  { title:'Other pages', description:'Photos used on the contact and delivery information pages and fallback product cards.', assets:[
+    ['contactHero','Contact page banner',''],['shippingHero','Delivery information banner',''],['fallbackFashion','Fallback fashion photo','']
+  ]}
+];
+let siteImageOverrides = {}, siteImageKeys = {}, siteImageOriginalKeys = {};
+
 function toast(message) {
   const node = $('admin-toast'); node.textContent = message; node.classList.add('visible');
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>node.classList.remove('visible'),3200);
@@ -704,10 +733,128 @@ async function saveDiscount(event){
 }
 async function toggleDiscount(id){const offer=discounts.find(d=>d.id===id);if(!offer)return;await fs.setDoc(fs.doc(db,'discounts',id),{active:offer.active===false,updatedAt:fs.serverTimestamp()},{merge:true});await refreshAll();toast('Discount code updated.');}
 async function deleteDiscount(id){if(!confirm(`Delete discount code ${id}?`))return;await fs.deleteDoc(fs.doc(db,'discounts',id));await refreshAll();toast('Discount code deleted.');}
+function safeSiteImageSource(value) {
+  const source = String(value || '').trim();
+  if (!source || source.length > 2000 || /[\r\n<>"`]/.test(source)) return '';
+  if (/^https:\/\//i.test(source)) return source;
+  if (/^\/(?!\/)[A-Za-z0-9_./-]+(?:\?[A-Za-z0-9_=&%-]*)?$/.test(source) && !source.includes('..')) return source;
+  if (/^images\/[A-Za-z0-9_./-]+$/.test(source) && !source.includes('..')) return source;
+  return '';
+}
+function siteImageDefault(key) { return window.SHOPSEY_IMAGE_DEFAULTS?.[key] || window.SHOPSEY_IMAGES?.[key] || ''; }
+function renderSiteImageManager() {
+  const host = $('site-image-library');
+  if (!host) return;
+  host.innerHTML = siteImageGroups.map((group, index) => `<details class="site-image-group"${index === 1 ? ' open' : ''}><summary class="site-image-group-heading"><div><span>IMAGE GROUP ${String(index + 1).padStart(2,'0')}</span><h2>${safe(group.title)}</h2><p>${safe(group.description)}</p></div><small>${group.assets.length} ${group.assets.length === 1 ? 'image' : 'images'} <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></small></summary><div class="site-image-grid">${group.assets.map(([key,label,help]) => {
+    const current = safeSiteImageSource(siteImageOverrides[key]) || siteImageDefault(key);
+    const preview = safe(current || '');
+    return `<article class="site-image-card" data-site-image-card="${safe(key)}"><div class="site-image-preview">${preview ? `<img src="${preview}" alt="${safe(label)} preview" loading="lazy">` : `<span class="site-image-empty"><i class="fa-regular fa-image"></i> No image set</span>`}<span class="site-image-preview-label">${safe(label)}</span></div><div class="site-image-card-content"><div class="site-image-title"><h3>${safe(label)}</h3><button type="button" class="site-image-reset" data-site-image-reset="${safe(key)}">Use original</button></div>${help ? `<p>${safe(help)}</p>` : ''}<label class="site-image-url-label">Image address<input type="text" inputmode="url" data-site-image-url="${safe(key)}" value="${safe(current)}" placeholder="Paste an https:// image address"></label><div class="site-image-actions"><button type="button" class="admin-soft-button" data-site-image-choose="${safe(key)}"><i class="fa-solid fa-arrow-up-from-bracket"></i> Upload photo</button><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" data-site-image-file="${safe(key)}" hidden><span class="site-image-upload-note">JPG, PNG, WebP or AVIF · up to 12 MB</span></div></div></article>`;
+  }).join('')}</div></details>`).join('');
+}
+function updateSiteImagePreview(key, source) {
+  const card = document.querySelector(`[data-site-image-card="${CSS.escape(key)}"]`);
+  if (!card) return;
+  const preview = card.querySelector('.site-image-preview');
+  const safeSource = safeSiteImageSource(source);
+  const label = card.querySelector('h3')?.textContent || 'Image';
+  preview.querySelector('img')?.remove();
+  preview.querySelector('.site-image-empty')?.remove();
+  if (safeSource) {
+    const img = document.createElement('img'); img.src = safeSource; img.alt = `${label} preview`; img.loading = 'lazy';
+    preview.prepend(img);
+  } else {
+    const empty = document.createElement('span'); empty.className = 'site-image-empty'; empty.innerHTML = '<i class="fa-regular fa-image"></i> No image set'; preview.prepend(empty);
+  }
+}
+async function uploadSiteImage(file, key) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp|avif|gif)$/.test(file.type)) throw new Error('Choose a JPG, PNG, WebP, AVIF or GIF image.');
+  if (file.size <= 0 || file.size > 12 * 1024 * 1024) throw new Error('Images must be no larger than 12 MB.');
+  const config = await api('r2-upload-url', { fileName:file.name, contentType:file.type, size:file.size, mediaKind:'site-image' });
+  const uploaded = await fetch(config.uploadUrl, { method:'PUT', headers:config.uploadHeaders || {'Content-Type':file.type}, body:file });
+  if (!uploaded.ok) throw new Error('The image could not be uploaded. Check your Cloudflare R2 settings and try again.');
+  const input = document.querySelector(`[data-site-image-url="${CSS.escape(key)}"]`);
+  if (input) input.value = config.publicUrl;
+  siteImageKeys[key] = config.key;
+  updateSiteImagePreview(key, config.publicUrl);
+  toast('Photo uploaded. Save image changes to publish it.');
+}
+async function saveSiteImages(event) {
+  event.preventDefault();
+  const button = $('save-site-images');
+  const inputs = [...document.querySelectorAll('[data-site-image-url]')];
+  const assets = {};
+  for (const input of inputs) {
+    const key = input.dataset.siteImageUrl;
+    const value = String(input.value || '').trim();
+    if (!value) continue;
+    const safeValue = safeSiteImageSource(value);
+    if (!safeValue) { input.focus(); throw new Error(`Enter a valid https image address for ${input.closest('.site-image-card')?.querySelector('h3')?.textContent || key}.`); }
+    const defaultValue = siteImageDefault(key);
+    if (safeValue !== defaultValue) assets[key] = safeValue;
+  }
+  const oldKeys = { ...siteImageOriginalKeys };
+  button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving photos…';
+  try {
+    await fs.setDoc(fs.doc(db,'settings','siteImages'), { assets, assetKeys:siteImageKeys, updatedAt:fs.serverTimestamp() }, { merge:true });
+    siteImageOverrides = assets;
+    siteImageOriginalKeys = { ...siteImageKeys };
+    window.SHOPSEY_IMAGES = { ...(window.SHOPSEY_IMAGE_DEFAULTS || {}), ...assets };
+    window.SHOPSEY_APPLY_IMAGES?.(document);
+    for (const [key, oldKey] of Object.entries(oldKeys)) {
+      const nextKey = siteImageKeys[key];
+      if (oldKey && oldKey !== nextKey && String(oldKey).startsWith('site/images/')) {
+        try { await api('r2-delete-object',{key:oldKey}); } catch (error) { console.warn('[SHOP SEY] Old site image could not be removed:',error); }
+      }
+    }
+    toast('Your website photos have been updated.');
+  } finally {
+    button.disabled = false; button.innerHTML = '<i class="fa-regular fa-floppy-disk"></i> Save image changes';
+  }
+}
+function bindSiteImageManager() {
+  const host = $('site-image-library');
+  if (!host || host.dataset.bound === 'true') return;
+  host.dataset.bound = 'true';
+  host.addEventListener('click', event => {
+    const choose = event.target.closest('[data-site-image-choose]');
+    const reset = event.target.closest('[data-site-image-reset]');
+    if (choose) host.querySelector(`[data-site-image-file="${CSS.escape(choose.dataset.siteImageChoose)}"]`)?.click();
+    if (reset) {
+      const key = reset.dataset.siteImageReset;
+      const input = host.querySelector(`[data-site-image-url="${CSS.escape(key)}"]`);
+      if (input) input.value = siteImageDefault(key);
+      delete siteImageKeys[key];
+      updateSiteImagePreview(key, siteImageDefault(key));
+      toast('Original photo selected. Save image changes to apply it.');
+    }
+  });
+  host.addEventListener('input', event => {
+    const input = event.target.closest('[data-site-image-url]');
+    if (!input) return;
+    const key = input.dataset.siteImageUrl;
+    delete siteImageKeys[key];
+    updateSiteImagePreview(key, input.value);
+  });
+  host.addEventListener('change', async event => {
+    const input = event.target.closest('[data-site-image-file]');
+    if (!input || !input.files?.[0]) return;
+    const card = input.closest('.site-image-card');
+    const choose = card?.querySelector('[data-site-image-choose]');
+    if (choose) { choose.disabled = true; choose.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading…'; }
+    try { await uploadSiteImage(input.files[0], input.dataset.siteImageFile); }
+    catch (error) { toast(error.message || 'The image could not be uploaded.'); }
+    finally { if (choose) { choose.disabled = false; choose.innerHTML = '<i class="fa-solid fa-arrow-up-from-bracket"></i> Upload photo'; } input.value = ''; }
+  });
+  $('site-images-form')?.addEventListener('submit', event => saveSiteImages(event).catch(error => toast(error.message || 'Your image changes could not be saved.')));
+}
+
 async function loadSettings() {
-  const [delivery,store]=await Promise.all([fs.getDoc(fs.doc(db,'settings','delivery')),fs.getDoc(fs.doc(db,'settings','store'))]);
+  const [delivery,store,siteImages]=await Promise.all([fs.getDoc(fs.doc(db,'settings','delivery')),fs.getDoc(fs.doc(db,'settings','store')),fs.getDoc(fs.doc(db,'settings','siteImages'))]);
   if(delivery.exists())Object.entries(delivery.data()).forEach(([key,value])=>{const input=$('delivery-settings-form').elements.namedItem(key);if(input)input.value=value??'';});
   if(store.exists())Object.entries(store.data()).forEach(([key,value])=>{const input=$('store-settings-form').elements.namedItem(key);if(input)input.value=value??'';});
+  if(siteImages.exists()){const settings=siteImages.data();siteImageOverrides=settings.assets&&typeof settings.assets==='object'?settings.assets:{};siteImageKeys=settings.assetKeys&&typeof settings.assetKeys==='object'?settings.assetKeys:{};siteImageOriginalKeys={...siteImageKeys};}else{siteImageOverrides={};siteImageKeys={};siteImageOriginalKeys={};}
+  renderSiteImageManager();
   $('admin-account-form').elements.namedItem('email').value = currentUser?.email || '';
   const notificationSnap = await fs.getDoc(fs.doc(db,'settings','notifications'));
   if(notificationSnap.exists())Object.entries(notificationSnap.data()).forEach(([key,value])=>{const input=$('admin-notification-settings-form').elements.namedItem(key);if(input){if(input.type==='checkbox')input.checked=Boolean(value);else input.value=value??'';}});
@@ -754,6 +901,7 @@ async function deleteReview(id){if(!confirm('Delete this review permanently?'))r
 function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin-sidebar');const backdrop=$('admin-sidebar-backdrop');const toggle=$('admin-sidebar-toggle');const open=typeof force==='boolean'?force:!sidebar.classList.contains('is-open');sidebar.classList.toggle('is-open',open);backdrop.classList.toggle('active',open);toggle?.classList.toggle('is-open',open);toggle?.setAttribute('aria-expanded',String(open));toggle?.setAttribute('aria-label',open?'Close dashboard navigation':'Open dashboard navigation');toggle.innerHTML=open?'<i class="fa-solid fa-xmark"></i>':'<span></span><span></span><span></span>'; }
 
 function bind() {
+  bindSiteImageManager();
   const categoryFilter = $('product-category-filter');
   if (categoryFilter) categoryFilter.innerHTML = `<option value="all">All categories</option>${categories.map(category => `<option value="${safe(category)}">${safe(category)}</option>`).join('')}`;
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});

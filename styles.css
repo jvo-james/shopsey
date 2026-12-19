@@ -1007,3 +1007,60 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .site-header .search-trigger,.site-header .bag-trigger{width:29px;min-width:29px;flex-basis:29px}
   .site-header .icon-control i{font-size:18px}
 }
+
+/* Deal cards: one calm photo, then the offer underneath. */
+.home-deal-strip{grid-auto-columns:minmax(220px,248px);gap:15px;padding:3px 2px 16px;align-items:stretch}
+.home-deal-card{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;min-height:0;padding:0;border:1px solid #e9e1db;border-radius:3px;background:#fff;color:#261e1b;box-shadow:0 5px 18px rgba(48,32,25,.045);isolation:auto}
+.home-deal-card:before{display:none!important}
+.home-deal-card:hover{transform:translateY(-3px);background:#fff;border-color:#d4c4b9;box-shadow:0 12px 25px rgba(48,32,25,.09)}
+.home-deal-media{display:block;width:100%;aspect-ratio:16/10;overflow:hidden;background:#eee8e1}
+.home-deal-card .home-deal-image{position:static;z-index:auto;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:1;mix-blend-mode:normal;transition:transform .45s ease}
+.home-deal-card:hover .home-deal-image{transform:scale(1.035)}
+.home-deal-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:8px;min-height:138px;padding:15px 16px 16px;background:#fff}
+.home-deal-card .home-deal-kicker{position:static;z-index:auto;max-width:none;font-size:8px;line-height:1.35;letter-spacing:.14em;text-transform:uppercase;color:#8c766b}
+.home-deal-card .home-deal-copy>strong{position:static;z-index:auto;display:block;margin:0;color:#2b211e;font-size:clamp(25px,2vw,30px);font-weight:550;line-height:1;letter-spacing:-.045em;white-space:nowrap}
+.home-deal-card .home-deal-copy>strong small{font-size:.34em;letter-spacing:.13em;font-weight:700}
+.home-deal-card .home-deal-foot{position:static;z-index:auto;max-width:none;margin-top:auto;color:#786e67;font-size:10px;line-height:1.4;letter-spacing:.025em;text-transform:none}
+.home-deal-featured{border-color:#d7bfc0;background:#fff}
+.home-deal-featured .home-deal-copy{background:#fff}
+.home-deal-featured .home-deal-kicker{color:#875263}
+.home-deal-featured .home-deal-copy>strong{color:#6f1d32}
+.home-deal-featured .home-deal-foot{color:#79636a}
+.home-deal-featured:hover{background:#fff;border-color:#bd929b}
+.nav-deals-story:after{background:linear-gradient(0deg,rgba(25,12,16,.82),rgba(25,12,16,.12) 80%)}
+.nav-lifestyle-story:after{background:linear-gradient(0deg,rgba(25,20,16,.76),rgba(25,20,16,.1) 82%)}
+
+/* Keep homepage product names and prices separate at split-screen widths. */
+@media (min-width:761px) and (max-width:1200px){
+  .home-arrivals .home-product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:27px 16px}
+}
+@media (min-width:761px) and (max-width:940px){
+  .home-arrivals .home-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 16px}
+}
+@media (max-width:760px){
+  .home-arrivals .home-product-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:25px 12px;overflow:visible;padding:0;margin:0;scroll-snap-type:none}
+  .home-arrivals .home-product-grid .product-card{min-width:0;width:auto;flex:none;scroll-snap-align:none}
+  .home-arrivals .home-product-grid .product-card-info{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "price" "meta" "status";align-items:start;column-gap:0;row-gap:5px;padding-top:11px}
+  .home-arrivals .home-product-grid .product-card-name{min-width:0;width:100%;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+  .home-arrivals .home-product-grid .product-card-price{justify-self:start;max-width:100%;white-space:normal;flex-wrap:wrap;font-size:12px;line-height:1.4}
+  .home-arrivals .home-product-grid .product-card-meta{font-size:9px;overflow-wrap:anywhere}
+  .home-arrivals .home-product-grid .availability-text{font-size:8px}
+}
+@media (min-width:761px) and (max-width:940px){
+  .home-arrivals .home-product-grid .product-card-info{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "price" "meta" "status";align-items:start;row-gap:5px}
+  .home-arrivals .home-product-grid .product-card-price{justify-self:start;white-space:normal}
+  .home-arrivals .home-product-grid .product-card-name{overflow-wrap:anywhere}
+}
+
+/* Give the website credit a clear place in the footer. */
+.byline-trigger{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border:1px solid rgba(255,255,255,.42);border-radius:2px;background:rgba(255,255,255,.07);color:#fff;font-size:11px;font-weight:700;letter-spacing:.055em;text-decoration:none;text-underline-offset:3px;transition:background .2s ease,border-color .2s ease,color .2s ease}
+.byline-trigger:hover{background:#fff;border-color:#fff;color:#6f1d32}
+@media(max-width:760px){.byline-trigger{min-height:33px;padding:0 10px;font-size:10px;white-space:nowrap}}
+
+/* Slightly larger mobile header icons, while keeping the controls easy to fit. */
+@media(max-width:760px){
+  .site-header .icon-control i{font-size:21px}
+}
+@media(max-width:380px){
+  .site-header .icon-control i{font-size:20px}
+}
