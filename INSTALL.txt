@@ -1,17 +1,13 @@
-SHOP SEY welcome modal update
+SHOP SEY welcome pop-up refinement
 
-Replace the included files in the matching locations in your existing project.
-
-Files:
+Replace these files in your existing project, keeping their folder paths:
 - script.js
 - styles.css
 - images.js
-- admin.js
-- netlify/functions/public-site-images.mjs
 
-The welcome pop-up uses the existing image images/women-12-back.webp as its starting photo.
-The image is also available under Admin > Store Images > Other pages as "Welcome pop-up photo".
+The welcome pop-up now has larger, more feminine typography, italic accents,
+small Font Awesome feature icons and a pink Unsplash fashion photo with a
+face-focused crop for mobile. The existing welcome-photo admin override still
+works under Admin > Store Images > Other pages.
 
-Redeploy the Netlify site and functions after replacing the files so the public image allowlist update is live.
-
-The existing first-visit, signed-in suppression, sign-in and dismiss behaviour is preserved.
+No Netlify function changes or new environment variables are required.
