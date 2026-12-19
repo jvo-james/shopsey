@@ -1094,3 +1094,57 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .account-invite-benefits li{font-size:12px}
   .account-invite-bottom{margin-top:15px}
 }
+
+
+/* Just Added: swipe through products on phones instead of using a dense grid. */
+@media (max-width: 760px) {
+  .home-arrivals .home-product-grid {
+    display: flex !important;
+    flex-flow: row nowrap;
+    grid-template-columns: none !important;
+    gap: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 18px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 18px 14px;
+    margin: 0 -18px;
+  }
+
+  .home-arrivals .home-product-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-arrivals .home-product-grid .product-card {
+    flex: 0 0 min(76vw, 292px);
+    width: min(76vw, 292px);
+    min-width: 0;
+    max-width: 292px;
+    scroll-snap-align: start;
+  }
+
+  .home-arrivals .home-product-grid .product-card-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "name" "price" "meta" "status";
+    align-items: start;
+    justify-items: start;
+    row-gap: 5px;
+  }
+
+  .home-arrivals .home-product-grid .product-card-name {
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .home-arrivals .home-product-grid .product-card-price {
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+}
