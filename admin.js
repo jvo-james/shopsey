@@ -267,7 +267,7 @@ function openOrder(reference) {
       ${details('Delivery method',c.deliveryMethod,true)}${details('Delivery destination',c.deliveryDestination,true)}${details('Delivery notes',c.notes,true)}${details('Social contact',c.socialPlatform ? `${c.socialPlatform}: ${c.socialHandle||'Not provided'}` : 'Not provided',true)}${details('Order received',dateText(order.createdAt),true)}
     </div></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Items ordered</h3><span>${(order.items||[]).reduce((n,x)=>n+Number(x.quantity||1),0)} pieces</span></div>${itemHtml||'<p>No item details recorded.</p>'}</section>
-    <section class="drawer-section"><div class="drawer-section-heading"><h3>Payment summary</h3><span>${safe(order.currency||'GHS')}</span></div><div class="drawer-totals"><div class="drawer-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div><div class="drawer-total-line"><span>Discount${order.discountCode?` (${safe(order.discountCode)})`:''}</span><strong>−${money(order.discount)}</strong></div><div class="drawer-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div><div class="drawer-customer-grid" style="margin-top:16px">${details('Payment status',order.paymentStatus)}${details('Paystack channel',order.paystack?.channel)}${details('Payment reference',order.reference||order.id,true)}</div></section>
+    <section class="drawer-section"><div class="drawer-section-heading"><h3>Payment summary</h3><span>${safe(order.currency||'GHS')}</span></div><div class="drawer-totals"><div class="drawer-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div>${Number(order.discount||0)>0?`<div class="drawer-total-line"><span>Discount${order.discountCode?` (${safe(order.discountCode)})`:''}</span><strong>−${money(order.discount)}</strong></div>`:''}${Number(order.deliveryFee||0)>0?`<div class="drawer-total-line"><span>Bus delivery</span><strong>${money(order.deliveryFee)}</strong></div>`:''}${Number(order.processingFee||0)>0?`<div class="drawer-total-line"><span>Processing fee</span><strong>${money(order.processingFee)}</strong></div>`:''}<div class="drawer-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div><div class="drawer-customer-grid" style="margin-top:16px">${details('Payment status',order.paymentStatus)}${details('Paystack channel',order.paystack?.channel)}${details('Payment reference',order.reference||order.id,true)}</div></section>
     <section class="drawer-section tracking-admin-section"><div class="drawer-section-heading"><h3>Delivery tracking</h3><span>Customer receives an email update</span></div><form id="drawer-status-form" class="drawer-status-form"><label>Order status / journey stage<select name="status">${orderStatuses.map(s=>`<option ${order.orderStatus===s?'selected':''}>${s}</option>`).join('')}</select></label><label>Current location<input name="currentLocation" maxlength="120" value="${safe(order.currentLocation||'') }" placeholder="e.g. Accra sorting point, VIP Circle or Guangzhou warehouse"></label><div class="tracking-admin-dates"><label>Estimated arrival from<input type="date" name="estimatedDeliveryFrom" value="${safe(order.estimatedDeliveryFrom||'')}"></label><label>Estimated arrival by<input type="date" name="estimatedDeliveryTo" value="${safe(order.estimatedDeliveryTo||'')}"></label></div><label>Update for customer<textarea name="note" maxlength="1000" placeholder="Tell the customer what has happened and what comes next…"></textarea></label><button class="admin-primary-button" type="submit">Save tracking update & email customer</button></form></section>
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Order history</h3><span>${(order.statusHistory||[]).length} updates</span></div><ol class="drawer-timeline">${historyHtml||'<li><strong>Order received</strong><small>Payment verified</small></li>'}</ol></section>`;
   $('order-drawer').classList.add('open');$('order-drawer').setAttribute('aria-hidden','false');$('order-drawer-backdrop').classList.add('active');
@@ -298,7 +298,7 @@ function openTransaction(reference) {
     ${detailBlock('Customer',transaction.customerName)}${detailBlock('Customer email',transaction.customerEmail)}
     ${detailBlock('Payment channel',transaction.channel)}${detailBlock('Payment date',dateText(transaction.paidAt || transaction.createdAt))}
     ${detailBlock('Amount',money(transaction.amount))}${detailBlock('Currency',transaction.currency || 'GHS')}
-    ${detailBlock('Delivery fee',money(transaction.deliveryFee))}${detailBlock('Refund status',transaction.refundStatus || 'Not refunded')}
+    ${detailBlock('Delivery fee',money(transaction.deliveryFee))}${detailBlock('Processing fee',money(transaction.processingFee))}${detailBlock('Refund status',transaction.refundStatus || 'Not refunded')}
     ${detailBlock('Gateway status',transaction.gatewayStatus || transaction.status)}
   </div></section>
   ${linkedOrder ? `<section class="drawer-section"><div class="drawer-section-heading"><h3>Related order</h3><button type="button" class="admin-text-button" data-open-related-order="${safe(linkedOrder.id)}">Open ${safe(linkedOrder.orderNumber || 'order')}</button></div><p>View the full customer details, items and delivery tracking for this payment.</p></section>` : ''}`;
@@ -391,13 +391,13 @@ async function bulkUpdateOrders(){
   try{for(const reference of selectedOrders)await api('admin-order-status',{reference,status,note:'Order updated by SHOP SEY.'});selectedOrders.clear();await refreshAll();toast('Selected orders have been updated.');}
   catch(error){toast(error.message);}finally{btn.disabled=false;btn.textContent='Apply';renderOrders();}
 }
-const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d' };
+const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d', Wine:'#69263a', Nude:'#c6a48a', Yellow:'#e3c64d', Peach:'#e7a58f' };
 function imageValue(value) { return typeof value === 'string' ? value : (value?.url || value?.src || ''); }
 function createDraftVariants(product) {
   if (Array.isArray(product?.variants) && product.variants.length) return product.variants.map((variant, index) => {
     const images = (variant.images || []).map(imageValue).filter(Boolean);
     const imageKeys = variant.imageKeys || (variant.images || []).map(image => typeof image === 'object' ? image.key || '' : '');
-    return { name: variant.name || `Colour ${index + 1}`, hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), isColorSet: Boolean(variant.isColorSet), colorSetId: variant.colorSetId || '', setColors: Array.isArray(variant.setColors) ? variant.setColors.map(item => ({ name: String(item.name || ''), quantity: Math.max(1, Number(item.quantity || 1)) })) : [], breakdown: variant.breakdown || '', sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
+    return { name: variant.name || `Colour ${index + 1}`, hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), isColorSet: Boolean(variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length > 0)), colorSetId: variant.colorSetId || '', setColors: Array.isArray(variant.setColors) ? variant.setColors.map(item => ({ name: String(item.name || ''), quantity: Math.max(1, Number(item.quantity || 1)) })) : [], breakdown: variant.breakdown || '', sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
   });
   const colours = product?.colours?.length ? product.colours : ['Default'];
   const sizes = product?.sizes?.length ? product.sizes : ['One size'];
@@ -409,22 +409,38 @@ function createDraftVariants(product) {
     sizes: sizes.map((size, sizeIndex) => ({ size, stock: index === 0 && sizeIndex === 0 ? Number(product?.stock || 0) : 0, reservedStock: index === 0 && sizeIndex === 0 ? Number(product?.reservedStock || 0) : 0 }))
   }));
 }
+
+function updateVariantSetBreakdown(variant) {
+  const items = (variant.setColors || []).filter(item => String(item.name || '').trim());
+  variant.breakdown = items.map(item => `${Math.max(1, Math.floor(Number(item.quantity || 1)))}× ${String(item.name).trim()}`).join(', ');
+  return variant.breakdown;
+}
 function renderVariantEditor() {
   const host = $('product-variants-editor'); if (!host) return;
   const colourCards = productDraftVariants.map((variant, vi) => {
+    const isSet = Boolean(variant.isColorSet);
     const sizeRows = variant.sizes.map((row, si) => {
       const options = [...new Set([...sizeOptions, row.size])].filter(Boolean).map(size => `<option value="${safe(size)}" ${size === row.size ? 'selected' : ''}>${safe(size)}</option>`).join('');
-      return `<div class="variant-size-row"><select aria-label="Size" data-variant-size="${vi}" data-size-index="${si}">${options}</select><label>Qty<input type="number" min="0" step="1" value="${Number(row.stock || 0)}" data-variant-stock="${vi}" data-size-index="${si}"></label><span class="variant-reserved">${Number(row.reservedStock || 0)} reserved</span><button type="button" class="variant-remove-size" data-remove-size="${vi}" data-size-index="${si}" aria-label="Remove size"><i class="fa-solid fa-xmark"></i></button></div>`;
+      return `<div class="variant-size-row"><select aria-label="Size" data-variant-size="${vi}" data-size-index="${si}">${options}</select><label>Quantity<input type="number" min="0" step="1" value="${Number(row.stock || 0)}" data-variant-stock="${vi}" data-size-index="${si}"></label><span class="variant-reserved">${Number(row.reservedStock || 0)} reserved</span><button type="button" class="variant-remove-size" data-remove-size="${vi}" data-size-index="${si}" aria-label="Remove size"><i class="fa-solid fa-xmark"></i></button></div>`;
     }).join('');
     const availablePresets = sizeOptions.filter(size => !variant.sizes.some(row => String(row.size).toLowerCase() === size.toLowerCase()));
     const presetOptions = availablePresets.map(size => `<option value="${safe(size)}">${safe(size)}</option>`).join('');
     const sizeTools = `<div class="variant-add-size-tools"><select data-size-preset="${vi}" aria-label="Choose a standard size"><option value="">Choose a size</option>${presetOptions}</select><input type="text" data-size-custom="${vi}" maxlength="24" placeholder="Or enter a custom size"><button type="button" class="admin-soft-button variant-add-size" data-add-variant-size="${vi}"><i class="fa-solid fa-plus"></i> Add size</button></div>`;
     const swatches = Object.entries(swatchDefaults).map(([name, hex]) => `<button type="button" class="variant-swatch ${String(variant.hex).toLowerCase() === hex.toLowerCase() ? 'is-selected' : ''}" data-variant-swatch="${vi}" data-swatch-name="${safe(name)}" data-swatch-hex="${hex}" title="${safe(name)}" aria-label="Choose ${safe(name)}"><i style="--swatch:${hex}"></i><span>${safe(name)}</span></button>`).join('');
-    const setEditor = variant.isColorSet ? `<div class="variant-subsection variant-set-editor"><div class="variant-subsection-head"><div><h4>Colour set breakdown</h4><p>Customers buy this combination as one complete pack.</p></div></div><label>Pack breakdown<input type="text" maxlength="240" value="${safe(variant.breakdown || variant.setColors.map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', '))}" data-variant-breakdown="${vi}" placeholder="2× Black, 1× Pink, 1× Blue"></label><div class="variant-set-swatches">${variant.setColors.map(item => `<span><i style="--swatch:${safe(window.SHOPSEY_COLOR_HEX?.[item.name] || swatchDefaults[item.name] || '#9c8b80')}"></i>${Number(item.quantity || 1)}× ${safe(item.name)}</span>`).join('')}</div></div>` : '';
-    const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(variant.name)} product view"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as colour thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Storefront thumbnail' : `View ${ii + 1}`}</figcaption></figure>`).join('');
-    return `<article class="product-variant-card" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Colour option ${vi + 1}</span><h3>${safe(variant.name || 'New colour')}</h3></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove colour</button></div><div class="product-variant-fields"><label>Colour name<input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="e.g. Burgundy"></label><label class="variant-colour-picker">Custom colour<input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as main storefront colour</label></div>${setEditor}<div class="variant-swatch-picker"><div><h4>Choose a colour swatch</h4><p>Select a close shade, then give it the name customers will see.</p></div><div class="variant-swatch-grid">${swatches}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Set the available quantity for each size in this colour.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photographs</h4><p>Upload several views for this colour. Choose the storefront thumbnail with the star.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
+    const colorNames = Object.keys(swatchDefaults).map(name => `<option value="${safe(name)}">${safe(name)}</option>`).join('');
+    const setRows = (variant.setColors || []).map((item, ci) => `<div class="set-colour-row" data-set-colour-row="${vi}" data-set-colour-index="${ci}"><label><span>Colour</span><select data-set-colour-name="${vi}" data-set-colour-index="${ci}"><option value="">Choose a colour</option>${colorNames.replace(`value="${safe(item.name)}"`, `value="${safe(item.name)}" selected`)}</select></label><label class="set-colour-quantity"><span>Pieces</span><input type="number" min="1" max="99" step="1" value="${Math.max(1, Number(item.quantity || 1))}" data-set-colour-quantity="${vi}" data-set-colour-index="${ci}"></label><button type="button" class="set-colour-remove" data-remove-set-colour="${vi}" data-set-colour-index="${ci}" aria-label="Remove colour from set"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+    const pieceCount = (variant.setColors || []).reduce((total, item) => total + Math.max(1, Number(item.quantity || 1)), 0);
+    const setSummary = (variant.setColors || []).length
+      ? `<div class="set-pack-summary"><span>Sold together as one complete set</span><strong>${pieceCount} ${pieceCount === 1 ? 'piece' : 'pieces'} in this set</strong><p>${(variant.setColors || []).map(item => `${Math.max(1, Number(item.quantity || 1))} × ${safe(item.name || 'Colour not chosen')}`).join('  ·  ')}</p></div>`
+      : '<p class="variant-empty set-empty-note">Add the colours that come inside this pack. Customers will buy the full combination together.</p>';
+    const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(variant.name)} product view"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as colour thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Main photo for this option' : `Photo ${ii + 1}`}</figcaption></figure>`).join('');
+    const optionType = `<label class="variant-type-field"><span>How is this option sold?</span><select data-variant-type="${vi}"><option value="single" ${!isSet ? 'selected' : ''}>One colour at a time</option><option value="set" ${isSet ? 'selected' : ''}>A fixed colour set</option></select><small>Choose a single colour or a pack customers must buy together.</small></label>`;
+    const nameField = `<label class="variant-name-field"><span>${isSet ? 'Set name' : 'Colour name'}</span><input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="${isSet ? 'e.g. Biker Pink Set' : 'e.g. Burgundy'}"></label>`;
+    const singleColourTools = !isSet ? `<label class="variant-colour-picker"><span>Colour shade</span><input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><div class="variant-swatch-picker"><div><h4>Choose a colour</h4><p>Pick the closest shade. The colour name will be shown to customers.</p></div><div class="variant-swatch-grid">${swatches}</div></div>` : '';
+    const setBuilder = isSet ? `<div class="variant-subsection variant-set-builder"><div class="variant-subsection-head"><div><h4>What's inside this set?</h4><p>Add each colour and the number of pieces included. No individual colour choice is shown to customers.</p></div><span class="variant-set-count">${pieceCount} pcs</span></div><div class="set-colour-list">${setRows}</div><button type="button" class="admin-soft-button set-colour-add" data-add-set-colour="${vi}"><i class="fa-solid fa-plus"></i> Add a colour to this set</button>${setSummary}<input type="hidden" value="${safe(variant.breakdown || '')}" data-variant-breakdown="${vi}"></div>` : '';
+    return `<article class="product-variant-card ${isSet ? 'is-colour-set' : 'is-single-colour'}" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Option ${vi + 1}</span><h3>${safe(variant.name || (isSet ? 'New colour set' : 'New colour'))}</h3><span class="variant-type-badge">${isSet ? 'Complete set' : 'Single colour'}</span></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove option</button></div><div class="product-variant-fields">${optionType}${nameField}<label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as the main option shown in the shop</label></div>${singleColourTools}${setBuilder}<div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Enter how many pieces are available for each size in this option.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photos</h4><p>Upload photos for this colour or set. Choose the first photo customers should see.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><p class="variant-upload-progress" data-upload-progress="${vi}" aria-live="polite"></p></div></article>`;
   }).join('');
-  host.innerHTML = colourCards || '<p class="variant-empty">Add a colour to begin organising its images and stock.</p>';
+  host.innerHTML = colourCards || '<p class="variant-empty">Add a single colour or a colour set to start.</p>';
   bindVariantEditor(host);
 }
 function bindVariantEditor(host) {
@@ -440,7 +456,19 @@ function bindVariantEditor(host) {
     const makeThumbnail = event.target.closest('[data-make-thumbnail]');
     const choose = event.target.closest('[data-choose-variant-files]');
     const swatch = event.target.closest('[data-variant-swatch]');
-    if (swatch) {
+    const addSetColour = event.target.closest('[data-add-set-colour]');
+    const removeSetColour = event.target.closest('[data-remove-set-colour]');
+    if (addSetColour) {
+      const index = Number(addSetColour.dataset.addSetColour);
+      productDraftVariants[index].setColors ||= [];
+      productDraftVariants[index].setColors.push({ name: '', quantity: 1 });
+      renderVariantEditor();
+    } else if (removeSetColour) {
+      const vi = Number(removeSetColour.dataset.removeSetColour), ci = Number(removeSetColour.dataset.setColourIndex);
+      productDraftVariants[vi].setColors.splice(ci, 1);
+      updateVariantSetBreakdown(productDraftVariants[vi]);
+      renderVariantEditor();
+    } else if (swatch) {
       const index = Number(swatch.dataset.variantSwatch);
       productDraftVariants[index].hex = swatch.dataset.swatchHex;
       productDraftVariants[index].name = swatch.dataset.swatchName;
@@ -486,9 +514,37 @@ function bindVariantEditor(host) {
     const stock = event.target.closest('[data-variant-stock]');
     const files = event.target.closest('[data-variant-files]');
     const breakdown = event.target.closest('[data-variant-breakdown]');
-    if (name) { productDraftVariants[Number(name.dataset.variantName)].name = name.value.trim(); name.closest('.product-variant-card').querySelector('h3').textContent = name.value.trim() || 'New colour'; }
+    const type = event.target.closest('[data-variant-type]');
+    const setColourName = event.target.closest('[data-set-colour-name]');
+    const setColourQuantity = event.target.closest('[data-set-colour-quantity]');
+    if (type) {
+      const index = Number(type.dataset.variantType);
+      productDraftVariants[index].isColorSet = type.value === 'set';
+      if (productDraftVariants[index].isColorSet) {
+        productDraftVariants[index].setColors ||= [];
+        productDraftVariants[index].colorSetId = productDraftVariants[index].colorSetId || '';
+        productDraftVariants[index].breakdown = updateVariantSetBreakdown(productDraftVariants[index]);
+      } else {
+        productDraftVariants[index].colorSetId = '';
+        productDraftVariants[index].breakdown = '';
+      }
+      renderVariantEditor();
+    }
+    if (name) { productDraftVariants[Number(name.dataset.variantName)].name = name.value.trim(); name.closest('.product-variant-card').querySelector('h3').textContent = name.value.trim() || (productDraftVariants[Number(name.dataset.variantName)].isColorSet ? 'New colour set' : 'New colour'); }
     if (hex) productDraftVariants[Number(hex.dataset.variantHex)].hex = hex.value;
     if (breakdown) productDraftVariants[Number(breakdown.dataset.variantBreakdown)].breakdown = breakdown.value.trim();
+    if (setColourName) {
+      const vi = Number(setColourName.dataset.setColourName), ci = Number(setColourName.dataset.setColourIndex);
+      productDraftVariants[vi].setColors[ci].name = setColourName.value;
+      productDraftVariants[vi].breakdown = updateVariantSetBreakdown(productDraftVariants[vi]);
+      renderVariantEditor();
+    }
+    if (setColourQuantity) {
+      const vi = Number(setColourQuantity.dataset.setColourQuantity), ci = Number(setColourQuantity.dataset.setColourIndex);
+      productDraftVariants[vi].setColors[ci].quantity = Math.max(1, Math.floor(Number(setColourQuantity.value || 1)));
+      productDraftVariants[vi].breakdown = updateVariantSetBreakdown(productDraftVariants[vi]);
+      renderVariantEditor();
+    }
     if (storefront) { const index = Number(storefront.dataset.storefrontVariant); productDraftVariants.forEach((v, i) => v.storefront = i === index); renderVariantEditor(); }
     if (size) productDraftVariants[Number(size.dataset.variantSize)].sizes[Number(size.dataset.sizeIndex)].size = size.value;
     if (stock) productDraftVariants[Number(stock.dataset.variantStock)].sizes[Number(stock.dataset.sizeIndex)].stock = Math.max(0, Math.floor(Number(stock.value || 0)));
@@ -582,7 +638,7 @@ function productModal(product = null) {
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
     </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label><input name="wholesaleOnly" type="checkbox" ${product?.wholesaleOnly || String(product?.category || '').toLowerCase().startsWith('wholesale') ? 'checked' : ''}> Wholesale customers only</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
     <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><p class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></p></section>
-    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sizes and quantities</h3><p>Keep each colour's photographs and stock together.</p></div><div class="product-variant-add-actions"><button type="button" class="admin-soft-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add colour</button><select id="colour-set-preset" aria-label="Choose a colour set">${(window.SHOPSEY_COLOR_SETS || []).map(set => `<option value="${safe(set.id)}">${safe(set.title)}</option>`).join('')}</select><button type="button" class="admin-primary-button" id="add-product-colour-set"><i class="fa-solid fa-layer-group"></i> Add colour set</button></div></div><div id="product-variants-editor"></div></section>
+    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sets and stock</h3><p>Add individual colour choices or complete colour packs. Each option has its own photos, sizes and stock.</p></div><div class="product-variant-add-actions"><button type="button" class="admin-soft-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add single colour</button><div class="product-set-preset-control"><label for="colour-set-preset">Or choose a saved colour set</label><div><select id="colour-set-preset" aria-label="Choose a saved colour set"><option value="">Choose a colour set</option>${(window.SHOPSEY_COLOR_SETS || []).map(set => `<option value="${safe(set.id)}">${safe(set.title)}</option>`).join('')}</select><button type="button" class="admin-primary-button" id="add-product-colour-set"><i class="fa-solid fa-plus"></i> Add set</button></div></div><button type="button" class="admin-soft-button admin-custom-set-button" id="add-custom-colour-set"><i class="fa-solid fa-layer-group"></i> Create my own set</button></div></div><div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
@@ -592,17 +648,24 @@ function productModal(product = null) {
   $('add-product-colour').addEventListener('click', () => {
     productDraftVariants.forEach(v => v.storefront = false);
     const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
-    productDraftVariants.push({ name: `Colour ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes });
+    productDraftVariants.push({ name: `Colour ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: false });
     renderVariantEditor();
   });
   $('add-product-colour-set').addEventListener('click', () => {
     const preset = (window.SHOPSEY_COLOR_SETS || []).find(set => set.id === $('colour-set-preset').value);
-    if (!preset) return toast('Choose a colour set first.');
-    if (productDraftVariants.some(variant => variant.name.toLowerCase() === preset.name.toLowerCase())) return toast('That colour set is already in this product.');
+    if (!preset) return toast('Choose a saved colour set first.');
+    const presetName = preset.title || preset.name;
+    if (productDraftVariants.some(variant => variant.name.toLowerCase() === presetName.toLowerCase())) return toast('That colour set is already in this product.');
     productDraftVariants.forEach(v => v.storefront = false);
     const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
     const setColors = preset.colours.map(item => ({ ...item }));
-    productDraftVariants.push({ name: preset.name, hex: window.SHOPSEY_COLOR_HEX?.[setColors[0]?.name] || '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: true, colorSetId: preset.id, setColors, breakdown: setColors.map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', ') });
+    productDraftVariants.push({ name: presetName, hex: window.SHOPSEY_COLOR_HEX?.[setColors[0]?.name] || '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: true, colorSetId: preset.id, setColors, breakdown: setColors.map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', ') });
+    renderVariantEditor();
+  });
+  $('add-custom-colour-set').addEventListener('click', () => {
+    productDraftVariants.forEach(v => v.storefront = false);
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
+    productDraftVariants.push({ name: `Colour set ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: true, colorSetId: '', setColors: [], breakdown: '' });
     renderVariantEditor();
   });
   $('product-modal-backdrop').classList.add('active');
@@ -638,13 +701,15 @@ async function saveProduct(event, existing) {
     const variants = productDraftVariants.map(variant => ({
       name: String(variant.name || '').trim(), hex: variant.hex || '#9c8b80', storefront: Boolean(variant.storefront),
       images: [...variant.images], imageKeys: [...variant.imageKeys], thumbnailIndex: 0,
-      isColorSet: Boolean(variant.isColorSet), colorSetId: variant.colorSetId || '', setColors: (variant.setColors || []).map(item => ({ name: String(item.name || ''), quantity: Math.max(1, Math.floor(Number(item.quantity || 1))) })), breakdown: String(variant.breakdown || ''),
+      isColorSet: Boolean(variant.isColorSet), colorSetId: variant.isColorSet ? (variant.colorSetId || '') : '', setColors: variant.isColorSet ? (variant.setColors || []).map(item => ({ name: String(item.name || '').trim(), quantity: Math.max(1, Math.floor(Number(item.quantity || 1))) })) : [], breakdown: variant.isColorSet ? (variant.setColors || []).filter(item => String(item.name || '').trim()).map(item => `${Math.max(1, Math.floor(Number(item.quantity || 1)))}× ${String(item.name).trim()}`).join(', ') : '',
       sizes: variant.sizes.map(row => ({ size: String(row.size || '').trim(), stock: Math.max(0, Math.floor(Number(row.stock || 0))), reservedStock: Math.max(0, Number(row.reservedStock || 0)) }))
     }));
     if (!name) throw new Error('Enter a product name.');
     if (!variants.length) throw new Error('Add at least one colour option.');
-    if (variants.some(v => !v.name)) throw new Error('Give every colour a name.');
-    if (new Set(variants.map(v => v.name.toLowerCase())).size !== variants.length) throw new Error('Each colour name must be unique.');
+    if (variants.some(v => !v.name)) throw new Error('Give every colour or colour set a name.');
+    if (new Set(variants.map(v => v.name.toLowerCase())).size !== variants.length) throw new Error('Each colour or set name must be unique.');
+    if (variants.some(v => v.isColorSet && (!v.setColors.length || v.setColors.some(item => !item.name)))) throw new Error('Complete the colour breakdown for every set. Choose a colour and quantity for each row.');
+    if (variants.some(v => v.isColorSet && new Set(v.setColors.map(item => item.name.toLowerCase())).size !== v.setColors.length)) throw new Error('A colour can only appear once in a set. Increase its piece quantity instead.');
     if (variants.some(v => !v.images.length)) throw new Error('Upload at least one photo for every colour option.');
     if (variants.some(v => !v.sizes.length)) throw new Error('Add at least one size to every colour option.');
     if (variants.some(v => v.sizes.some(row => !row.size))) throw new Error('Choose a size for every stock row.');

@@ -8,7 +8,7 @@
   let cart = read(CART_KEY, []).filter(line => productFor(line.id));
   let activeDiscountCode = '';
   let discountRate = 0;
-  let subtotal = 0, discount = 0, deliveryFee = 0, amountDue = 0;
+  let subtotal = 0, discount = 0, deliveryFee = 0, processingFee = 0, amountDue = 0;
   let dealPricing = { subtotal:0, regularSubtotal:0, lineTotals:[], deals:[] };
   let deliverySettings = null;
   let deliveryIsAccra = null;
@@ -35,9 +35,11 @@
       ? dealCalculator(cart, productFor)
       : { subtotal:cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), regularSubtotal:0, lineTotals:[], deals:[] };
     subtotal = Number(dealPricing.subtotal || 0);
-    discount = Math.min(subtotal, subtotal * discountRate);
+    discount = Math.round(Math.min(subtotal, subtotal * discountRate) * 100) / 100;
     deliveryFee = selectedDeliveryMethod() === 'Bus delivery' ? 25 : 0;
-    amountDue = Math.round((subtotal - discount + deliveryFee) * 100) / 100;
+    const paymentBase = Math.round(Math.max(0, subtotal - discount + deliveryFee) * 100) / 100;
+    processingFee = Math.round(paymentBase * 0.0195 * 100) / 100;
+    amountDue = Math.round((paymentBase + processingFee) * 100) / 100;
   }
   function deliveryChoice(value, icon, title, description, price, detail = '') {
     return `<label class="delivery-choice"><input type="radio" name="deliveryMethod" value="${value}" required><span class="delivery-choice-card"><span class="delivery-choice-icon"><i class="fa-solid ${icon}" aria-hidden="true"></i></span><span class="delivery-choice-copy"><strong>${title}</strong><small>${description}</small></span><span class="delivery-choice-price"><strong>${price}</strong>${detail ? `<small>${detail}</small>` : ''}</span><span class="delivery-choice-indicator" aria-hidden="true"></span></span></label>`;
@@ -101,6 +103,8 @@
     $('checkout-total').textContent = money(amountDue);
     $('delivery-fee-row').hidden = deliveryFee <= 0;
     $('checkout-delivery-fee').textContent = money(deliveryFee);
+    $('processing-fee-row').hidden = processingFee <= 0;
+    $('checkout-processing-fee').textContent = money(processingFee);
     const method = selectedDeliveryMethod();
     $('summary-shipping-note').textContent = method === 'Bus delivery' ? 'The GH₵25 bus delivery fee is included in today’s payment.' : method === 'Dispatch' ? 'Your dispatch rider’s fee is paid directly to the rider on arrival.' : method === 'Delivery company' ? 'Your delivery company will bring the order to your doorstep. No delivery fee is collected by SHOP SEY at checkout.' : 'Choose your delivery method to see whether a delivery charge is due at checkout.';
     $('payment-explainer').textContent = 'Full payment is required for readily available items, custom-made items and China orders.';

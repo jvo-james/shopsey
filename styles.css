@@ -382,10 +382,10 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 @media(max-width:760px){.hero-copy h1{font-size:clamp(55px,13.7vw,79px);line-height:.96}.hero-heart-icon{font-size:.31em;margin-top:.04em}.hero-description{max-width:340px;font-size:14px;line-height:1.7}.hero-actions{margin-top:24px}.mobile-menu-group a{font-size:23px;padding:12px 0}}
 
 /* Clear, colour-coded availability labels on product photography */
-.product-image-availability.availability-ready{background:#e4efe5;color:#245b38;border:1px solid #d0e1d2}
+.product-image-availability.availability-ready{background:#35ed68;color:#10391e;border:1px solid #19ce4d}
 .product-image-availability.availability-custom{background:#f4ead8;color:#775322;border:1px solid #e7d6b8}
-.product-image-availability.availability-china{background:#e7edf5;color:#304e72;border:1px solid #d7e0ed}
-.product-image-availability.availability-out{background:#6f1d32;color:#fff;border:1px solid #6f1d32}
+.product-image-availability.availability-china{background:#35ed68;color:#10391e;border:1px solid #19ce4d}
+.product-image-availability.availability-out{background:#ed3434;color:#fff;border:1px solid #d82020}
 
 
 /* SHOP SEY homepage hero lead refinement */

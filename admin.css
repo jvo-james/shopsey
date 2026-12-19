@@ -105,3 +105,51 @@
 .site-image-group-heading>small i{margin-left:7px;transition:transform .2s ease}
 .site-image-group[open]>.site-image-group-heading>small i{transform:rotate(180deg)}
 .site-image-group:not([open])>.site-image-group-heading{padding-bottom:13px}
+
+
+/* Product colour options: separate single colours from complete colour packs. */
+.product-variant-add-actions{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;min-width:0}
+.product-set-preset-control{display:flex;flex-direction:column;gap:5px;min-width:min(310px,100%)}
+.product-set-preset-control>label{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:#82766e;font-weight:700}
+.product-set-preset-control>div{display:flex;gap:7px;min-width:0}
+.product-set-preset-control select{height:42px;min-width:170px;flex:1;border:1px solid #ded5cd;background:#fff;padding:0 11px;color:#473c35;font:11px var(--sans)}
+.admin-custom-set-button{border-color:#c9b4a8;color:#5c4b43}
+.product-variant-card{border:1px solid #e6ded7;background:#fff;padding:18px;margin:14px 0 18px;box-shadow:0 5px 18px rgba(43,31,24,.035)}
+.product-variant-card.is-colour-set{border-color:#d9c8c1;background:linear-gradient(180deg,#fff 0%,#fdfaf8 100%)}
+.product-variant-head{align-items:flex-start}
+.variant-type-badge{display:inline-flex;margin-top:6px;padding:5px 9px;background:#f3eee9;color:#6b5a50;font-size:8px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.is-colour-set .variant-type-badge{background:#f3e9e9;color:#6f1d32}
+.product-variant-fields{grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr)}
+.variant-type-field,.variant-name-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.variant-type-field>span,.variant-name-field>span,.set-colour-row label>span{font-size:9px;text-transform:uppercase;letter-spacing:.09em;color:#766a62;font-weight:700}
+.variant-type-field select,.variant-name-field input{height:40px;min-width:0;border:1px solid #e3dad2;background:#fff;padding:0 10px;color:#413630;font:11px var(--sans)}
+.variant-type-field small{font-size:9px;color:#968a82;line-height:1.45}
+.variant-name-field input:focus,.variant-type-field select:focus,.set-colour-row select:focus,.set-colour-row input:focus{outline:2px solid rgba(111,29,50,.12);border-color:#986475}
+.variant-storefront-choice{grid-column:1/-1}
+.variant-set-builder{background:#faf7f4;border:1px solid #eee5de;padding:16px;margin-top:16px}
+.variant-set-builder .variant-subsection-head{margin:0 0 12px}
+.variant-set-count{display:inline-flex;align-items:center;justify-content:center;min-width:45px;height:34px;padding:0 10px;background:#6f1d32;color:#fff;font-size:10px;font-weight:700;white-space:nowrap}
+.set-colour-list{display:flex;flex-direction:column;gap:8px}
+.set-colour-row{display:grid;grid-template-columns:minmax(0,1fr) 105px 34px;gap:9px;align-items:end;padding:10px;background:#fff;border:1px solid #ebe3dc}
+.set-colour-row label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.set-colour-row select,.set-colour-row input{width:100%;height:38px;min-width:0;border:1px solid #e4dcd5;background:#fff;padding:0 9px;color:#443a34;font:11px var(--sans)}
+.set-colour-quantity input{text-align:center}
+.set-colour-remove{width:34px;height:38px;border:1px solid #eadbd9;background:#fff;color:#a34743;cursor:pointer}
+.set-colour-remove:hover{background:#fff2f1}
+.set-colour-add{margin-top:10px}
+.set-pack-summary{margin-top:13px;padding:13px 14px;background:#fff;border-left:3px solid #6f1d32}
+.set-pack-summary>span{display:block;font-size:9px;color:#897b72}
+.set-pack-summary>strong{display:block;margin-top:3px;color:#352a25;font-size:13px}
+.set-pack-summary>p{margin:7px 0 0;color:#6c5c53;font-size:10px;line-height:1.65;overflow-wrap:anywhere}
+.set-empty-note{margin:10px 0 0;padding:11px;background:#fff8ed;color:#876844}
+@media(max-width:700px){
+  .product-variant-add-actions{align-items:stretch;flex-direction:column}
+  .product-variant-add-actions>button,.product-set-preset-control{width:100%}
+  .product-set-preset-control>div{width:100%}
+  .product-set-preset-control select{min-width:0}
+  .product-variant-fields{grid-template-columns:1fr}
+  .variant-storefront-choice{grid-column:1}
+  .set-colour-row{grid-template-columns:minmax(0,1fr) 84px 32px;gap:6px;padding:8px}
+  .set-colour-row select,.set-colour-row input{font-size:10px;padding:0 6px}
+  .set-colour-remove{width:32px}
+}
