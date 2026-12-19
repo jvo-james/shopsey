@@ -12,6 +12,7 @@ window.SHOPSEY_IMAGES = {
   "contactHero": "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=85",
   "shippingHero": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=86",
   "homeBag": "images/bags-01-front.webp",
+  "accountWelcomeImage": "images/women-04-hover.webp",
   "categoryKitchenBackground": "https://images.unsplash.com/photo-1722604834855-3f2367a543f2?auto=format&fit=crop&w=1100&q=85",
   "navDeals": "https://images.unsplash.com/photo-1790288025966-f71d9d1f057a?auto=format&fit=crop&w=1500&q=86",
   "navClothing": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1300&q=85",

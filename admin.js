@@ -26,6 +26,7 @@ const siteImageGroups = [
     ['homeHero','Main homepage banner','The large image behind the homepage welcome message.'],
     ['homeEditorial','Homepage feature','The large image beside the featured collection text.'],
     ['homeBag','Bag feature','The image used for the featured bag shortcut.'],
+    ['accountWelcomeImage','Welcome pop-up photo','The photo shown beside the welcome message on a first visit.'],
     ['homeDeliveryBackground','Delivery section','The background image used in the delivery feature.']
   ]},
   { title:'Homepage category cards', description:'Photos used on the quick category links.', assets:[
