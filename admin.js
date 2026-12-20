@@ -79,13 +79,18 @@ async function api(path, payload = {}) {
   return result;
 }
 async function seedInitialData() {
-  const productSnap = await fs.getDocs(fs.collection(db,'products'));
-  if (productSnap.empty && Array.isArray(window.SHOPSEY_PRODUCTS)) {
-    for (const product of window.SHOPSEY_PRODUCTS) {
-      await fs.setDoc(fs.doc(db,'products',product.id),{...product,active:true,updatedAt:fs.serverTimestamp(),createdAt:fs.serverTimestamp()});
+  // Remove only the original, unchanged demo records created by the previous first-run setup.
+  // The server checks each record against its exact original details; admin-edited products stay.
+  try {
+    const cleanup = await api('cleanup-demo-catalogue');
+    if (cleanup.removedCount > 0) {
+      toast(`Removed ${cleanup.removedCount} untouched demo product${cleanup.removedCount === 1 ? '' : 's'}. Your own products were kept.`);
     }
-    toast('Sample catalogue added to Firebase. Replace sample details before opening the store.');
+  } catch (error) {
+    console.warn('[SHOP SEY admin] Demo product cleanup could not run:', error.message);
   }
+
+  // Keep the existing welcome discount setup. No products are seeded into the catalogue.
   const sey10 = await fs.getDoc(fs.doc(db,'discounts','SEY10'));
   if (!sey10.exists()) await fs.setDoc(fs.doc(db,'discounts','SEY10'),{code:'SEY10',type:'percent',value:10,minSpend:0,maxUses:0,uses:0,active:true,expiresAt:'',createdAt:fs.serverTimestamp()});
 }

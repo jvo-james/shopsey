@@ -4,10 +4,10 @@
 (() => {
   const CATALOG_MODE = document.body?.dataset.catalogMode === 'wholesale' ? 'wholesale' : 'retail';
   const CATALOG_ENDPOINT = CATALOG_MODE === 'wholesale' ? '/.netlify/functions/wholesale-catalog' : '/.netlify/functions/public-catalog';
-  const CACHE_KEY = CATALOG_MODE === 'wholesale' ? 'shopsey_wholesale_catalog_cache_v1' : 'shopsey_catalog_cache_v6';
+  const CACHE_KEY = CATALOG_MODE === 'wholesale' ? 'shopsey_wholesale_catalog_cache_v1' : 'shopsey_catalog_cache_v7';
   const CACHE_TTL = 15000;       // 15 seconds; admin saves also invalidate the public cache on this device
   const MAX_STALE = 21600000;    // 6 hours for temporary offline fallback
-  const fallback = CATALOG_MODE === 'wholesale' ? [] : (Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS.filter(product => product?.wholesaleOnly !== true && !String(product?.category || '').toLowerCase().startsWith('wholesale')) : []);
+  const fallback = []; // No demo products are bundled with the storefront.
   window.SHOPSEY_CATALOG_SOURCE = 'loading';
   window.SHOPSEY_CATALOG_ACCESS = 'retail';
   window.SHOPSEY_CATALOG_READY = false;

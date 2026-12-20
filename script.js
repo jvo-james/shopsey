@@ -3,7 +3,6 @@
   const WISHLIST_KEY = 'shopsey_wishlist_v1';
   const ORDERS_KEY = 'shopsey_orders_v1';
   const OVERRIDES_KEY = 'shopsey_product_overrides_v1';
-  const CUSTOM_KEY = 'shopsey_custom_products_v1';
 
   const readStore = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -13,8 +12,7 @@
   const baseProducts = () => Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
   const getProducts = () => {
     const overrides = readStore(OVERRIDES_KEY, {});
-    const custom = readStore(CUSTOM_KEY, []);
-    return [...baseProducts(), ...custom].map(product => ({ ...product, ...(overrides[product.id] || {}) }));
+    return baseProducts().map(product => ({ ...product, ...(overrides[product.id] || {}) }));
   };
   const getProduct = id => getProducts().find(product => product.id === id);
   const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
@@ -803,5 +801,5 @@
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
-  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, updateCartUI, startShopVariantShowcase, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY, CUSTOM_KEY };
+  window.SHOPSEY = { getProducts, getProduct, getCart, saveCart, getWishlist, money, cardMarkup, addToCart, toggleWishlist, renderHomeProducts, updateCartUI, startShopVariantShowcase, readStore, writeStore, ORDERS_KEY, OVERRIDES_KEY };
 })();

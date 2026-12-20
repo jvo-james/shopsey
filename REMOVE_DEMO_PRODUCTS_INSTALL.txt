@@ -1,0 +1,26 @@
+SHOP SEY — REMOVE DEMO PRODUCTS
+
+Replace the matching files in your existing project, keeping their paths:
+- products.js
+- images.js
+- catalog-loader.js
+- script.js
+- admin.js
+- netlify/functions/public-catalog.mjs
+- netlify/functions/wholesale-catalog.mjs
+
+Add these new files:
+- netlify/lib/demo-catalogue.mjs
+- netlify/functions/cleanup-demo-catalogue.mjs
+
+Then redeploy the Netlify site and Functions together.
+
+What this does:
+- Removes the bundled 15-item sample catalogue from the browser files.
+- Removes the sample-only product image map.
+- Stops the admin dashboard from inserting demo products into an empty Firebase collection.
+- Prevents the original untouched sample records from being returned by retail or wholesale catalogue endpoints.
+- On the next administrator sign-in, removes only seeded demo records whose ID, name, price, description, category, availability and original marker still match the original sample data. If a product was edited in the admin or has variants/wholesale settings, it is preserved.
+- Bumps the retail browser catalogue cache key so an old cached demo catalogue is not reused.
+
+Your admin-created Firebase products are not removed. Existing product photos and marketing images are not deleted.
