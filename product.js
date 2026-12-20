@@ -127,6 +127,14 @@
     document.querySelectorAll('[data-gallery-index]').forEach(button => button.addEventListener('click', () => showImage(Number(button.dataset.galleryIndex))));
     if (!media.length) document.querySelector('.gallery-main .gallery-controls')?.remove();
   }
+  function optionTypeOf(item) {
+    return item?.optionType === 'multicolor' || item?.isColorSet || item?.colorSetId || item?.breakdown || (Array.isArray(item?.setColors) && item.setColors.length) ? 'multicolor' : 'single';
+  }
+  function optionLabelOf(item, index = 0) {
+    if (item?.displayName) return item.displayName;
+    if (optionTypeOf(item) === 'multicolor') return `Multicolour ${index + 1}`;
+    return item?.name || `Colour ${index + 1}`;
+  }
   function renderOptionControls() {
     const variants = variantsFor(currentProduct);
     const variant = selectedVariant();
@@ -140,20 +148,21 @@
       const match = String(value || '').match(/^Free\s*\(\s*(\d+)\s*-\s*(\d+)\s*\)$/i);
       return match ? `Stretch fit designed to comfortably fit UK sizes ${match[1]} to ${match[2]}.` : '';
     };
-    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && (currentProduct.outOfStock || Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0) ? 'data-unavailable-size="true" disabled aria-disabled="true"' : ''}>${safe(item.size)}</button>`).join('');
-    const colours = variants.map(item => {
-      const isSet = Boolean(item.isColorSet || item.colorSetId || item.breakdown || (Array.isArray(item.setColors) && item.setColors.length > 0));
+    const optionCards = variants.map((item, index) => {
       const active = String(item.name).toLowerCase() === String(selectedColour).toLowerCase();
-      if (!isSet) return `<button type="button" data-colour-option="${safe(item.name)}" class="${active ? 'active' : ''}" aria-label="${safe(item.name)}"><span style="--swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span></button>`;
-      const setColors = Array.isArray(item.setColors) ? item.setColors : [];
-      const pieceCount = setColors.reduce((sum, colour) => sum + Number(colour.quantity || 1), 0) || Number(item.pieceCount || 0);
-      const dots = setColors.flatMap(colour => Array.from({ length: Math.max(1, Number(colour.quantity || 1)) }, () => colour)).slice(0, 6).map(colour => `<i style="--set-swatch:${safe(window.SHOPSEY_COLOR_HEX?.[colour.name] || swatches[colour.name] || '#b4aaa0')}"></i>`).join('');
-      return `<button type="button" data-colour-option="${safe(item.name)}" class="color-set-option ${active ? 'active' : ''}" aria-label="Choose ${safe(item.name)}"><span class="color-set-dots">${dots}</span><span class="color-set-copy"><strong>${safe(item.name)}</strong><small>${pieceCount ? `${pieceCount} piece set` : 'Complete colour set'}</small></span><i class="fa-solid fa-check color-set-check" aria-hidden="true"></i></button>`;
+      const optionLabel = optionLabelOf(item, index);
+      const photos = (item.images || []).map(imageUrl).filter(Boolean);
+      const thumb = photos[Math.max(0, Number(item.thumbnailIndex || 0))] || photos[0] || '';
+      const image = thumb
+        ? `<img src="${safe(thumb)}" alt="${safe(optionLabel)} option" loading="lazy">`
+        : `<span class="variant-choice-fallback" style="--option-swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span>`;
+      return `<button type="button" data-colour-option="${safe(item.name)}" class="variant-choice-card ${active ? 'active' : ''}" aria-label="Choose ${safe(optionLabel)}" aria-pressed="${active}"><span class="variant-choice-photo">${image}</span><span class="variant-choice-label">${safe(optionLabel)}</span></button>`;
     }).join('');
-    const isSelectedSet = Boolean(variant?.isColorSet || variant?.colorSetId || variant?.breakdown || (Array.isArray(variant?.setColors) && variant.setColors.length > 0));
-    const setBreakdown = variant?.breakdown || (variant?.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', ');
+    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && (currentProduct.outOfStock || Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0) ? 'data-unavailable-size="true" disabled aria-disabled="true"' : ''}>${safe(item.size)}</button>`).join('');
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === currentProduct.dealId);
-    $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></div>${variants.length ? `<div class="product-option"><div class="option-heading"><span>Colour</span><span id="selected-colour-label">${safe(selectedColour)}</span></div><div class="${variants.some(item => item.isColorSet || item.colorSetId || item.breakdown || (Array.isArray(item.setColors) && item.setColors.length > 0)) ? 'colour-choice-list' : 'colour-options'}">${colours}</div>${isSelectedSet ? `<div class="color-set-breakdown"><span class="color-set-breakdown-icon"><i class="fa-solid fa-box-open"></i></span><p><strong>Pack breakdown</strong><span>${safe(setBreakdown || 'This colour option is sold as a complete set.')}</span><small>Sold as a complete set. Individual colours cannot be selected.</small></p></div>` : ''}</div>` : ''}`;
+    const colourMarkup = variants.length ? `<div class="product-option product-colour-option"><div class="option-heading"><span>Colour</span><strong id="selected-colour-label">${safe(optionLabelOf(variant, variants.indexOf(variant)))}</strong></div><div class="variant-choice-grid">${optionCards}</div><p class="variant-choice-helper">Tap a photo to choose the option you want.</p></div>` : '';
+    const sizeMarkup = `<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></div>`;
+    $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}${colourMarkup}${sizeMarkup}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
       if (button.dataset.unavailableSize === 'true' && currentProduct.availability === 'ready') return;
       selectedSize = button.dataset.sizeOption; quantity = 1;
@@ -166,9 +175,13 @@
       selectedColour = button.dataset.colourOption; quantity = 1; activeImage = 0;
       const next = selectedVariant();
       const nextSizes = (next?.sizes || []).map(item => typeof item === 'string' ? item : item.size);
-      if (nextSizes.length && !nextSizes.includes(selectedSize)) selectedSize = nextSizes[0];
+      const sameSize = (next?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
+      const sameSizeAvailable = sameSize && (typeof sameSize === 'string' || currentProduct.availability !== 'ready' || Number(sameSize.stock || 0) - Number(sameSize.reservedStock || 0) > 0);
+      if (nextSizes.length && !sameSizeAvailable) {
+        const firstAvailable = (next.sizes || []).find(item => typeof item === 'string' || currentProduct.availability !== 'ready' || Number(item.stock || 0) - Number(item.reservedStock || 0) > 0);
+        selectedSize = firstAvailable ? (typeof firstAvailable === 'string' ? firstAvailable : firstAvailable.size) : nextSizes[0];
+      }
       renderGallery(); renderOptionControls(); updateBuyControls();
-      const label = $('selected-colour-label'); if (label) label.textContent = selectedColour;
     }));
     $('size-guide-trigger')?.addEventListener('click', () => { document.querySelector('[data-tab="size"]')?.click(); document.querySelector('.product-extra')?.scrollIntoView({ behavior: 'smooth' }); });
   }

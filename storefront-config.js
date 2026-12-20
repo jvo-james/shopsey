@@ -1,4 +1,4 @@
-/* Shared SHOP SEY catalogue, deal and colour-set choices. */
+/* Shared SHOP SEY catalogue, deal and product option choices. */
 (() => {
   const categoryGroups = [
     { name: 'Clothing', categories: ['Tops', 'Bodysuits', 'Romper', 'Jumpsuit', 'Palazzo', 'Jeans', 'Shorts', 'Skirts', 'Dresses', 'Short dress', 'Two piece', 'Underwear', 'Body shapers', 'Night wear', 'Lingerie'] },
@@ -18,18 +18,8 @@
     { id: '2-for-100', quantity: 2, price: 100, label: '2 for GH₵100' },
     { id: '2-for-120', quantity: 2, price: 120, label: '2 for GH₵120' }
   ];
-  const colourSets = [
-    { id: 'biker-pink', name: 'Biker Pink', title: 'Biker Pink Set', colours: [{ name: 'Black', quantity: 2 }, { name: 'Pink', quantity: 1 }, { name: 'Blue', quantity: 1 }, { name: 'Brown', quantity: 1 }] },
-    { id: 'biker-wine', name: 'Biker Wine', title: 'Biker Wine Set', colours: [{ name: 'Black', quantity: 2 }, { name: 'Wine', quantity: 1 }, { name: 'Blue', quantity: 1 }, { name: 'Brown', quantity: 1 }] },
-    { id: 'biker-nude', name: 'Biker Nude', title: 'Biker Nude Set', colours: [{ name: 'Black', quantity: 2 }, { name: 'Pink', quantity: 1 }, { name: 'Blue', quantity: 1 }, { name: 'Brown', quantity: 1 }] },
-    { id: 'blue-mix-nude', name: 'Blue Mix Nude', title: 'Blue Mix / Nude Set', colours: [{ name: 'Blue', quantity: 2 }, { name: 'Brown', quantity: 1 }, { name: 'Black', quantity: 1 }, { name: 'Nude', quantity: 1 }] },
-    { id: 'blue-mix-pink', name: 'Blue Mix Pink', title: 'Blue Mix / Pink Set', colours: [{ name: 'Blue', quantity: 2 }, { name: 'Brown', quantity: 1 }, { name: 'Black', quantity: 1 }, { name: 'Pink', quantity: 1 }] },
-    { id: 'blue-mix-wine', name: 'Blue Mix Wine', title: 'Blue Mix / Wine Set', colours: [{ name: 'Blue', quantity: 2 }, { name: 'Brown', quantity: 1 }, { name: 'Black', quantity: 1 }, { name: 'Wine', quantity: 1 }] },
-    { id: 'tank-top-blue-white-yellow', name: 'Tank Top Set A', title: 'Tank Top Set A', colours: [{ name: 'Blue', quantity: 1 }, { name: 'White', quantity: 1 }, { name: 'Yellow', quantity: 1 }] },
-    { id: 'tank-top-brown-white-pink', name: 'Tank Top Set B', title: 'Tank Top Set B', colours: [{ name: 'Brown', quantity: 1 }, { name: 'White', quantity: 1 }, { name: 'Pink', quantity: 1 }] },
-    { id: 'tank-top-nude-white-grey', name: 'Tank Top Set C', title: 'Tank Top Set C', colours: [{ name: 'Nude', quantity: 1 }, { name: 'White', quantity: 1 }, { name: 'Grey', quantity: 1 }] },
-    { id: 'tank-top-black-white-peach', name: 'Tank Top Set D', title: 'Tank Top Set D', colours: [{ name: 'Black', quantity: 1 }, { name: 'White', quantity: 1 }, { name: 'Peach', quantity: 1 }] }
-  ];
+  // Kept as an empty compatibility value. Multicolour choices are now product variants, not presets.
+  const colourSets = [];
   const freeSizes = ['Free (10-18)', 'Free (6-16)', 'Free (6-14)', 'Free (8-12)', 'Free (12-16)', 'Free (6-18)', 'Free (8-14)', 'Free (8-16)'];
   const legacyCategories = ['Pants', 'Essentials'];
   const categories = [...new Set([...categoryGroups.flatMap(group => group.categories), ...legacyCategories])];

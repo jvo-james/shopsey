@@ -82,11 +82,13 @@
       const original = Number(product.price || 0) * quantity;
       const activePrice = Number(dealPricing.lineTotals[index] ?? original);
       const status = product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available';
-      const selectedVariant = (product.variants || []).find(variant => String(variant.label || variant.name || variant.value || '') === String(line.colour || ''));
-      const breakdown = selectedVariant?.breakdown || selectedVariant?.setColors?.map(item => `${item.quantity || 1} ${item.name || item.colour}`).join(', ') || '';
-      const variantText = [line.size || 'One size', line.colour ? `Colour: ${line.colour}` : '', breakdown ? `Pack breakdown: ${breakdown}` : '', `Qty ${quantity}`].filter(Boolean).join(' · ');
+      const selectedVariant = (product.variants || []).find(variant => String(variant.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
+      const legacyMulti = selectedVariant && (selectedVariant.isColorSet || selectedVariant.colorSetId || selectedVariant.breakdown || (Array.isArray(selectedVariant.setColors) && selectedVariant.setColors.length));
+      const optionLabel = selectedVariant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(selectedVariant) + 1}` : line.colour) || '';
+      const variantText = [line.size || 'One size', optionLabel ? `Colour: ${optionLabel}` : '', `Qty ${quantity}`].filter(Boolean).join(' · ');
+      const optionImage = selectedVariant?.images?.[0]?.url || selectedVariant?.images?.[0] || product.images?.[0] || '';
       const priceMarkup = activePrice < original - .005 ? `<s>${money(original)}</s><strong>${money(activePrice)}</strong>` : `<strong>${money(activePrice)}</strong>`;
-      return `<div class="checkout-item"><img src="${product.images?.[0] || ''}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${variantText}</p><p>${status}</p></div><div class="checkout-item-price">${priceMarkup}</div></div>`;
+      return `<div class="checkout-item"><img src="${optionImage}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${variantText}</p><p>${status}</p></div><div class="checkout-item-price">${priceMarkup}</div></div>`;
     }).join('');
     const dealNotice = $('checkout-deal-progress');
     if (dealNotice) {

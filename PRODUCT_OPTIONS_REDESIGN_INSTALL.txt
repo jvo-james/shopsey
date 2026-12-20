@@ -1,0 +1,61 @@
+SHOP SEY PRODUCT OPTIONS REDESIGN
+=================================
+
+WHAT CHANGED
+------------
+The old fixed colour-set recipes have been removed from the product editor.
+Products now use photo-led options with two types:
+
+1. SINGLE COLOUR
+   - Choose "Upload several colour photos" to select several files at once.
+   - Each selected photo creates its own single-colour option.
+   - Open each option card, enter the colour name, choose its swatch, add the
+     sizes that are available and enter the quantity for each size.
+   - Add extra views inside that option only when needed.
+
+2. MULTICOLOUR
+   - Click "Add multicolour option" for each colour combination/set.
+   - Give it a name customers can understand, for example "Pink floral mix"
+     or "Set 1".
+   - Upload all photographs that show that complete combination into that
+     option card. No swatch or individual colour breakdown is required.
+   - Add the sizes and available quantity for that option.
+   - Repeat for each additional multicolour option on the same product.
+
+STOREFRONT
+----------
+All options appear as image thumbnails, similar to the reference screenshots.
+When a shopper selects one, its image gallery, sizes and stock availability
+update together. The selected option and size are carried through the cart,
+checkout, order confirmation, order history and email notices.
+
+UPLOADS
+-------
+Images and videos upload one at a time. Progress is shown while a file is
+uploading. The progress display clears after a successful upload. If a file
+fails, a Retry button appears. Retry the failed upload or remove the affected
+option/video before saving the product.
+
+EXISTING PRODUCTS
+-----------------
+Existing products are retained. Old preset colour-set variants are presented
+as ordinary Multicolour options, using their existing photos and size/stock
+records. Their internal inventory identifiers are preserved so open checkout
+reservations continue to match. Rename the customer-facing option label in the
+editor if you want a more descriptive name.
+
+INSTALLATION
+------------
+1. Extract this ZIP into the existing SHOP SEY project root.
+2. Replace the matching files, keeping their folder paths.
+3. Deploy the updated Netlify site and functions.
+4. No new dependencies or Firebase rules changes are required.
+5. After deployment, edit one test product first. Add a single-colour option,
+   then add a multicolour option with two or more photos. Check the options and
+   size availability on the product page before editing the rest of the shop.
+
+IMPORTANT
+---------
+For readily available products, enter the actual stock for each option and
+size. A multicolour option's quantity is the number of complete sets available,
+not the count of individual pieces inside it.

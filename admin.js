@@ -12,8 +12,9 @@ let orders = [], transactions = [], products = [], discounts = [], customers = [
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const productVariantUploadStates = new Map();
+const productVariantUploadQueues = new Map();
 const uploadingVariants = new Set();
-let productVideoUploadState = null, productVideoUploading = false;
+let productVideoUploadState = null, productVideoUploading = false, productVideoUploadQueue = null;
 const sizeOptions = [...new Set(['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46', ...(window.SHOPSEY_FREE_SIZES || [])])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = window.SHOPSEY_CATEGORIES || ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
@@ -261,7 +262,7 @@ function openOrder(reference) {
   $('drawer-order-number').textContent=order.orderNumber||'Order details';
   const c=order.customer||{};
   const details=(label,value,full=false)=>`<div class="drawer-detail ${full?'full':''}"><small>${label}</small><strong>${safe(value||'Not provided')}</strong></div>`;
-  const itemHtml=(order.items||[]).map(item=>`<div class="drawer-item"><img src="${safe(item.image||'')}" alt=""><div class="drawer-item-info"><strong>${safe(item.name)}</strong><small>${safe(item.category||'')}<br>Size: ${safe(item.size||'One size')} · Colour: ${safe(item.colour||'Standard')}<br>Quantity: ${Number(item.quantity||1)} · ${safe(availabilityOptions.find(a=>a.value===item.availability)?.label||item.availability||'')}</small></div><span class="drawer-item-price">${money(Number(item.price||0)*Number(item.quantity||1))}</span></div>`).join('');
+  const itemHtml=(order.items||[]).map(item=>`<div class="drawer-item"><img src="${safe(item.image||'')}" alt=""><div class="drawer-item-info"><strong>${safe(item.name)}</strong><small>${safe(item.category||'')}<br>Size: ${safe(item.size||'One size')} · Colour: ${safe(item.colourLabel||item.colour||'Standard')}<br>Quantity: ${Number(item.quantity||1)} · ${safe(availabilityOptions.find(a=>a.value===item.availability)?.label||item.availability||'')}</small></div><span class="drawer-item-price">${money(Number(item.price||0)*Number(item.quantity||1))}</span></div>`).join('');
   const historyHtml=(order.statusHistory||[]).slice().reverse().map(h=>`<li><strong>${safe(h.status)}</strong><small>${safe(h.at||'')}</small>${h.note?`<p>${safe(h.note)}</p>`:''}</li>`).join('');
   $('order-drawer-content').innerHTML=`
     <section class="drawer-section"><div class="drawer-section-heading"><h3>Customer details</h3><span>${safe(c.country||'Ghana')}</span></div><div class="drawer-customer-grid">
@@ -397,53 +398,83 @@ async function bulkUpdateOrders(){
 const swatchDefaults = { Black:'#171717', White:'#f7f7f5', Cream:'#eee5d8', Burgundy:'#6f1d32', Red:'#9e2932', Blue:'#7997b3', Purple:'#8b5cf6', Gold:'#c5a46d', Brown:'#6b4935', Pink:'#d9a5b5', Green:'#607b62', Grey:'#888888', Silver:'#bfc3c7', Tan:'#ae7d50', Beige:'#d9c7a9', Navy:'#23334d', Wine:'#69263a', Nude:'#c6a48a', Yellow:'#e3c64d', Peach:'#e7a58f' };
 function imageValue(value) { return typeof value === 'string' ? value : (value?.url || value?.src || ''); }
 function createDraftVariants(product) {
-  if (Array.isArray(product?.variants) && product.variants.length) return product.variants.map((variant, index) => {
+  if (!product) return [];
+  if (Array.isArray(product?.variants) && product.variants.length) {
+    const hasSavedStorefrontChoice = product.variants.some(variant => Boolean(variant.storefront));
+    return product.variants.map((variant, index) => {
     const images = (variant.images || []).map(imageValue).filter(Boolean);
     const imageKeys = variant.imageKeys || (variant.images || []).map(image => typeof image === 'object' ? image.key || '' : '');
-    return { name: variant.name || `Colour ${index + 1}`, hex: variant.hex || swatchDefaults[variant.name] || '#9c8b80', storefront: Boolean(variant.storefront) || index === 0, images, imageKeys: images.map((_, i) => imageKeys[i] || ''), thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)), isColorSet: Boolean(variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length > 0)), colorSetId: variant.colorSetId || '', setColors: Array.isArray(variant.setColors) ? variant.setColors.map(item => ({ name: String(item.name || ''), quantity: Math.max(1, Number(item.quantity || 1)) })) : [], breakdown: variant.breakdown || '', sizes: (variant.sizes || []).map(size => typeof size === 'string' ? { size, stock: 0, reservedStock: 0 } : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) }) };
-  });
+    const legacyMulticolour = Boolean(variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length > 0));
+    const optionType = variant.optionType === 'multicolor' || legacyMulticolour ? 'multicolor' : 'single';
+    const displayName = variant.displayName || (legacyMulticolour ? `Multicolour ${index + 1}` : (variant.name || `Colour ${index + 1}`));
+    return {
+      name: variant.name || displayName,
+      displayName,
+      preserveInternalName: true,
+      optionType,
+      hex: variant.hex || swatchDefaults[displayName] || swatchDefaults[variant.name] || '#9c8b80',
+      storefront: hasSavedStorefrontChoice ? Boolean(variant.storefront) : index === 0,
+      images,
+      imageKeys: images.map((_, i) => imageKeys[i] || ''),
+      thumbnailIndex: Math.max(0, Number(variant.thumbnailIndex || 0)),
+      sizes: (variant.sizes || []).map(size => typeof size === 'string'
+        ? { size, stock: 0, reservedStock: 0 }
+        : { size: size.size, stock: Number(size.stock || 0), reservedStock: Number(size.reservedStock || 0) })
+    };
+    });
+  }
+
   const colours = product?.colours?.length ? product.colours : ['Default'];
   const sizes = product?.sizes?.length ? product.sizes : ['One size'];
   return colours.map((name, index) => ({
-    name, hex: swatchDefaults[name] || '#9c8b80', storefront: index === 0,
+    name,
+    displayName: name,
+    preserveInternalName: true,
+    optionType: 'single',
+    hex: swatchDefaults[name] || '#9c8b80',
+    storefront: index === 0,
     images: index === 0 ? (product?.images || []).map(imageValue).filter(Boolean) : [],
-    imageKeys: index === 0 ? (product?.imageKeys || []) : [], thumbnailIndex: 0,
-    // Legacy aggregate stock is placed in the first size only to avoid duplicating stock across colours.
-    sizes: sizes.map((size, sizeIndex) => ({ size, stock: index === 0 && sizeIndex === 0 ? Number(product?.stock || 0) : 0, reservedStock: index === 0 && sizeIndex === 0 ? Number(product?.reservedStock || 0) : 0 }))
+    imageKeys: index === 0 ? (product?.imageKeys || []) : [],
+    thumbnailIndex: 0,
+    sizes: sizes.map((size, sizeIndex) => ({
+      size,
+      stock: index === 0 && sizeIndex === 0 ? Number(product?.stock || 0) : 0,
+      reservedStock: index === 0 && sizeIndex === 0 ? Number(product?.reservedStock || 0) : 0
+    }))
   }));
 }
 
-function updateVariantSetBreakdown(variant) {
-  const items = (variant.setColors || []).filter(item => String(item.name || '').trim());
-  variant.breakdown = items.map(item => `${Math.max(1, Math.floor(Number(item.quantity || 1)))}× ${String(item.name).trim()}`).join(', ');
-  return variant.breakdown;
-}
 function renderVariantEditor() {
   const host = $('product-variants-editor'); if (!host) return;
   const colourCards = productDraftVariants.map((variant, vi) => {
-    const isSet = Boolean(variant.isColorSet);
+    const isMulti = variant.optionType === 'multicolor';
+    const label = variant.displayName || variant.name || (isMulti ? `Multicolour ${vi + 1}` : 'New colour');
     const sizeRows = variant.sizes.map((row, si) => {
       const options = [...new Set([...sizeOptions, row.size])].filter(Boolean).map(size => `<option value="${safe(size)}" ${size === row.size ? 'selected' : ''}>${safe(size)}</option>`).join('');
-      return `<div class="variant-size-row"><select aria-label="Size" data-variant-size="${vi}" data-size-index="${si}">${options}</select><label>Quantity<input type="number" min="0" step="1" value="${Number(row.stock || 0)}" data-variant-stock="${vi}" data-size-index="${si}"></label><span class="variant-reserved">${Number(row.reservedStock || 0)} reserved</span><button type="button" class="variant-remove-size" data-remove-size="${vi}" data-size-index="${si}" aria-label="Remove size"><i class="fa-solid fa-xmark"></i></button></div>`;
+      return `<div class="variant-stock-row"><select aria-label="Size for ${safe(label)}" data-variant-size="${vi}" data-size-index="${si}">${options}</select><label class="variant-stock-quantity"><span>Quantity available</span><input type="number" min="0" step="1" value="${Number(row.stock || 0)}" data-variant-stock="${vi}" data-size-index="${si}"></label><span class="variant-reserved">${Number(row.reservedStock || 0)} reserved</span><button type="button" class="variant-remove-size" data-remove-size="${vi}" data-size-index="${si}" aria-label="Remove ${safe(row.size)} size"><i class="fa-solid fa-xmark"></i></button></div>`;
     }).join('');
     const availablePresets = sizeOptions.filter(size => !variant.sizes.some(row => String(row.size).toLowerCase() === size.toLowerCase()));
     const presetOptions = availablePresets.map(size => `<option value="${safe(size)}">${safe(size)}</option>`).join('');
-    const sizeTools = `<div class="variant-add-size-tools"><select data-size-preset="${vi}" aria-label="Choose a standard size"><option value="">Choose a size</option>${presetOptions}</select><input type="text" data-size-custom="${vi}" maxlength="24" placeholder="Or enter a custom size"><button type="button" class="admin-soft-button variant-add-size" data-add-variant-size="${vi}"><i class="fa-solid fa-plus"></i> Add size</button></div>`;
+    const sizeTools = `<div class="variant-add-size-tools"><select data-size-preset="${vi}" aria-label="Choose a size"><option value="">Choose a size</option>${presetOptions}</select><input type="text" data-size-custom="${vi}" maxlength="24" placeholder="Or type a size"><button type="button" class="admin-soft-button variant-add-size" data-add-variant-size="${vi}"><i class="fa-solid fa-plus"></i> Add size</button></div>`;
     const swatches = Object.entries(swatchDefaults).map(([name, hex]) => `<button type="button" class="variant-swatch ${String(variant.hex).toLowerCase() === hex.toLowerCase() ? 'is-selected' : ''}" data-variant-swatch="${vi}" data-swatch-name="${safe(name)}" data-swatch-hex="${hex}" title="${safe(name)}" aria-label="Choose ${safe(name)}"><i style="--swatch:${hex}"></i><span>${safe(name)}</span></button>`).join('');
-    const colorNames = Object.keys(swatchDefaults).map(name => `<option value="${safe(name)}">${safe(name)}</option>`).join('');
-    const setRows = (variant.setColors || []).map((item, ci) => `<div class="set-colour-row" data-set-colour-row="${vi}" data-set-colour-index="${ci}"><label><span>Colour</span><select data-set-colour-name="${vi}" data-set-colour-index="${ci}"><option value="">Choose a colour</option>${colorNames.replace(`value="${safe(item.name)}"`, `value="${safe(item.name)}" selected`)}</select></label><label class="set-colour-quantity"><span>Pieces</span><input type="number" min="1" max="99" step="1" value="${Math.max(1, Number(item.quantity || 1))}" data-set-colour-quantity="${vi}" data-set-colour-index="${ci}"></label><button type="button" class="set-colour-remove" data-remove-set-colour="${vi}" data-set-colour-index="${ci}" aria-label="Remove colour from set"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
-    const pieceCount = (variant.setColors || []).reduce((total, item) => total + Math.max(1, Number(item.quantity || 1)), 0);
-    const setSummary = (variant.setColors || []).length
-      ? `<div class="set-pack-summary"><span>Sold together as one complete set</span><strong>${pieceCount} ${pieceCount === 1 ? 'piece' : 'pieces'} in this set</strong><p>${(variant.setColors || []).map(item => `${Math.max(1, Number(item.quantity || 1))} × ${safe(item.name || 'Colour not chosen')}`).join('  ·  ')}</p></div>`
-      : '<p class="variant-empty set-empty-note">Add the colours that come inside this pack. Customers will buy the full combination together.</p>';
-    const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(variant.name)} product view"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as colour thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove image"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Main photo for this option' : `Photo ${ii + 1}`}</figcaption></figure>`).join('');
-    const optionType = `<label class="variant-type-field"><span>How is this option sold?</span><select data-variant-type="${vi}"><option value="single" ${!isSet ? 'selected' : ''}>One colour at a time</option><option value="set" ${isSet ? 'selected' : ''}>A fixed colour set</option></select><small>Choose a single colour or a pack customers must buy together.</small></label>`;
-    const nameField = `<label class="variant-name-field"><span>${isSet ? 'Set name' : 'Colour name'}</span><input type="text" value="${safe(variant.name)}" data-variant-name="${vi}" placeholder="${isSet ? 'e.g. Biker Pink Set' : 'e.g. Burgundy'}"></label>`;
-    const singleColourTools = !isSet ? `<label class="variant-colour-picker"><span>Colour shade</span><input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}"></label><div class="variant-swatch-picker"><div><h4>Choose a colour</h4><p>Pick the closest shade. The colour name will be shown to customers.</p></div><div class="variant-swatch-grid">${swatches}</div></div>` : '';
-    const setBuilder = isSet ? `<div class="variant-subsection variant-set-builder"><div class="variant-subsection-head"><div><h4>What's inside this set?</h4><p>Add each colour and the number of pieces included. No individual colour choice is shown to customers.</p></div><span class="variant-set-count">${pieceCount} pcs</span></div><div class="set-colour-list">${setRows}</div><button type="button" class="admin-soft-button set-colour-add" data-add-set-colour="${vi}"><i class="fa-solid fa-plus"></i> Add a colour to this set</button>${setSummary}<input type="hidden" value="${safe(variant.breakdown || '')}" data-variant-breakdown="${vi}"></div>` : '';
-    return `<article class="product-variant-card ${isSet ? 'is-colour-set' : 'is-single-colour'}" data-variant-card="${vi}"><div class="product-variant-head"><div><span class="admin-kicker">Option ${vi + 1}</span><h3>${safe(variant.name || (isSet ? 'New colour set' : 'New colour'))}</h3><span class="variant-type-badge">${isSet ? 'Complete set' : 'Single colour'}</span></div><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove option</button></div><div class="product-variant-fields">${optionType}${nameField}<label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Use as the main option shown in the shop</label></div>${singleColourTools}${setBuilder}<div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Sizes and stock</h4><p>Enter how many pieces are available for each size in this option.</p></div></div>${sizeTools}<div class="variant-size-list">${sizeRows || '<p class="variant-empty">No sizes added yet.</p>'}</div></div><div class="variant-subsection"><div class="variant-subsection-head"><div><h4>Product photos</h4><p>Upload photos for this colour or set. Choose the first photo customers should see.</p></div><span class="variant-photo-count">${variant.images.length} photos</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose files</button> · You can also paste a copied image here</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles}</div><div class="admin-upload-progress-slot" data-upload-progress="${vi}" aria-live="polite">${uploadProgressMarkup(productVariantUploadStates.get(variant))}</div></div></article>`;
+    const imageTiles = variant.images.map((url, ii) => `<figure class="variant-image-tile ${ii === Number(variant.thumbnailIndex || 0) ? 'is-thumbnail' : ''}"><img src="${safe(url)}" alt="${safe(label)} product photo"><div class="variant-image-actions"><button type="button" data-make-thumbnail="${vi}" data-image-index="${ii}" ${ii === Number(variant.thumbnailIndex || 0) ? 'disabled' : ''} title="Use as the option thumbnail"><i class="fa-solid fa-star"></i></button><button type="button" data-remove-image="${vi}" data-image-index="${ii}" aria-label="Remove photo"><i class="fa-solid fa-xmark"></i></button></div><figcaption>${ii === Number(variant.thumbnailIndex || 0) ? 'Main option photo' : `Photo ${ii + 1}`}</figcaption></figure>`).join('');
+    const typePanel = `<div class="variant-kind-switch" role="group" aria-label="Option type"><button type="button" data-option-kind="single" data-option-index="${vi}" class="${!isMulti ? 'active' : ''}"><i class="fa-solid fa-palette"></i> Single colour</button><button type="button" data-option-kind="multicolor" data-option-index="${vi}" class="${isMulti ? 'active' : ''}"><i class="fa-solid fa-images"></i> Multicolour</button></div>`;
+    const swatchPanel = !isMulti
+      ? `<div class="variant-colour-panel"><div class="variant-colour-panel-top"><div><h4>Colour swatch</h4><p>Choose the closest shade. Customers will see this beside the option photo.</p></div><input type="color" value="${safe(variant.hex || '#9c8b80')}" data-variant-hex="${vi}" aria-label="Custom colour shade"></div><div class="variant-swatch-grid">${swatches}</div></div>`
+      : `<div class="variant-multicolor-note"><i class="fa-solid fa-images"></i><div><strong>Let the photos show the combination</strong><p>No colour breakdown or swatch is needed. Upload clear photos of this complete multicolour option. Customers will choose it by its thumbnail.</p></div></div>`;
+    const copySizesButton = vi > 0 && productDraftVariants[0]?.sizes?.length
+      ? `<button type="button" class="variant-copy-sizes" data-copy-sizes="${vi}"><i class="fa-solid fa-copy"></i> Copy size names from the first option</button>` : '';
+    const emptyPhotos = '<div class="variant-photo-empty"><i class="fa-regular fa-image"></i><span>No photos added yet</span></div>';
+    return `<article class="product-variant-card ${isMulti ? 'is-multicolour-option' : 'is-single-colour-option'}" data-variant-card="${vi}">
+      <div class="product-variant-head"><div class="product-variant-title"><span class="admin-kicker">OPTION ${vi + 1}</span><h3>${safe(label)}</h3><span class="variant-type-badge ${isMulti ? 'is-multicolor' : ''}">${isMulti ? 'Multicolour option' : 'Single colour'}</span></div><div class="variant-card-actions"><label class="variant-storefront-choice"><input type="radio" name="storefront-variant" data-storefront-variant="${vi}" ${variant.storefront ? 'checked' : ''}> Show first</label><button type="button" class="admin-small-action danger" data-remove-variant="${vi}">Remove</button></div></div>
+      ${typePanel}
+      <div class="variant-option-name"><label><span>${isMulti ? 'Option name shown to customers' : 'Colour name shown to customers'}</span><input type="text" value="${safe(variant.displayName || '')}" data-variant-name="${vi}" maxlength="48" placeholder="${isMulti ? `e.g. Multicolour ${vi + 1} or Floral Mix` : 'e.g. Black, Pink or Purple'}" required></label><small>${isMulti ? 'Give each combination its own name so customers can tell the options apart.' : 'Use a clear colour name such as Black, Wine or Light Blue.'}</small></div>
+      ${swatchPanel}
+      <div class="variant-subsection variant-stock-section"><div class="variant-subsection-head"><div><h4>Sizes and quantities</h4><p>Only add sizes available in this option. Enter the quantity beside each size.</p></div>${copySizesButton}</div><div class="variant-stock-list">${sizeRows || '<p class="variant-empty">No sizes added yet. Choose a size below to start.</p>'}</div>${sizeTools}</div>
+      <div class="variant-subsection variant-photos-section"><div class="variant-subsection-head"><div><h4>Photos for this option</h4><p>${isMulti ? 'Upload the photos that show this complete combination.' : 'Upload a photo of this colour. You can add extra views if needed.'}</p></div><span class="variant-photo-count">${variant.images.length} ${variant.images.length === 1 ? 'photo' : 'photos'}</span></div><div class="variant-upload-zone" data-drop-variant="${vi}" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop photos here</strong><span>or <button type="button" data-choose-variant-files="${vi}">choose photos</button></span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple data-variant-files="${vi}" hidden></div><div class="variant-image-grid">${imageTiles || emptyPhotos}</div><div class="admin-upload-progress-slot" data-upload-progress="${vi}" aria-live="polite">${uploadProgressMarkup(productVariantUploadStates.get(variant), vi)}</div></div>
+    </article>`;
   }).join('');
-  host.innerHTML = colourCards || '<p class="variant-empty">Add a single colour or a colour set to start.</p>';
+  host.innerHTML = colourCards || `<div class="variant-start-empty"><i class="fa-regular fa-images"></i><h4>Start with the product photos</h4><p>Choose one photo per colour to create several options at once, or add a multicolour option and upload its photos together.</p></div>`;
   bindVariantEditor(host);
 }
 function bindVariantEditor(host) {
@@ -459,53 +490,69 @@ function bindVariantEditor(host) {
     const makeThumbnail = event.target.closest('[data-make-thumbnail]');
     const choose = event.target.closest('[data-choose-variant-files]');
     const swatch = event.target.closest('[data-variant-swatch]');
-    const addSetColour = event.target.closest('[data-add-set-colour]');
-    const removeSetColour = event.target.closest('[data-remove-set-colour]');
-    if (addSetColour) {
-      const index = Number(addSetColour.dataset.addSetColour);
-      productDraftVariants[index].setColors ||= [];
-      productDraftVariants[index].setColors.push({ name: '', quantity: 1 });
+    const kind = event.target.closest('[data-option-kind]');
+    const copySizes = event.target.closest('[data-copy-sizes]');
+    const retry = event.target.closest('[data-retry-variant-upload]');
+    if (retry) {
+      const vi = Number(retry.dataset.retryVariantUpload);
+      const variant = productDraftVariants[vi];
+      if (variant) await runVariantUploadQueue(variant);
+    } else if (kind) {
+      const index = Number(kind.dataset.optionIndex);
+      const variant = productDraftVariants[index];
+      variant.optionType = kind.dataset.optionKind === 'multicolor' ? 'multicolor' : 'single';
+      if (!String(variant.displayName || '').trim()) variant.displayName = variant.optionType === 'multicolor' ? `Multicolour ${index + 1}` : '';
+      if (!variant.preserveInternalName && variant.displayName) variant.name = variant.displayName;
       renderVariantEditor();
-    } else if (removeSetColour) {
-      const vi = Number(removeSetColour.dataset.removeSetColour), ci = Number(removeSetColour.dataset.setColourIndex);
-      productDraftVariants[vi].setColors.splice(ci, 1);
-      updateVariantSetBreakdown(productDraftVariants[vi]);
+    } else if (copySizes) {
+      const index = Number(copySizes.dataset.copySizes);
+      productDraftVariants[index].sizes = (productDraftVariants[0]?.sizes || []).map(row => ({ size: row.size, stock: 0, reservedStock: 0 }));
       renderVariantEditor();
     } else if (swatch) {
       const index = Number(swatch.dataset.variantSwatch);
-      productDraftVariants[index].hex = swatch.dataset.swatchHex;
-      productDraftVariants[index].name = swatch.dataset.swatchName;
+      const variant = productDraftVariants[index];
+      variant.hex = swatch.dataset.swatchHex;
+      variant.displayName = swatch.dataset.swatchName;
+      if (!variant.preserveInternalName) variant.name = variant.displayName;
       renderVariantEditor();
     } else if (removeVariant) {
-      if (productDraftVariants.length <= 1) return toast('Keep at least one colour option.');
+      if (productDraftVariants.length <= 1) return toast('Keep at least one option for this product.');
       const index = Number(removeVariant.dataset.removeVariant);
-      if (uploadingVariants.has(productDraftVariants[index])) return toast('Please let this option finish uploading before removing it.');
+      const variant = productDraftVariants[index];
+      if (uploadingVariants.has(variant)) return toast('Please let this option finish uploading before removing it.');
       const removed = productDraftVariants.splice(index, 1)[0];
+      productVariantUploadQueues.delete(removed);
+      productVariantUploadStates.delete(removed);
       removed.imageKeys?.forEach(key => { if (key) removedImageKeys.push(key); });
-      if (!productDraftVariants.some(v => v.storefront)) productDraftVariants[0].storefront = true;
+      if (!productDraftVariants.some(v => v.storefront) && productDraftVariants.length) productDraftVariants[0].storefront = true;
       renderVariantEditor();
     } else if (addSize) {
       const index = Number(addSize.dataset.addVariantSize);
       const custom = host.querySelector(`[data-size-custom="${index}"]`)?.value.trim();
       const preset = host.querySelector(`[data-size-preset="${index}"]`)?.value.trim();
       const value = custom || preset;
-      if (!value) return toast('Choose a size or enter a custom size first.');
-      if (productDraftVariants[index].sizes.some(row => row.size.toLowerCase() === value.toLowerCase())) return toast('That size is already in this colour.');
-      productDraftVariants[index].sizes.push({ size: value.slice(0, 24), stock: 0, reservedStock: 0 }); renderVariantEditor();
+      if (!value) return toast('Choose a size or type a size first.');
+      if (productDraftVariants[index].sizes.some(row => row.size.toLowerCase() === value.toLowerCase())) return toast('That size is already listed for this option.');
+      productDraftVariants[index].sizes.push({ size: value.slice(0, 24), stock: 0, reservedStock: 0 });
+      renderVariantEditor();
     } else if (removeSize) {
       const vi = Number(removeSize.dataset.removeSize), si = Number(removeSize.dataset.sizeIndex);
       const row = productDraftVariants[vi].sizes[si];
       if (Number(row?.reservedStock || 0) > 0) return toast('This size has quantities reserved in open checkouts and cannot be removed yet.');
-      productDraftVariants[vi].sizes.splice(si, 1); renderVariantEditor();
+      productDraftVariants[vi].sizes.splice(si, 1);
+      renderVariantEditor();
     } else if (makeThumbnail) {
       const vi = Number(makeThumbnail.dataset.makeThumbnail), ii = Number(makeThumbnail.dataset.imageIndex);
       const variant = productDraftVariants[vi];
-      const [image] = variant.images.splice(ii, 1); const [key] = variant.imageKeys.splice(ii, 1);
-      variant.images.unshift(image); variant.imageKeys.unshift(key || ''); variant.thumbnailIndex = 0; renderVariantEditor();
+      const [image] = variant.images.splice(ii, 1), [key] = variant.imageKeys.splice(ii, 1);
+      variant.images.unshift(image); variant.imageKeys.unshift(key || ''); variant.thumbnailIndex = 0;
+      renderVariantEditor();
     } else if (removeImage) {
       const vi = Number(removeImage.dataset.removeImage), ii = Number(removeImage.dataset.imageIndex);
       const key = productDraftVariants[vi].imageKeys[ii]; if (key) removedImageKeys.push(key);
-      productDraftVariants[vi].images.splice(ii, 1); productDraftVariants[vi].imageKeys.splice(ii, 1); productDraftVariants[vi].thumbnailIndex = Math.min(Number(productDraftVariants[vi].thumbnailIndex || 0), Math.max(0, productDraftVariants[vi].images.length - 1)); renderVariantEditor();
+      productDraftVariants[vi].images.splice(ii, 1); productDraftVariants[vi].imageKeys.splice(ii, 1);
+      productDraftVariants[vi].thumbnailIndex = Math.min(Number(productDraftVariants[vi].thumbnailIndex || 0), Math.max(0, productDraftVariants[vi].images.length - 1));
+      renderVariantEditor();
     } else if (choose) {
       host.querySelector(`[data-variant-files="${choose.dataset.chooseVariantFiles}"]`)?.click();
     }
@@ -517,38 +564,14 @@ function bindVariantEditor(host) {
     const size = event.target.closest('[data-variant-size]');
     const stock = event.target.closest('[data-variant-stock]');
     const files = event.target.closest('[data-variant-files]');
-    const breakdown = event.target.closest('[data-variant-breakdown]');
-    const type = event.target.closest('[data-variant-type]');
-    const setColourName = event.target.closest('[data-set-colour-name]');
-    const setColourQuantity = event.target.closest('[data-set-colour-quantity]');
-    if (type) {
-      const index = Number(type.dataset.variantType);
-      productDraftVariants[index].isColorSet = type.value === 'set';
-      if (productDraftVariants[index].isColorSet) {
-        productDraftVariants[index].setColors ||= [];
-        productDraftVariants[index].colorSetId = productDraftVariants[index].colorSetId || '';
-        productDraftVariants[index].breakdown = updateVariantSetBreakdown(productDraftVariants[index]);
-      } else {
-        productDraftVariants[index].colorSetId = '';
-        productDraftVariants[index].breakdown = '';
-      }
-      renderVariantEditor();
+    if (name) {
+      const variant = productDraftVariants[Number(name.dataset.variantName)];
+      variant.displayName = name.value.trim();
+      if (!variant.preserveInternalName) variant.name = variant.displayName;
+      const heading = name.closest('.product-variant-card')?.querySelector('.product-variant-title h3');
+      if (heading) heading.textContent = variant.displayName || 'New option';
     }
-    if (name) { productDraftVariants[Number(name.dataset.variantName)].name = name.value.trim(); name.closest('.product-variant-card').querySelector('h3').textContent = name.value.trim() || (productDraftVariants[Number(name.dataset.variantName)].isColorSet ? 'New colour set' : 'New colour'); }
     if (hex) productDraftVariants[Number(hex.dataset.variantHex)].hex = hex.value;
-    if (breakdown) productDraftVariants[Number(breakdown.dataset.variantBreakdown)].breakdown = breakdown.value.trim();
-    if (setColourName) {
-      const vi = Number(setColourName.dataset.setColourName), ci = Number(setColourName.dataset.setColourIndex);
-      productDraftVariants[vi].setColors[ci].name = setColourName.value;
-      productDraftVariants[vi].breakdown = updateVariantSetBreakdown(productDraftVariants[vi]);
-      renderVariantEditor();
-    }
-    if (setColourQuantity) {
-      const vi = Number(setColourQuantity.dataset.setColourQuantity), ci = Number(setColourQuantity.dataset.setColourIndex);
-      productDraftVariants[vi].setColors[ci].quantity = Math.max(1, Math.floor(Number(setColourQuantity.value || 1)));
-      productDraftVariants[vi].breakdown = updateVariantSetBreakdown(productDraftVariants[vi]);
-      renderVariantEditor();
-    }
     if (storefront) { const index = Number(storefront.dataset.storefrontVariant); productDraftVariants.forEach((v, i) => v.storefront = i === index); renderVariantEditor(); }
     if (size) productDraftVariants[Number(size.dataset.variantSize)].sizes[Number(size.dataset.sizeIndex)].size = size.value;
     if (stock) productDraftVariants[Number(stock.dataset.variantStock)].sizes[Number(stock.dataset.sizeIndex)].stock = Math.max(0, Math.floor(Number(stock.value || 0)));
@@ -558,7 +581,7 @@ function bindVariantEditor(host) {
       await uploadFilesToVariant(Number(files.dataset.variantFiles), selectedFiles);
     }
   }, listenerOptions);
-  host.addEventListener('dragover', event => { if (event.target.closest('[data-drop-variant]')) { event.preventDefault(); event.target.closest('[data-drop-variant]').classList.add('is-dragging'); } }, listenerOptions);
+  host.addEventListener('dragover', event => { const zone = event.target.closest('[data-drop-variant]'); if (zone) { event.preventDefault(); zone.classList.add('is-dragging'); } }, listenerOptions);
   host.addEventListener('dragleave', event => event.target.closest('[data-drop-variant]')?.classList.remove('is-dragging'), listenerOptions);
   host.addEventListener('drop', async event => {
     const zone = event.target.closest('[data-drop-variant]'); if (!zone) return;
@@ -572,23 +595,29 @@ function bindVariantEditor(host) {
     if (files.length) { event.preventDefault(); await uploadFilesToVariant(Number(zone.dataset.dropVariant), files); }
   }, listenerOptions);
 }
-function uploadProgressMarkup(state) {
+function uploadProgressMarkup(state, retryIndex = null, retryKind = 'variant') {
   if (!state) return '';
   const percent = Math.max(0, Math.min(100, Number(state.percent || 0)));
-  const stateClass = state.error ? 'has-error' : state.done ? 'is-complete' : '';
-  return `<div class="admin-upload-progress ${stateClass}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}</div>`;
+  const stateClass = state.error ? 'has-error' : '';
+  const retryButton = state.error
+    ? (retryKind === 'video'
+      ? '<button type="button" class="admin-upload-retry" data-retry-product-video><i class="fa-solid fa-rotate-right"></i> Retry failed video</button>'
+      : `<button type="button" class="admin-upload-retry" data-retry-variant-upload="${retryIndex}"><i class="fa-solid fa-rotate-right"></i> Retry this photo${state.remaining ? ' and continue' : ''}</button>`)
+    : '';
+  return `<div class="admin-upload-progress ${stateClass}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}${retryButton}</div>`;
 }
 function setVariantUploadProgress(variant, state) {
-  productVariantUploadStates.set(variant, state);
+  if (state) productVariantUploadStates.set(variant, state);
+  else productVariantUploadStates.delete(variant);
   const index = productDraftVariants.indexOf(variant);
   if (index < 0) return;
   const node = document.querySelector(`[data-upload-progress="${index}"]`);
-  if (node) node.innerHTML = uploadProgressMarkup(state);
+  if (node) node.innerHTML = uploadProgressMarkup(state, index, 'variant');
 }
 function setProductVideoUploadProgress(state) {
   productVideoUploadState = state;
   const node = $('product-video-upload-status');
-  if (node) node.innerHTML = uploadProgressMarkup(state);
+  if (node) node.innerHTML = uploadProgressMarkup(state, null, 'video');
 }
 function uploadToR2WithProgress(uploadUrl, file, onProgress) {
   return new Promise((resolve, reject) => {
@@ -597,14 +626,9 @@ function uploadToR2WithProgress(uploadUrl, file, onProgress) {
     xhr.setRequestHeader('Content-Type', file.type);
     xhr.setRequestHeader('Cache-Control', 'public, max-age=31536000, immutable');
     xhr.upload.addEventListener('progress', event => {
-      if (event.lengthComputable && typeof onProgress === 'function') {
-        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
-      }
+      if (event.lengthComputable && typeof onProgress === 'function') onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
     });
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Could not upload ${file.name}. Check the Cloudflare R2 bucket CORS settings and try again.`));
-    };
+    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Could not upload ${file.name}. Check the Cloudflare R2 bucket CORS settings and try again.`));
     xhr.onerror = () => reject(new Error(`The connection stopped while uploading ${file.name}. Please try that file again.`));
     xhr.onabort = () => reject(new Error(`The upload for ${file.name} was cancelled.`));
     xhr.ontimeout = () => reject(new Error(`The upload for ${file.name} took too long. Please try again.`));
@@ -620,97 +644,136 @@ async function uploadImages(files, { onProgress, onUploaded } = {}) {
   }
   const uploaded = [];
   for (let index = 0; index < files.length; index += 1) {
-    const file = files[index];
-    const completed = uploaded.length;
+    const file = files[index], completed = uploaded.length;
     onProgress?.({ index, total: files.length, completed, file, phase: 'Preparing', filePercent: 0 });
     const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
-    await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
-      onProgress?.({ index, total: files.length, completed, file, phase: 'Uploading', filePercent });
-    });
+    await uploadToR2WithProgress(config.uploadUrl, file, filePercent => onProgress?.({ index, total: files.length, completed, file, phase: 'Uploading', filePercent }));
     const item = { url: config.publicUrl, key: config.key, name: file.name };
     uploaded.push(item);
     onUploaded?.(item, { index, total: files.length, completed: uploaded.length, file });
   }
   return uploaded;
 }
-async function uploadFilesToVariant(index, files) {
-  const variant = productDraftVariants[index];
-  if (!variant || !files.length) return;
-  if (uploadingVariants.has(variant)) return toast('Please let the current photo uploads finish first.');
+function validateProductPhotos(files) {
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
+  for (const file of files) {
+    if (!allowedTypes.has(file.type)) throw new Error(`${file.name}: use a JPG, PNG, WebP, AVIF or GIF image.`);
+    if (file.size > 12 * 1024 * 1024) throw new Error(`${file.name}: each photo must be 12 MB or smaller.`);
+  }
+}
+async function runVariantUploadQueue(variant, { silent = false } = {}) {
+  const queue = productVariantUploadQueues.get(variant);
+  if (!queue || uploadingVariants.has(variant)) return false;
   uploadingVariants.add(variant);
-  const total = files.length;
-  const updateProgress = info => {
-    const overall = ((info.index + (info.filePercent || 0) / 100) / total) * 100;
-    setVariantUploadProgress(variant, {
-      label: `${info.phase === 'Preparing' ? 'Preparing' : 'Uploading'} photo ${info.index + 1} of ${total} · ${info.file.name}`,
-      percent: overall,
-      detail: info.phase === 'Preparing' ? 'Getting this photo ready…' : `${Math.round(info.filePercent || 0)}% of this photo uploaded`
-    });
-  };
-  setVariantUploadProgress(variant, { label: `Preparing photo 1 of ${total}`, percent: 0, detail: 'Your photos will be added one at a time.' });
   try {
-    await uploadImages(files, {
-      onProgress: updateProgress,
-      onUploaded: (item, meta) => {
-        variant.images.push(item.url);
-        variant.imageKeys.push(item.key);
-        setVariantUploadProgress(variant, {
-          label: `Added photo ${meta.completed} of ${total}`,
-          percent: Math.round((meta.completed / total) * 100),
-          detail: `${item.name} is ready. The next photo will appear as soon as it finishes.`
+    while (queue.nextIndex < queue.files.length) {
+      const index = queue.nextIndex, file = queue.files[index];
+      let state = { label: `Preparing photo ${index + 1} of ${queue.total} · ${file.name}`, percent: (index / queue.total) * 100, detail: 'Getting this photo ready…' };
+      setVariantUploadProgress(variant, state);
+      try {
+        const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size });
+        await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
+          state = { label: `Uploading photo ${index + 1} of ${queue.total} · ${file.name}`, percent: ((index + filePercent / 100) / queue.total) * 100, detail: `${filePercent}% of this photo uploaded` };
+          setVariantUploadProgress(variant, state);
         });
+        variant.images.push(config.publicUrl);
+        variant.imageKeys.push(config.key);
+        queue.nextIndex += 1;
         renderVariantEditor();
+        setVariantUploadProgress(variant, { label: `Photo ${queue.nextIndex} of ${queue.total} added`, percent: (queue.nextIndex / queue.total) * 100, detail: `${file.name} is ready.` });
+      } catch (error) {
+        setVariantUploadProgress(variant, { ...state, label: 'Photo upload failed', detail: error.message, error: true, remaining: queue.nextIndex < queue.total - 1 });
+        if (!silent) toast(error.message);
+        return false;
       }
-    });
-    setVariantUploadProgress(variant, { label: `All ${total} ${total === 1 ? 'photo is' : 'photos are'} uploaded`, percent: 100, detail: 'You can now save the product.', done: true });
-    toast(`${total} ${total === 1 ? 'photo' : 'photos'} uploaded.`);
-  } catch (error) {
-    const state = productVariantUploadStates.get(variant) || {};
-    setVariantUploadProgress(variant, { ...state, label: 'Upload stopped', detail: error.message, error: true });
-    toast(error.message);
+    }
+    const total = queue.total;
+    productVariantUploadQueues.delete(variant);
+    setVariantUploadProgress(variant, null);
+    if (!silent) toast(`${total} ${total === 1 ? 'photo' : 'photos'} uploaded.`);
+    return true;
   } finally {
     uploadingVariants.delete(variant);
   }
 }
-
+async function uploadFilesToVariant(index, files, options = {}) {
+  const variant = productDraftVariants[index];
+  if (!variant || !files.length) return false;
+  if (uploadingVariants.has(variant)) return toast('Please let the current photo uploads finish first.'), false;
+  if (productVariantUploadQueues.has(variant)) return toast('Retry the failed photo before adding more photos to this option.'), false;
+  try { validateProductPhotos(files); } catch (error) { toast(error.message); return false; }
+  productVariantUploadQueues.set(variant, { files: [...files], nextIndex: 0, total: files.length });
+  return runVariantUploadQueue(variant, options);
+}
+async function addColourOptionsFromFiles(files) {
+  if (!files.length) return;
+  try { validateProductPhotos(files); } catch (error) { toast(error.message); return; }
+  let added = 0, failed = 0;
+  for (const file of files) {
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [];
+    const variant = {
+      name: '', displayName: '', preserveInternalName: false, optionType: 'single', hex: '#171717',
+      storefront: productDraftVariants.length === 0, images: [], imageKeys: [], thumbnailIndex: 0, sizes: baseSizes
+    };
+    productDraftVariants.push(variant);
+    renderVariantEditor();
+    const index = productDraftVariants.indexOf(variant);
+    const ok = await uploadFilesToVariant(index, [file], { silent: true });
+    if (ok) added += 1; else failed += 1;
+  }
+  if (added) toast(`${added} colour ${added === 1 ? 'option' : 'options'} added. Name each colour and enter its stock.`);
+  if (failed) toast(`${failed} photo upload${failed === 1 ? '' : 's'} failed. Use Retry on the affected option.`);
+}
 function renderProductVideoEditor() {
   const host = $('product-video-preview-grid');
   if (!host) return;
   host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" autoplay muted loop playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
 }
+async function runProductVideoUploadQueue() {
+  const queue = productVideoUploadQueue;
+  if (!queue || productVideoUploading) return false;
+  productVideoUploading = true;
+  try {
+    while (queue.nextIndex < queue.files.length) {
+      const index = queue.nextIndex, file = queue.files[index];
+      let state = { label: `Preparing video ${index + 1} of ${queue.total} · ${file.name}`, percent: (index / queue.total) * 100, detail: 'Getting this video ready…' };
+      setProductVideoUploadProgress(state);
+      try {
+        const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'video' });
+        await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
+          state = { label: `Uploading video ${index + 1} of ${queue.total} · ${file.name}`, percent: ((index + filePercent / 100) / queue.total) * 100, detail: `${filePercent}% of this video uploaded` };
+          setProductVideoUploadProgress(state);
+        });
+        productDraftVideos.push({ url: config.publicUrl, key: config.key, name: file.name });
+        queue.nextIndex += 1;
+        renderProductVideoEditor();
+        setProductVideoUploadProgress({ label: `Video ${queue.nextIndex} of ${queue.total} added`, percent: (queue.nextIndex / queue.total) * 100, detail: `${file.name} is ready.` });
+      } catch (error) {
+        setProductVideoUploadProgress({ ...state, label: 'Video upload failed', detail: error.message, error: true, remaining: queue.nextIndex < queue.total - 1 });
+        toast(error.message);
+        return false;
+      }
+    }
+    const total = queue.total;
+    productVideoUploadQueue = null;
+    setProductVideoUploadProgress(null);
+    toast(`${total} ${total === 1 ? 'video' : 'videos'} uploaded.`);
+    return true;
+  } finally {
+    productVideoUploading = false;
+  }
+}
 async function uploadProductVideos(files) {
   const allowed = new Set(['video/mp4','video/webm','video/quicktime','video/x-m4v']);
   if (productVideoUploading) return toast('Please let the current video upload finish first.');
+  if (productVideoUploadQueue) return toast('Retry the failed video before adding more videos.');
   for (const file of files) {
     if (!allowed.has(file.type)) return toast(`${file.name}: use MP4, WebM or MOV.`);
     if (file.size <= 0 || file.size > 100 * 1024 * 1024) return toast(`${file.name}: videos must be 100 MB or smaller.`);
   }
   if (!files.length) return;
-  productVideoUploading = true;
-  const total = files.length;
-  setProductVideoUploadProgress({ label: `Preparing video 1 of ${total}`, percent: 0, detail: 'Videos will be uploaded and added one at a time.' });
-  try {
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
-      setProductVideoUploadProgress({ label: `Preparing video ${index + 1} of ${total} · ${file.name}`, percent: (index / total) * 100, detail: 'Getting this video ready…' });
-      const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'video' });
-      await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
-        const overall = ((index + filePercent / 100) / total) * 100;
-        setProductVideoUploadProgress({ label: `Uploading video ${index + 1} of ${total} · ${file.name}`, percent: overall, detail: `${Math.round(filePercent)}% of this video uploaded` });
-      });
-      productDraftVideos.push({ url: config.publicUrl, key: config.key, name: file.name });
-      renderProductVideoEditor();
-      setProductVideoUploadProgress({ label: `Added video ${index + 1} of ${total}`, percent: ((index + 1) / total) * 100, detail: `${file.name} is ready. The next video will appear as soon as it finishes.` });
-    }
-    setProductVideoUploadProgress({ label: `All ${total} ${total === 1 ? 'video is' : 'videos are'} uploaded`, percent: 100, detail: 'Save the product to publish them.', done: true });
-    toast(`${total} ${total === 1 ? 'video' : 'videos'} uploaded.`);
-  } catch (error) {
-    const state = productVideoUploadState || {};
-    setProductVideoUploadProgress({ ...state, label: 'Upload stopped', detail: error.message, error: true });
-    toast(error.message);
-  } finally {
-    productVideoUploading = false;
-  }
+  productVideoUploadQueue = { files: [...files], nextIndex: 0, total: files.length };
+  return runProductVideoUploadQueue();
 }
 function bindProductVideoUpload() {
   const zone = $('product-video-upload-zone'), input = $('product-video-files');
@@ -719,6 +782,9 @@ function bindProductVideoUpload() {
     const files = [...(input.files || [])];
     if (files.length) await uploadProductVideos(files);
     input.value = '';
+  });
+  $('product-video-upload-status')?.addEventListener('click', event => {
+    if (event.target.closest('[data-retry-product-video]')) runProductVideoUploadQueue();
   });
   $('product-video-preview-grid')?.addEventListener('click', event => {
     const button = event.target.closest('[data-remove-product-video]'); if (!button) return;
@@ -738,7 +804,7 @@ function productModal(product = null) {
   const isEdit = Boolean(product);
   productDraftVariants = createDraftVariants(product);
   productDraftVideos = Array.isArray(product?.videos) ? product.videos.map(video => typeof video === 'string' ? { url: video, key: '', name: 'Product video' } : ({ url: video.url || '', key: video.key || '', name: video.name || 'Product video' })).filter(video => video.url) : [];
-  productVariantUploadStates.clear(); productVideoUploadState = null; productVideoUploading = false;
+  productVariantUploadStates.clear(); productVariantUploadQueues.clear(); productVideoUploadState = null; productVideoUploadQueue = null; productVideoUploading = false;
   if (!productDraftVideos.length && (product?.videoUrl || product?.video)) productDraftVideos.push({ url: product.videoUrl || product.video, key: '', name: 'Existing product video' });
   removedImageKeys = [];
   $('product-modal-content').innerHTML = `<p class="admin-kicker">${isEdit ? 'Product details' : 'Add to the collection'}</p><h2>${isEdit ? 'Manage product' : 'New product'}</h2><p class="product-editor-intro">Set the details, colour options, photographs and size-by-size stock. Product prices exclude delivery.</p>
@@ -755,7 +821,10 @@ function productModal(product = null) {
       <label>Low-stock alert at<input name="lowStockThreshold" type="number" min="0" step="1" value="${safe(product?.lowStockThreshold ?? 3)}"></label>
     </div><div class="product-editor-flags"><label><input name="active" type="checkbox" ${product?.active === false ? '' : 'checked'}> Visible in the shop</label><label><input name="featured" type="checkbox" ${product?.featured ? 'checked' : ''}> Feature on homepage</label><label><input name="bestseller" type="checkbox" ${product?.bestseller ? 'checked' : ''}> Mark as bestseller</label><label><input name="wholesaleOnly" type="checkbox" ${product?.wholesaleOnly || String(product?.category || '').toLowerCase().startsWith('wholesale') ? 'checked' : ''}> Wholesale customers only</label><label class="out-of-stock-toggle"><input name="outOfStock" type="checkbox" ${product?.outOfStock || (product?.availability === 'ready' && Number(product?.stock || 0) - Number(product?.reservedStock || 0) <= 0) ? 'checked' : ''}> Mark as out of stock</label></div></section>
     <section class="product-editor-section product-video-editor"><div class="product-editor-section-head"><div><span class="admin-kicker">Moving pictures</span><h3>Product videos</h3><p>Upload short product clips. They will appear with the product photographs on its page.</p></div></div><div class="product-video-upload-zone" id="product-video-upload-zone" tabindex="0"><i class="fa-solid fa-cloud-arrow-up"></i><strong>Drop videos here</strong><span>or <button type="button" id="choose-product-videos">choose video files</button> · MP4, WebM or MOV · Up to 100 MB each</span><input id="product-video-files" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple hidden></div><div class="product-video-preview-grid" id="product-video-preview-grid"></div><div class="product-video-upload-status" id="product-video-upload-status" aria-live="polite"></div></section>
-    <section class="product-editor-section"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours, sets and stock</h3><p>Add individual colour choices or complete colour packs. Each option has its own photos, sizes and stock.</p></div><div class="product-variant-add-actions"><button type="button" class="admin-soft-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add single colour</button><div class="product-set-preset-control"><label for="colour-set-preset">Or choose a saved colour set</label><div><select id="colour-set-preset" aria-label="Choose a saved colour set"><option value="">Choose a colour set</option>${(window.SHOPSEY_COLOR_SETS || []).map(set => `<option value="${safe(set.id)}">${safe(set.title)}</option>`).join('')}</select><button type="button" class="admin-primary-button" id="add-product-colour-set"><i class="fa-solid fa-plus"></i> Add set</button></div></div><button type="button" class="admin-soft-button admin-custom-set-button" id="add-custom-colour-set"><i class="fa-solid fa-layer-group"></i> Create my own set</button></div></div><div id="product-variants-editor"></div></section>
+    <section class="product-editor-section product-options-builder"><div class="product-editor-section-head"><div><span class="admin-kicker">Product options</span><h3>Colours and stock</h3><p>Add the photo for each colour. Every option has its own sizes and quantities. For mixed colour packs, use Multicolour.</p></div></div>
+      <div class="variant-bulk-actions"><label class="variant-bulk-upload-button" for="bulk-colour-option-files"><i class="fa-solid fa-cloud-arrow-up"></i><span><strong>Upload several colour photos</strong><small>Choose one photo per colour. Each photo becomes its own option.</small></span></label><input type="file" id="bulk-colour-option-files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple hidden><button type="button" class="admin-soft-button" id="add-product-multicolor"><i class="fa-solid fa-images"></i> Add multicolour option</button><button type="button" class="admin-soft-button" id="add-product-colour"><i class="fa-solid fa-plus"></i> Add one option</button></div>
+      <div class="variant-builder-help"><i class="fa-solid fa-circle-info"></i><p><strong>How it works:</strong> A single-colour option is one colour, such as Black or Pink. A multicolour option is one complete combination. Upload the photos customers should see, then set the available sizes and quantity for that option.</p></div>
+      <div id="product-variants-editor"></div></section>
     <section class="product-editor-section product-editor-summary"><div><span class="admin-kicker">Before saving</span><h3>Storefront and stock</h3><p>Customers will see the first photo of the selected colour. Remaining photographs appear in that colour's product gallery. Quantities are tracked separately by size and colour.</p></div></section>
     <button class="admin-primary-button product-editor-save" type="submit">${isEdit ? 'Save product' : 'Add product to shop'}</button>
   </form>`;
@@ -763,32 +832,25 @@ function productModal(product = null) {
   renderProductVideoEditor();
   bindProductVideoUpload();
   $('add-product-colour').addEventListener('click', () => {
-    productDraftVariants.forEach(v => v.storefront = false);
-    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
-    productDraftVariants.push({ name: `Colour ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: false });
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [];
+    productDraftVariants.push({ name: '', displayName: '', preserveInternalName: false, optionType: 'single', hex: '#171717', storefront: productDraftVariants.length === 0, images: [], imageKeys: [], thumbnailIndex: 0, sizes: baseSizes });
     renderVariantEditor();
   });
-  $('add-product-colour-set').addEventListener('click', () => {
-    const preset = (window.SHOPSEY_COLOR_SETS || []).find(set => set.id === $('colour-set-preset').value);
-    if (!preset) return toast('Choose a saved colour set first.');
-    const presetName = preset.title || preset.name;
-    if (productDraftVariants.some(variant => variant.name.toLowerCase() === presetName.toLowerCase())) return toast('That colour set is already in this product.');
-    productDraftVariants.forEach(v => v.storefront = false);
-    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
-    const setColors = preset.colours.map(item => ({ ...item }));
-    productDraftVariants.push({ name: presetName, hex: window.SHOPSEY_COLOR_HEX?.[setColors[0]?.name] || '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: true, colorSetId: preset.id, setColors, breakdown: setColors.map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', ') });
+  $('add-product-multicolor').addEventListener('click', () => {
+    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [];
+    const multiCount = productDraftVariants.filter(v => v.optionType === 'multicolor').length + 1;
+    productDraftVariants.push({ name: `Multicolour ${multiCount}`, displayName: `Multicolour ${multiCount}`, preserveInternalName: false, optionType: 'multicolor', hex: '#b9a2ad', storefront: productDraftVariants.length === 0, images: [], imageKeys: [], thumbnailIndex: 0, sizes: baseSizes });
     renderVariantEditor();
   });
-  $('add-custom-colour-set').addEventListener('click', () => {
-    productDraftVariants.forEach(v => v.storefront = false);
-    const baseSizes = productDraftVariants[0]?.sizes?.map(row => ({ size: row.size, stock: 0, reservedStock: 0 })) || [{ size: 'One size', stock: 0, reservedStock: 0 }];
-    productDraftVariants.push({ name: `Colour set ${productDraftVariants.length + 1}`, hex: '#9c8b80', storefront: true, images: [], imageKeys: [], sizes: baseSizes, isColorSet: true, colorSetId: '', setColors: [], breakdown: '' });
-    renderVariantEditor();
+  $('bulk-colour-option-files').addEventListener('change', async event => {
+    const files = [...(event.target.files || [])];
+    event.target.value = '';
+    if (files.length) await addColourOptionsFromFiles(files);
   });
   $('product-modal-backdrop').classList.add('active');
   $('admin-product-form').addEventListener('submit', event => saveProduct(event, product));
 }
-function closeProductModal() { if (uploadingVariants.size || productVideoUploading) return toast('Please let uploads finish before closing this product.'); $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedImageKeys = []; productVariantUploadStates.clear(); productVideoUploadState = null; }
+function closeProductModal() { if (uploadingVariants.size || productVideoUploading) return toast('Please let uploads finish before closing this product.'); $('product-modal-backdrop').classList.remove('active'); productDraftVariants = []; productDraftVideos = []; removedImageKeys = []; productVariantUploadStates.clear(); productVariantUploadQueues.clear(); productVideoUploadState = null; productVideoUploadQueue = null; }
 async function deleteRemovedR2Images(savedProduct) {
   const usedKeys = new Set();
   products.filter(p => p.id !== savedProduct.id).forEach(p => { (p.variants || []).forEach(v => (v.imageKeys || []).forEach(key => { if (key) usedKeys.add(key); })); (p.videoKeys || []).forEach(key => { if (key) usedKeys.add(key); }); });
@@ -800,26 +862,35 @@ async function deleteRemovedR2Images(savedProduct) {
 async function saveProduct(event, existing) {
   event.preventDefault();
   if (uploadingVariants.size || productVideoUploading) return toast('Please wait for the current photo and video uploads to finish before saving.');
+  if (productVariantUploadQueues.size || productVideoUploadQueue) return toast('Retry or remove any failed photo or video uploads before saving.');
   const form = event.currentTarget; const btn = form.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Saving product…';
   try {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
-    const variants = productDraftVariants.map(variant => ({
-      name: String(variant.name || '').trim(), hex: variant.hex || '#9c8b80', storefront: Boolean(variant.storefront),
-      images: [...variant.images], imageKeys: [...variant.imageKeys], thumbnailIndex: 0,
-      isColorSet: Boolean(variant.isColorSet), colorSetId: variant.isColorSet ? (variant.colorSetId || '') : '', setColors: variant.isColorSet ? (variant.setColors || []).map(item => ({ name: String(item.name || '').trim(), quantity: Math.max(1, Math.floor(Number(item.quantity || 1))) })) : [], breakdown: variant.isColorSet ? (variant.setColors || []).filter(item => String(item.name || '').trim()).map(item => `${Math.max(1, Math.floor(Number(item.quantity || 1)))}× ${String(item.name).trim()}`).join(', ') : '',
-      sizes: variant.sizes.map(row => ({ size: String(row.size || '').trim(), stock: Math.max(0, Math.floor(Number(row.stock || 0))), reservedStock: Math.max(0, Number(row.reservedStock || 0)) }))
-    }));
+    const variants = productDraftVariants.map(variant => {
+      const displayName = String(variant.displayName || variant.name || '').trim();
+      const internalName = variant.preserveInternalName ? String(variant.name || '').trim() : displayName;
+      const photoRows = variant.images.map((url, index) => ({ url, key: variant.imageKeys[index] || '' }));
+      const mainPhoto = Math.max(0, Math.min(photoRows.length - 1, Number(variant.thumbnailIndex || 0)));
+      if (photoRows.length && mainPhoto > 0) photoRows.unshift(photoRows.splice(mainPhoto, 1)[0]);
+      return {
+        name: internalName,
+        displayName,
+        optionType: variant.optionType === 'multicolor' ? 'multicolor' : 'single',
+        hex: variant.hex || '#9c8b80',
+        storefront: Boolean(variant.storefront),
+        images: photoRows.map(row => row.url), imageKeys: photoRows.map(row => row.key), thumbnailIndex: 0,
+        sizes: variant.sizes.map(row => ({ size: String(row.size || '').trim(), stock: Math.max(0, Math.floor(Number(row.stock || 0))), reservedStock: Math.max(0, Number(row.reservedStock || 0)) }))
+      };
+    });
     if (!name) throw new Error('Enter a product name.');
-    if (!variants.length) throw new Error('Add at least one colour option.');
-    if (variants.some(v => !v.name)) throw new Error('Give every colour or colour set a name.');
-    if (new Set(variants.map(v => v.name.toLowerCase())).size !== variants.length) throw new Error('Each colour or set name must be unique.');
-    if (variants.some(v => v.isColorSet && (!v.setColors.length || v.setColors.some(item => !item.name)))) throw new Error('Complete the colour breakdown for every set. Choose a colour and quantity for each row.');
-    if (variants.some(v => v.isColorSet && new Set(v.setColors.map(item => item.name.toLowerCase())).size !== v.setColors.length)) throw new Error('A colour can only appear once in a set. Increase its piece quantity instead.');
-    if (variants.some(v => !v.images.length)) throw new Error('Upload at least one photo for every colour option.');
-    if (variants.some(v => !v.sizes.length)) throw new Error('Add at least one size to every colour option.');
+    if (!variants.length) throw new Error('Add at least one colour or multicolour option.');
+    if (variants.some(v => !v.displayName)) throw new Error('Give every option a name customers will understand.');
+    if (new Set(variants.map(v => v.displayName.toLowerCase())).size !== variants.length) throw new Error('Each option needs a different name.');
+    if (variants.some(v => !v.images.length)) throw new Error('Upload at least one photo for every option.');
+    if (variants.some(v => !v.sizes.length)) throw new Error('Add at least one size and quantity to every option.');
     if (variants.some(v => v.sizes.some(row => !row.size))) throw new Error('Choose a size for every stock row.');
-    if (variants.some(v => new Set(v.sizes.map(row => row.size.toLowerCase())).size !== v.sizes.length)) throw new Error('Each size can only appear once per colour.');
+    if (variants.some(v => new Set(v.sizes.map(row => row.size.toLowerCase())).size !== v.sizes.length)) throw new Error('Each size can only appear once in an option.');
     const storefrontVariant = variants.find(v => v.storefront) || variants[0];
     variants.forEach((v, i) => v.storefront = v === storefrontVariant);
     const orderedVariants = [storefrontVariant, ...variants.filter(v => v !== storefrontVariant)];
@@ -834,7 +905,7 @@ async function saveProduct(event, existing) {
       id, name, category: String(data.get('category')), price: Number(data.get('price')), dealId: String(data.get('dealId') || ''), wholesaleOnly: data.has('wholesaleOnly') || String(data.get('category') || '').toLowerCase().startsWith('wholesale'),
       oldPrice: data.get('oldPrice') ? Number(data.get('oldPrice')) : null, availability,
       stock, reservedStock, outOfStock, variants,
-      sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.name),
+      sizes: [...new Set(variants.flatMap(v => v.sizes.map(row => row.size)))], colours: variants.map(v => v.displayName),
       images: allImages, imageKeys, description: String(data.get('description') || '').trim(),
       videoUrl: String(data.get('videoUrl') || '').trim() || productDraftVideos[0]?.url || '', videos: productDraftVideos.map(video => ({ ...video })), videoKeys: productDraftVideos.map(video => video.key || '').filter(Boolean), delivery: existing?.delivery || '',
       lowStockThreshold: Number(data.get('lowStockThreshold') || 3), active: data.has('active'),

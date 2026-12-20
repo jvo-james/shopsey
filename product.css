@@ -134,3 +134,24 @@
 /* Product clips play silently in a clean frame without browser control bars. */
 .product-video{display:block;width:100%;height:100%;object-fit:cover;background:#201b1a}
 .product-video::-webkit-media-controls,.product-video::-webkit-media-controls-enclosure{display:none!important}
+
+
+/* Photo-led colour and multicolour selectors. */
+.variant-choice-grid{display:flex;align-items:flex-start;gap:10px;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.variant-choice-grid::-webkit-scrollbar{height:4px}
+.variant-choice-grid::-webkit-scrollbar-thumb{background:#d9d0c9;border-radius:10px}
+.variant-choice-card{flex:0 0 74px;min-width:74px;max-width:74px;padding:3px;border:1px solid transparent;background:#fff;color:#4a403a;display:grid;gap:5px;scroll-snap-align:start;cursor:pointer;text-align:center}
+.variant-choice-card.active{border:1.5px solid #25211f;box-shadow:0 0 0 1px #25211f}
+.variant-choice-photo{display:block;width:100%;aspect-ratio:4/5;background:#f5f1ed;overflow:hidden}
+.variant-choice-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.variant-choice-fallback{display:block;width:100%;height:100%;background:var(--option-swatch);border:1px solid rgba(0,0,0,.06)}
+.variant-choice-label{display:block;min-height:22px;font-size:9px;line-height:1.25;color:#5c524c;word-break:break-word}
+.variant-choice-card.active .variant-choice-label{color:#251e1a;font-weight:700}
+.variant-choice-helper{font-size:9px;color:#8e847d;margin:1px 0 0}
+.product-colour-option{margin-bottom:20px}
+.product-colour-option .option-heading strong{font-size:10px;font-weight:600;color:#52463f}
+@media(max-width:700px){
+  .variant-choice-grid{gap:8px;margin-right:-2px}
+  .variant-choice-card{flex-basis:68px;min-width:68px;max-width:68px}
+  .variant-choice-label{font-size:9px}
+}

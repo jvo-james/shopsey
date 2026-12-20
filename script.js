@@ -129,10 +129,10 @@
         const retailTotal = Number(product.price || 0) * Number(line.quantity || 1);
         const lineTotal = Number(pricing.lineTotals[index] ?? retailTotal);
         const variant = (product.variants || []).find(item => String(item.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
-        const packBreakdown = variant?.isColorSet || variant?.breakdown
-          ? String(variant.breakdown || (variant.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', '))
-          : '';
-        return `<div class="cart-line"><img src="${safe(product.images?.[0] || '')}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${line.colour ? ` · ${safe(line.colour)}` : ''}</p>${packBreakdown ? `<p class="cart-line-variant">Variant: ${safe(line.colour)}: ${safe(packBreakdown)}</p>` : ''}<p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
+        const legacyMulti = variant && (variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length));
+        const optionLabel = variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '';
+        const optionImage = variant?.images?.[0]?.url || variant?.images?.[0] || product.images?.[0] || '';
+        return `<div class="cart-line"><img src="${safe(optionImage)}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${optionLabel ? ` · ${safe(optionLabel)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
       }).join('');
       container.innerHTML = `${progress}${lines}`;
     }
@@ -193,9 +193,8 @@
   function productSearchIndex(product) {
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
     const variantWords = (product.variants || []).flatMap(variant => [
-      variant.name, variant.label, variant.value, variant.colour, variant.color, variant.breakdown,
+      variant.name, variant.displayName, variant.label, variant.value, variant.colour, variant.color,
       ...(variant.colours || []), ...(variant.colors || []),
-      ...(variant.setColors || []).flatMap(item => [item.name, item.quantity]),
       ...(variant.sizes || []).map(size => typeof size === 'string' ? size : size.size)
     ]);
     return normaliseSearchText([

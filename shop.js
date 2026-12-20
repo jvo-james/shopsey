@@ -158,7 +158,7 @@
     }
   }
   function productSearchText(product) {
-    const variantText = (product.variants || []).flatMap(variant => [variant.name, variant.label, variant.value, variant.colour, variant.color, variant.breakdown, ...(variant.colours || []), ...(variant.colors || []), ...(variant.setColors || []).flatMap(item => [item.name, item.quantity]), ...(variant.sizes || []).map(size => typeof size === 'string' ? size : size.size)]);
+    const variantText = (product.variants || []).flatMap(variant => [variant.name, variant.displayName, variant.label, variant.value, variant.colour, variant.color, ...(variant.colours || []), ...(variant.colors || []), ...(variant.sizes || []).map(size => typeof size === 'string' ? size : size.size)]);
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
     return [product.name, product.category, product.description, product.shortDescription, product.sku, product.availability, ...(product.colours || []), ...(product.colors || []), ...(product.sizes || []), ...(product.tags || []), ...variantText, deal?.label, ...(deal ? ['cedi', 'cedis', 'ghana cedis', 'ghs'] : [])].flat().filter(Boolean).join(' ').toLowerCase();
   }
