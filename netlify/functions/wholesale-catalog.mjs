@@ -1,4 +1,5 @@
 import { db } from '../lib/firebase.mjs';
+import { isUnchangedDemoProduct } from '../lib/demo-catalogue.mjs';
 import { json, fail, methodNotAllowed } from '../lib/http.mjs';
 
 // Wholesale prices are intentionally public. Only the wholesale fields needed by
@@ -9,6 +10,7 @@ export async function handler(event) {
     if (!db) return json(503, { error: 'The wholesale collection is unavailable right now.' });
     const snapshot = await db.collection('products').where('active', '==', true).get();
     const products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(product =>
+      !isUnchangedDemoProduct(product.id, product) &&
       (product.wholesaleEnabled === true || product.wholesaleOnly === true || String(product.category || '').toLowerCase().startsWith('wholesale')) &&
       Number(product.wholesalePrice || 0) > 0
     ).map(product => ({

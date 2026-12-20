@@ -1,4 +1,5 @@
 import { auth, db } from '../lib/firebase.mjs';
+import { isUnchangedDemoProduct } from '../lib/demo-catalogue.mjs';
 import { json, fail, methodNotAllowed } from '../lib/http.mjs';
 
 export async function handler(event) {
@@ -8,6 +9,7 @@ export async function handler(event) {
     const snapshot = await db.collection('products').where('active', '==', true).get();
     const products = snapshot.docs.map(doc => {
       const raw = doc.data();
+      if (isUnchangedDemoProduct(doc.id, raw)) return null;
       const wholesaleOnly = raw.wholesaleOnly === true || String(raw.category || '').toLowerCase().startsWith('wholesale');
       if (wholesaleOnly) return null;
       const { wholesaleEnabled, wholesalePrice, wholesaleMOQ, wholesaleStock, wholesaleReservedStock, wholesalePackType, wholesalePackDescription, ...retailProduct } = raw;
