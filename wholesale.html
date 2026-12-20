@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#6f1d32">
+  <title>Wholesale Collection | SHOP SEY</title>
+  <link rel="canonical" href="https://shopsey.co/wholesale.html">
+  <meta name="description" content="SHOP SEY wholesale collection for approved wholesale customers. View wholesale prices, minimum order quantities and available assortments.">
+  <link rel="icon" type="image/png" href="/images/shopsey-favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="wholesale.css">
+</head>
+<body class="wholesale-body" data-catalog-mode="wholesale">
+  <div class="wholesale-topline">SHOP SEY WHOLESALE · FOR APPROVED WHOLESALE ACCOUNTS</div>
+  <header class="wholesale-header">
+    <a class="wholesale-wordmark" href="wholesale.html">SHOP SEY<small>WHOLESALE</small></a>
+    <nav class="wholesale-nav" aria-label="Wholesale navigation"><a class="active" href="wholesale.html">Collection</a><a href="shop.html">Retail shop</a><a href="shipping.html">Delivery information</a><a href="account.html">My account</a></nav>
+    <div class="wholesale-header-actions"><a class="wholesale-header-action" href="account.html"><i class="fa-regular fa-circle-user"></i><span class="label">My account</span></a><a class="wholesale-header-action" href="wholesale-cart.html" aria-label="Wholesale bag"><i class="fa-solid fa-bag-shopping"></i><span class="label">Wholesale bag</span><b class="wholesale-bag-count" data-wholesale-bag-count>0</b></a></div>
+  </header>
+  <main class="wholesale-main">
+    <section class="wholesale-access-wrap" id="wholesale-access-gate"><div class="wholesale-access-gate"><i class="fa-solid fa-lock"></i><h1>Wholesale access</h1><p id="wholesale-access-message">The wholesale collection is available to approved SHOP SEY wholesale customers. Sign in with your approved account to continue.</p><a class="wholesale-button" href="account.html">Sign in to your account</a><p style="margin-top:18px"><a href="https://wa.me/233249001690" style="color:#6f1d32">Need wholesale access? Message SHOP SEY.</a></p></div></section>
+    <div class="wholesale-content" id="wholesale-content" hidden>
+      <section class="wholesale-hero"><div class="wholesale-hero-copy"><p class="wholesale-eyebrow">For your store, shop or business</p><h1>Buy more.<br><em>Get wholesale prices.</em></h1><p>Browse products available in bulk, see the price per piece and check the minimum quantity before placing your order. Colour assortments are prepared by SHOP SEY.</p></div><div class="wholesale-hero-art" aria-hidden="true"><div class="wholesale-hero-stamp">Good finds,<br>better quantities.<small>SHOP SEY · WHOLESALE</small></div></div></section>
+      <section class="wholesale-trust-strip" aria-label="Wholesale shopping information"><div class="wholesale-trust-item"><i class="fa-solid fa-tags"></i><span>Wholesale prices shown clearly</span></div><div class="wholesale-trust-item"><i class="fa-solid fa-boxes-stacked"></i><span>Minimum order shown on every item</span></div><div class="wholesale-trust-item"><i class="fa-solid fa-box-open"></i><span>Colour assortments prepared by SHOP SEY</span></div></section>
+      <section class="wholesale-catalogue"><div class="wholesale-toolbar"><div><p class="wholesale-section-kicker">The wholesale collection</p><h2>Shop wholesale</h2><p class="wholesale-result-count" id="wholesale-result-count">Loading the collection…</p></div><div class="wholesale-filters"><label class="wholesale-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wholesale-search" placeholder="Search wholesale items" aria-label="Search wholesale items"></label><select class="wholesale-select" id="wholesale-category" aria-label="Filter by category"><option value="all">All categories</option></select><select class="wholesale-select" id="wholesale-sort" aria-label="Sort products"><option value="newest">Newest first</option><option value="price-low">Wholesale price: low to high</option><option value="price-high">Wholesale price: high to low</option><option value="name">Name A to Z</option></select></div></div>
+        <div class="wholesale-product-grid" id="wholesale-product-grid"></div>
+        <div class="wholesale-empty" id="wholesale-empty" hidden><i class="fa-regular fa-face-smile"></i><h3>No matching wholesale items</h3><p>Try another search or choose a different category.</p><button class="wholesale-button wholesale-button-secondary" id="wholesale-clear-filters" type="button">Clear filters</button></div>
+      </section>
+    </div>
+  </main>
+  <footer class="wholesale-footer"><span>© <span data-year></span> SHOP SEY</span><span><a href="shop.html">Shop retail</a> · <a href="shipping.html">Delivery information</a> · <a href="contact.html">Contact us</a></span><a href="wholesale-cart.html">View wholesale bag</a></footer>
+  <script src="products.js"></script><script type="module" src="catalog-loader.js"></script><script type="module" src="customer-sync.js"></script><script src="wholesale.js"></script>
+</body></html>

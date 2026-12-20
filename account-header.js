@@ -2,7 +2,6 @@
   const update = (user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, data = window.SHOPSEY_CUSTOMER_DATA || null) => {
     const trigger = document.getElementById('checkout-account-trigger');
     const name = document.getElementById('checkout-account-name');
-    if (!trigger) return;
     const signedIn = Boolean(user);
     const firstName = String(data?.profile?.firstName || user?.displayName?.trim().split(/\s+/)[0] || '').trim();
     if (name) {

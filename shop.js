@@ -26,12 +26,6 @@
       description: 'Useful finds and little details for your space.',
       groups: [{ title: 'Around the Home', items: ['Decor items', 'Kitchen finds'] }]
     },
-    'Wholesale': {
-      image: 'departmentWholesale',
-      icon: 'fa-boxes-stacked',
-      description: 'Bulk buying for approved wholesale accounts.',
-      groups: [{ title: 'Wholesale Collection', items: ['Wholesale category'] }]
-    }
   };
   let searchParam = '';
   let dealParam = '';
@@ -42,21 +36,17 @@
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
-  function isWholesale() {
-    return String(window.SHOPSEY_CATALOG_ACCESS || window.SHOPSEY_CUSTOMER_DATA?.role || '').toLowerCase() === 'wholesale';
-  }
   function getCatalog() { return window.SHOPSEY?.getProducts() || []; }
   function renderDepartmentBrowser() {
     const links = byId('shop-category-links');
     if (!links) return;
     const products = getCatalog();
-    const showWholesale = isWholesale();
     const allGroups = window.SHOPSEY_CATEGORY_GROUPS || [];
-    const order = ['Clothing', 'Shoes & Accessories', 'Home & Lifestyle', 'Wholesale'];
+    const order = ['Clothing', 'Shoes & Accessories', 'Home & Lifestyle'];
     const visibleGroups = order.map(name => {
       const base = allGroups.find(group => group.name === name);
       const content = departmentContent[name];
-      if (!base || !content || (name === 'Wholesale' && !showWholesale)) return null;
+      if (!base || !content) return null;
       const groups = content.groups.map(group => ({ ...group, items: group.items.filter(item => base.categories.includes(item) || categories.includes(item)) })).filter(group => group.items.length);
       const count = products.filter(product => base.categories.some(category => category.toLowerCase() === String(product.category || '').toLowerCase())).length;
       return { name, ...content, groups, count };
@@ -65,7 +55,7 @@
       const image = window.SHOPSEY_IMAGES?.[group.image] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
       const categoryCount = group.groups.reduce((n, row) => n + row.items.length, 0);
       return `
-      <details class="shop-department-card${group.name === 'Wholesale' ? ' shop-department-wholesale' : ''}">
+      <details class="shop-department-card">
         <summary>
           <span class="shop-department-photo"><img src="${escapeHtml(image)}" data-shopsey-image="${escapeHtml(group.image)}" alt="${escapeHtml(group.name)} collection" loading="lazy"></span>
           <span class="shop-department-copy"><strong>${escapeHtml(group.name)}</strong><em>${escapeHtml(group.description)}</em><small>${group.count ? `${group.count} ${group.count === 1 ? 'piece' : 'pieces'} available` : `${categoryCount} categories`}</small></span>
@@ -80,7 +70,7 @@
     const category = byId('category-filter');
     if (category) {
       const current = category.value || 'all';
-      const allowed = categories.filter(name => isWholesale() || !name.toLowerCase().startsWith('wholesale'));
+      const allowed = categories.filter(name => !name.toLowerCase().startsWith('wholesale'));
       category.innerHTML = `<option value="all">All categories</option>${allowed.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}`;
       category.value = allowed.includes(current) ? current : 'all';
     }
@@ -105,8 +95,8 @@
     dealsOnly = params.get('deals') === '1';
     if (category && requestedCategory) {
       const normalized = requestedCategory.toLowerCase();
-      const matched = categories.find(name => name.toLowerCase() === normalized || (normalized === 'wholesale' && name.toLowerCase().startsWith('wholesale')));
-      if (matched && (isWholesale() || !matched.toLowerCase().startsWith('wholesale'))) category.value = matched;
+      const matched = categories.find(name => name.toLowerCase() === normalized || false);
+      if (matched && !matched.toLowerCase().startsWith('wholesale')) category.value = matched;
     }
     if (availability && params.get('availability')) availability.value = params.get('availability');
     if (sort && params.get('sort')) {

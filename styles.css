@@ -2098,3 +2098,7 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
   .desktop-nav .nav-mega-panel{pointer-events:auto}
   .desktop-nav .nav-mega-panel *{pointer-events:auto}
 }
+
+.footer-wholesale-link{color:#ead7dd!important;text-decoration:underline;text-underline-offset:3px;font-size:10px;letter-spacing:.04em;white-space:nowrap;}
+.footer-wholesale-link:hover{color:#fff!important;}
+.search-wholesale-entry{color:#7a263f!important;border-color:#e8d8de!important;background:#fbf5f7!important;}

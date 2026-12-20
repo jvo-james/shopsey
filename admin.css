@@ -276,3 +276,35 @@
   .variant-copy-sizes{white-space:normal;text-align:left}
   .variant-image-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+
+/* SHOP SEY wholesale sales channel controls */
+.wholesale-editor-section{border:1px solid #e7d8dc;background:linear-gradient(180deg,#fffafa 0%,#fff 100%);}
+.wholesale-editor-section .product-editor-section-head h3{color:#6f1d32;}
+.wholesale-editor-section .product-editor-section-head p{max-width:660px;color:#796c68;line-height:1.65;}
+.wholesale-enable-toggle{display:flex!important;align-items:flex-start;gap:13px;padding:16px 17px;margin:16px 0;background:#fff;border:1px solid #e5d4d9;cursor:pointer;text-transform:none!important;letter-spacing:normal!important;}
+.wholesale-enable-toggle input{width:18px;height:18px;accent-color:#7c2440;flex:0 0 auto;margin-top:2px;}
+.wholesale-enable-toggle>span{display:grid;gap:4px;}
+.wholesale-enable-toggle strong{font-size:13px;color:#382d2d;}
+.wholesale-enable-toggle small{font-size:10px;line-height:1.55;color:#847773;}
+.wholesale-settings-panel{padding:17px;background:#fbf7f5;border:1px solid #eee4e1;}
+.wholesale-settings-panel[hidden]{display:none!important;}
+.wholesale-price-grid{gap:14px;}
+.wholesale-price-grid label{padding:12px;background:#fff;border:1px solid #eee6e1;}
+.wholesale-price-grid label small{display:block;font-size:10px;line-height:1.55;color:#8b7b75;margin-top:6px;}
+.wholesale-settings-note{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:13px 14px;background:#f4edf0;color:#77636a;}
+.wholesale-settings-note>i{color:#7c2440;margin-top:2px;font-size:16px;}
+.wholesale-settings-note p{margin:0;font-size:10px;line-height:1.65;}
+.wholesale-settings-note strong{color:#4d313c;}
+.wholesale-only-flag{align-items:flex-start!important;gap:9px!important;}
+.wholesale-only-flag>span{display:grid;gap:3px;}
+.wholesale-only-flag strong{font-size:11px;color:#4c3b39;}
+.wholesale-only-flag small{max-width:230px;font-size:9px;line-height:1.45;color:#897d77;}
+.admin-status-pill.is-wholesale{display:inline-flex;align-items:center;padding:5px 8px;background:#f7eaf0;border:1px solid #e8ccd7;color:#7a2948;font-size:9px;font-weight:700;letter-spacing:.04em;white-space:nowrap;}
+.admin-table td .admin-status-pill.is-wholesale+small{display:block;margin-top:5px;font-size:9px;color:#887a74;white-space:nowrap;}
+.admin-wholesale-order-label{display:inline-block;margin-right:5px;color:#8a3152;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;}
+.admin-wholesale-guidance{display:flex;align-items:flex-start;gap:13px;padding:15px 17px;margin:0 0 18px;background:#fbf4f6;border:1px solid #ecdce2;color:#78666c;}
+.admin-wholesale-guidance>i{font-size:19px;color:#81304e;margin-top:2px;}
+.admin-wholesale-guidance strong{display:block;color:#4c3039;font-size:12px;margin-bottom:4px;}
+.admin-wholesale-guidance p{margin:0;font-size:10px;line-height:1.6;max-width:800px;}
+@media(max-width:700px){.wholesale-settings-panel{padding:11px}.wholesale-enable-toggle{padding:13px}.wholesale-only-flag small{max-width:none}}

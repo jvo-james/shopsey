@@ -1,6 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const CART_KEY = 'shopsey_cart_v1';
+  const WHOLESALE_MODE = document.body?.dataset.checkoutMode === 'wholesale';
+  const CART_KEY = WHOLESALE_MODE ? 'shopsey_wholesale_cart_v1' : 'shopsey_cart_v1';
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits:2, maximumFractionDigits:2 })}`;
   const products = () => Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
@@ -29,11 +30,31 @@
   function selectedDeliveryMethod() {
     return document.querySelector('input[name="deliveryMethod"]:checked')?.value || '';
   }
+  function wholesaleCartIssues() {
+    if (!WHOLESALE_MODE) return [];
+    return cart.flatMap(line => {
+      const product = productFor(line.id);
+      if (!product) return [`An item in your wholesale bag is no longer available.`];
+      const minimum = Math.max(1, Number(product.wholesaleMOQ || 1));
+      const available = Math.max(0, Number(product.wholesaleStock || 0) - Number(product.wholesaleReservedStock || 0));
+      const quantity = Number(line.quantity || 0);
+      if (quantity < minimum) return [`${product.name} has a minimum order of ${minimum} units.`];
+      if (quantity > available) return [`${product.name} has only ${available} wholesale units available.`];
+      return [];
+    });
+  }
+
   function calculate() {
     const dealCalculator = window.SHOPSEY_CALCULATE_DEALS;
-    dealPricing = typeof dealCalculator === 'function'
-      ? dealCalculator(cart, productFor)
-      : { subtotal:cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), regularSubtotal:0, lineTotals:[], deals:[] };
+    if (WHOLESALE_MODE) {
+      const lineTotals = cart.map(line => Number(productFor(line.id)?.wholesalePrice || 0) * Number(line.quantity || 0));
+      dealPricing = { subtotal: lineTotals.reduce((sum, value) => sum + value, 0), regularSubtotal: 0, lineTotals, deals: [] };
+      discountRate = 0;
+    } else {
+      dealPricing = typeof dealCalculator === 'function'
+        ? dealCalculator(cart, productFor)
+        : { subtotal:cart.reduce((sum,line) => sum + Number(productFor(line.id)?.price || 0) * Number(line.quantity || 1), 0), regularSubtotal:0, lineTotals:[], deals:[] };
+    }
     subtotal = Number(dealPricing.subtotal || 0);
     discount = Math.round(Math.min(subtotal, subtotal * discountRate) * 100) / 100;
     deliveryFee = selectedDeliveryMethod() === 'Bus delivery' ? 25 : 0;
@@ -70,7 +91,7 @@
   function render() {
     const list = $('checkout-items');
     if (!cart.length) {
-      list.innerHTML = '<div class="checkout-empty"><p>Your cart is empty.</p><a href="shop.html">Return to the shop</a></div>';
+      list.innerHTML = `<div class="checkout-empty"><p>Your ${WHOLESALE_MODE ? 'wholesale bag' : 'cart'} is empty.</p><a href="${WHOLESALE_MODE ? 'wholesale.html' : 'shop.html'}">Return to the ${WHOLESALE_MODE ? 'wholesale collection' : 'shop'}</a></div>`;
       $('pay-button').disabled = true;
       $('checkout-error').textContent = 'Add a piece to your cart before continuing.';
       return;
@@ -79,19 +100,23 @@
     list.innerHTML = cart.map((line, index) => {
       const product = productFor(line.id); if (!product) return '';
       const quantity = Number(line.quantity || 1);
-      const original = Number(product.price || 0) * quantity;
-      const activePrice = Number(dealPricing.lineTotals[index] ?? original);
-      const status = product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available';
-      const selectedVariant = (product.variants || []).find(variant => String(variant.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
+      const original = Number((WHOLESALE_MODE ? product.wholesalePrice : product.price) || 0) * quantity;
+      const activePrice = WHOLESALE_MODE ? original : Number(dealPricing.lineTotals[index] ?? original);
+      const status = WHOLESALE_MODE ? `Wholesale order · minimum ${Number(product.wholesaleMOQ || 1)} units` : product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available';
+      const selectedVariant = !WHOLESALE_MODE ? (product.variants || []).find(variant => String(variant.name || '').toLowerCase() === String(line.colour || '').toLowerCase()) : null;
       const legacyMulti = selectedVariant && (selectedVariant.isColorSet || selectedVariant.colorSetId || selectedVariant.breakdown || (Array.isArray(selectedVariant.setColors) && selectedVariant.setColors.length));
       const optionLabel = selectedVariant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(selectedVariant) + 1}` : line.colour) || '';
-      const variantText = [line.size || 'One size', optionLabel ? `Colour: ${optionLabel}` : '', `Qty ${quantity}`].filter(Boolean).join(' · ');
+      const variantText = WHOLESALE_MODE
+        ? `${quantity} units · ${product.wholesalePackType === 'mixed-colours' ? 'Mixed-colour assortment selected by SHOP SEY' : 'Single colour selected by SHOP SEY'}`
+        : [line.size || 'One size', optionLabel ? `Colour: ${optionLabel}` : '', `Qty ${quantity}`].filter(Boolean).join(' · ');
       const optionImage = selectedVariant?.images?.[0]?.url || selectedVariant?.images?.[0] || product.images?.[0] || '';
+      const packNote = WHOLESALE_MODE && product.wholesalePackDescription ? `<p>${product.wholesalePackDescription}</p>` : '';
       const priceMarkup = activePrice < original - .005 ? `<s>${money(original)}</s><strong>${money(activePrice)}</strong>` : `<strong>${money(activePrice)}</strong>`;
-      return `<div class="checkout-item"><img src="${optionImage}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${variantText}</p><p>${status}</p></div><div class="checkout-item-price">${priceMarkup}</div></div>`;
+      return `<div class="checkout-item"><img src="${optionImage}" alt="${product.name}"><div class="checkout-item-info"><h3>${product.name}</h3><p>${variantText}</p>${packNote}<p>${status}</p></div><div class="checkout-item-price">${priceMarkup}</div></div>`;
     }).join('');
     const dealNotice = $('checkout-deal-progress');
-    if (dealNotice) {
+    if (WHOLESALE_MODE && dealNotice) dealNotice.hidden = true;
+    if (dealNotice && !WHOLESALE_MODE) {
       dealNotice.innerHTML = (dealPricing.deals || []).map(deal => {
         const title = deal.label || `${deal.required} item bundle`;
         if (deal.applied) return `<div class="checkout-deal-status is-applied"><i class="fa-solid fa-check"></i><div><strong>${title} deal applied</strong><small>You saved ${money(deal.savings)} on this bundle.</small></div><span class="checkout-deal-price-compare"><s>${money(deal.retailBundleTotal)}</s><strong>${money(deal.dealTotal)}</strong></span></div>`;
@@ -101,7 +126,7 @@
     }
     $('checkout-subtotal').textContent = money(subtotal);
     $('checkout-discount').textContent = `−${money(discount)}`;
-    $('discount-row').hidden = discount <= 0;
+    $('discount-row').hidden = WHOLESALE_MODE || discount <= 0;
     $('checkout-total').textContent = money(amountDue);
     $('delivery-fee-row').hidden = deliveryFee <= 0;
     $('checkout-delivery-fee').textContent = money(deliveryFee);
@@ -109,7 +134,7 @@
     $('checkout-processing-fee').textContent = money(processingFee);
     const method = selectedDeliveryMethod();
     $('summary-shipping-note').textContent = method === 'Bus delivery' ? 'The GH₵25 bus delivery fee is included in today’s payment.' : method === 'Dispatch' ? 'Your dispatch rider’s fee is paid directly to the rider on arrival.' : method === 'Delivery company' ? 'Your delivery company will bring the order to your doorstep. No delivery fee is collected by SHOP SEY at checkout.' : 'Choose your delivery method to see whether a delivery charge is due at checkout.';
-    $('payment-explainer').textContent = 'Full payment is required for readily available items, custom-made items and China orders.';
+    $('payment-explainer').textContent = WHOLESALE_MODE ? 'Wholesale colour assortments are prepared by SHOP SEY. The minimum order quantity has been checked for each product.' : 'Full payment is required for readily available items, custom-made items and China orders.';
     const groups = { ready:[], handmade:[], china:[] };
     cart.forEach(line => { const p = productFor(line.id); if (p && groups[p.availability]) groups[p.availability].push(p); });
     const notes = [];
@@ -121,12 +146,16 @@
     if (groups.handmade.length) notes.push(`<div class="delivery-note delivery-note-dated"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">${customDates()}</strong><p>Based on 5–7 working days from today. Public holidays and larger quantities may affect the final date.</p></div></div>`);
     if (groups.china.length) notes.push(`<div class="delivery-note"><i class="fa-solid fa-earth-africa"></i><div><strong>China orders</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">4–6 weeks after shipment</strong><p>The calendar dates can only be confirmed once the items have shipped from China. SHOP SEY will share the updated window then.</p></div></div>`);
     $('delivery-summary').innerHTML = notes.join('');
-    $('pay-button').disabled = false;
+    const wholesaleIssues = wholesaleCartIssues();
+    $('pay-button').disabled = wholesaleIssues.length > 0;
+    if (wholesaleIssues.length) setError(wholesaleIssues[0]);
+    else if (WHOLESALE_MODE) setError('');
   }
   function setError(message) { $('checkout-error').textContent = message || ''; }
   async function applyDiscount() {
     const code = $('discount-code').value.trim().toUpperCase();
     const feedback = $('discount-feedback');
+    if (WHOLESALE_MODE) { feedback.textContent = 'Discount codes are not available on wholesale orders.'; return; }
     if (!code) { activeDiscountCode = ''; discountRate = 0; feedback.textContent = 'Enter a code first.'; render(); return; }
     try {
       const firebase = window.SHOPSEY_FIREBASE;
@@ -207,6 +236,8 @@
   async function submitOrder(event) {
     event.preventDefault(); setError('');
     if (!cart.length) return setError('Your cart is empty.');
+    const wholesaleIssues = wholesaleCartIssues();
+    if (wholesaleIssues.length) return setError(wholesaleIssues[0]);
     if (!$('checkout-form').reportValidity()) return;
     const form = new FormData($('checkout-form'));
     const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';
@@ -216,7 +247,7 @@
       deliveryMethod: form.get('deliveryMethod'), deliveryDestination: '', notes: form.get('notes'),
       socialPlatform: form.get('socialPlatform'), socialHandle: form.get('socialHandle')
     };
-    const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:line.size || 'One size', colour:line.colour || '' }));
+    const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:WHOLESALE_MODE ? 'Wholesale pack' : (line.size || 'One size'), colour:WHOLESALE_MODE ? '' : (line.colour || '') }));
     try {
       await saveCustomerDetailsBeforePayment(customer).catch(error => console.warn('[SHOP SEY] Could not save account details before checkout:', error.message));
       const headers = {'Content-Type':'application/json'};
@@ -227,7 +258,7 @@
       }
       const response = await fetch('/.netlify/functions/create-payment', {
         method:'POST', headers,
-        body:JSON.stringify({ customer, items, discountCode:activeDiscountCode })
+        body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode })
       });
       const result = await response.json();
       if (!response.ok || !result.authorizationUrl) throw new Error(result.error || 'We could not start the payment. Please try again.');
@@ -252,6 +283,7 @@
       if (event.target.matches('input[name="deliveryMethod"]')) render();
     });
     $('checkout-form').addEventListener('submit', submitOrder);
+    if (WHOLESALE_MODE) { document.querySelector('.discount-entry')?.setAttribute('hidden', ''); $('checkout-deal-progress')?.setAttribute('hidden', ''); }
     $('apply-discount')?.addEventListener('click', applyDiscount);
   });
 })();

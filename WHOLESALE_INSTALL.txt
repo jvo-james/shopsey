@@ -1,0 +1,63 @@
+SHOP SEY WHOLESALE COLLECTION
+=============================
+
+WHAT THIS PATCH ADDS
+--------------------
+- A standalone Wholesale Collection page with its own catalogue search, filters and product cards.
+- Dedicated wholesale product details, wholesale bag and wholesale checkout pages.
+- A separate wholesale cart and inventory pool. Retail cart, retail prices and retail stock remain separate.
+- Wholesale product setup in Admin > Products & Stock.
+- Wholesale customer approval in Admin > Customers.
+- Server-side checks for wholesale account access, wholesale price, minimum order quantity and available wholesale stock before Paystack payment starts.
+- Wholesale labels in admin orders, transactions, customer order history and order tracking.
+- Email subjects and alerts that identify wholesale orders and wholesale low-stock notifications.
+
+INSTALLATION
+------------
+1. Extract this ZIP into the existing project root. Keep each file in the folder path shown in the ZIP.
+2. Replace matching files when prompted. Do not delete files that are not included in this patch.
+3. Deploy the site and Netlify Functions together. The new wholesale-catalog function must be deployed with the other functions.
+4. No new packages, environment variables or Firestore rules are required. The existing Firebase Admin and Paystack environment settings are reused.
+5. Sign in to the admin dashboard and open Customers. Find a registered customer and change their Account access from Retail to Wholesale to approve them.
+
+SETTING UP A PRODUCT FOR WHOLESALE
+----------------------------------
+1. Open Admin > Products & Stock and add a product or choose Manage on an existing one.
+2. Leave the retail product details as they are if the product should also remain available to retail customers.
+3. Open Wholesale settings and tick “Also sell this product wholesale”.
+4. Enter a wholesale price per unit, the minimum order quantity (MOQ) and the number of units reserved for wholesale sales.
+5. Choose how SHOP SEY will supply the colours:
+   - Single colour per order: SHOP SEY chooses one available colour for the order.
+   - Mixed colours in one order: SHOP SEY prepares a mixed assortment.
+6. Add the wholesale colour details in the description field. This note appears on the wholesale product page and order information. Explain any important limits or expectations clearly.
+7. Save the product.
+
+PRODUCT VISIBILITY
+------------------
+- “Also sell this product wholesale” makes the item available in the separate Wholesale Collection while keeping it in the retail shop at its retail price.
+- “Hide from retail shop” makes the product wholesale-only. It will not appear in the retail catalogue, retail search or retail product pages.
+- Wholesale price and wholesale stock are not displayed in the retail catalogue.
+- Only approved, signed-in wholesale customers can see wholesale product prices and place wholesale orders. The Wholesale link is visible in the site's navigation, but the collection itself is access-controlled.
+
+HOW WHOLESALE ORDERS WORK
+-------------------------
+- The wholesale product page shows the retail price for comparison, the wholesale price per unit and the admin-set MOQ.
+- Buyers enter a quantity at or above the MOQ. They do not select individual colours or sizes. SHOP SEY supplies the option described in the product's wholesale settings.
+- Each product has a separate wholesale stock quantity. Keep it updated independently from retail stock.
+- Wholesale orders use their own bag and checkout. Retail bundle deals and discount codes are not applied to wholesale orders.
+- The existing delivery and processing-fee rules are used at wholesale checkout.
+- The server checks wholesale access, product eligibility, MOQ, price and stock again before payment. Changing browser values cannot bypass those checks.
+
+RECOMMENDED TEST BEFORE GOING LIVE
+----------------------------------
+1. Approve a test customer through Admin > Customers.
+2. Create one product with a wholesale price, MOQ of 6, a wholesale stock quantity and “Single colour per order”.
+3. Create another with MOQ of 12 and “Mixed colours in one order”.
+4. Check the Wholesale Collection while signed in as the approved account. Confirm the cards show the retail reference price, wholesale price and MOQ.
+5. Open each product, try a quantity below MOQ and confirm it cannot proceed. Then add a valid quantity and check the wholesale bag.
+6. Complete a test payment using your payment provider's test setup if available. Confirm the order is marked Wholesale in Admin > Orders and in the customer's order history.
+7. Sign out or use an unapproved account and confirm that wholesale prices and products remain hidden behind the access gate.
+
+IMPORTANT INVENTORY NOTE
+------------------------
+Wholesale stock is a separate pool from the retail sizes and colour variants. This keeps the two sales channels from reducing each other's stock unexpectedly. The administrator is responsible for keeping the wholesale quantity accurate as bulk stock is allocated or replenished.

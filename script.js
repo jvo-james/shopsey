@@ -488,9 +488,8 @@
       name.hidden = !signedIn || !firstName;
     }
     if (trigger) trigger.setAttribute('aria-label', signedIn ? (firstName ? `My account, ${firstName}` : 'My account') : 'Sign in to your account');
-    const activeRole = window.SHOPSEY_CATALOG_ACCESS || data?.role || 'customer';
-    const wholesale = signedIn && String(activeRole).toLowerCase() === 'wholesale';
-    document.querySelectorAll('[data-wholesale-nav]').forEach(node => { node.hidden = !wholesale; });
+    // Wholesale is a separate public entry point. The collection itself checks account approval.
+    document.querySelectorAll('[data-wholesale-nav]').forEach(node => { node.hidden = false; });
   }
 
   function setupAccountHeader() {
