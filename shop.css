@@ -152,3 +152,52 @@
   .shop-products-area .product-card-variant-list{gap:6px}
   .shop-products-area .product-card-selected-option{font-size:8px}
 }
+
+/* Make product colour options visible on every shop card, including legacy listings. */
+.shop-products-area .product-card-variants{
+  display:flex!important;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  width:100%;
+  min-height:0;
+  margin:7px 0 2px;
+  visibility:visible;
+  opacity:1;
+}
+.shop-products-area .product-card-variants-label{
+  display:block;
+  color:#877a72;
+  font-size:9px;
+  line-height:1.25;
+  letter-spacing:.045em;
+}
+.shop-products-area .product-card-variant-list{
+  display:flex!important;
+  flex-wrap:nowrap;
+  align-items:flex-start;
+  gap:7px;
+  width:100%;
+  min-height:54px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:2px 2px 5px;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.shop-products-area .product-card-variant-list::-webkit-scrollbar{display:none}
+.shop-products-area .product-card-variant-photo.is-image-missing{
+  background:#f7f2ee;
+}
+.shop-products-area .product-card-variant-photo.is-image-missing .product-card-variant-colour-fallback{
+  display:block;
+  width:100%;
+  height:100%;
+  border:0;
+  border-radius:0;
+}
+@media(max-width:760px){
+  .shop-products-area .product-card-variants{margin:6px 0 1px;gap:4px}
+  .shop-products-area .product-card-variants-label{font-size:8px}
+  .shop-products-area .product-card-variant-list{min-height:52px;gap:6px}
+}

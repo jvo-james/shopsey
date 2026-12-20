@@ -67,8 +67,70 @@
   const cardImageUrl = value => typeof value === 'string' ? value : (value?.url || value?.src || '');
   const cardOptionType = variant => variant?.optionType === 'multicolor' || variant?.isColorSet || variant?.colorSetId || variant?.breakdown || (Array.isArray(variant?.setColors) && variant.setColors.length) ? 'multicolor' : 'single';
   const cardOptionLabel = (variant, index) => variant?.displayName || (cardOptionType(variant) === 'multicolor' ? `Colour set ${index + 1}` : variant?.name || `Colour ${index + 1}`);
+  function optionImages(value) {
+    if (Array.isArray(value)) return value.map(cardImageUrl).filter(Boolean);
+    const image = cardImageUrl(value);
+    return image ? [image] : [];
+  }
+  function legacyOptionImages(product, optionName, optionIndex, optionCount) {
+    const key = String(optionName || '').trim().toLowerCase();
+    const maps = [product?.colourImages, product?.colorImages, product?.variantImages, product?.optionImages, product?.imagesByColour, product?.imagesByColor];
+    for (const map of maps) {
+      if (!map || Array.isArray(map) || typeof map !== 'object') continue;
+      const match = Object.keys(map).find(name => name.trim().toLowerCase() === key);
+      if (match) {
+        const images = optionImages(map[match]);
+        if (images.length) return images;
+      }
+    }
+    const tagged = (Array.isArray(product?.images) ? product.images : []).filter(image => {
+      if (!image || typeof image !== 'object') return false;
+      const taggedName = image.colour || image.color || image.variant || image.variantName || image.optionName;
+      return String(taggedName || '').trim().toLowerCase() === key;
+    }).map(cardImageUrl).filter(Boolean);
+    if (tagged.length) return tagged;
+    // A single legacy colour owns the whole legacy product gallery. For multiple
+    // colours, do not guess which unrelated gallery photo belongs to which colour.
+    if (optionCount === 1) return optionImages(product?.images);
+    return [];
+  }
+  function cardVariantsFor(product) {
+    const saved = Array.isArray(product?.variants) ? product.variants.filter(Boolean) : [];
+    if (saved.length) return [...saved].sort((a,b) => Number(Boolean(b.storefront)) - Number(Boolean(a.storefront)));
+
+    // Older products stored their choices in `colours`/`colors` without the
+    // newer per-option variant objects. Keep those options visible on shop cards.
+    const rawNames = Array.isArray(product?.colours) ? product.colours
+      : Array.isArray(product?.colors) ? product.colors
+      : Array.isArray(product?.colorOptions) ? product.colorOptions
+      : [];
+    const names = rawNames.map(row => typeof row === 'string' ? row : (row?.displayName || row?.name || row?.label || row?.value || '')).map(name => String(name).trim()).filter(Boolean);
+    const uniqueNames = [...new Map(names.map(name => [name.toLowerCase(), name])).values()];
+    return uniqueNames.map((name, index) => {
+      const raw = rawNames.find(row => String(typeof row === 'string' ? row : (row?.displayName || row?.name || row?.label || row?.value || '')).trim().toLowerCase() === name.toLowerCase());
+      const legacyMulti = raw && typeof raw === 'object' && (raw.optionType === 'multicolor' || raw.isColorSet || raw.isMulticolor);
+      const optionType = legacyMulti || /^(multi[ -]?colou?r|mixed|assorted)$/i.test(name) ? 'multicolor' : 'single';
+      const images = (raw && typeof raw === 'object' && Array.isArray(raw.images) && raw.images.length)
+        ? optionImages(raw.images)
+        : legacyOptionImages(product, name, index, uniqueNames.length);
+      const sizes = (Array.isArray(raw?.sizes) && raw.sizes.length ? raw.sizes : (product?.sizes || ['One size'])).map((row, sizeIndex) => {
+        if (row && typeof row === 'object') return { size: row.size || row.label || 'One size', stock: Number(row.stock || 0), reservedStock: Number(row.reservedStock || 0) };
+        return { size: String(row || 'One size'), stock: sizeIndex === 0 ? Number(product?.stock || 0) : 0, reservedStock: sizeIndex === 0 ? Number(product?.reservedStock || 0) : 0 };
+      });
+      const swatch = raw && typeof raw === 'object' ? (raw.hex || raw.swatch || raw.colorHex) : '';
+      return {
+        name: (raw && typeof raw === 'object' && raw.name) || name,
+        displayName: name,
+        optionType,
+        hex: swatch || cardSwatchColours[name] || '#b6aaa0',
+        images,
+        sizes,
+        storefront: index === 0
+      };
+    });
+  }
   function cardVariantImage(variant, product) {
-    const images = Array.isArray(variant?.images) ? variant.images.map(cardImageUrl).filter(Boolean) : [];
+    const images = optionImages(variant?.images);
     return images[Math.max(0, Number(variant?.thumbnailIndex || 0))] || images[0] || cardImageUrl(product?.images?.[0]) || window.SHOPSEY_IMAGES?.fallbackFashion || '';
   }
   function cardVariantFirstSize(variant, product) {
@@ -83,7 +145,7 @@
     return rows.reduce((sum, row) => sum + (typeof row === 'string' ? 0 : Math.max(0, Number(row.stock || 0) - Number(row.reservedStock || 0))), 0);
   }
   function cardMarkup(product, options = {}) {
-    const variants = Array.isArray(product.variants) ? [...product.variants].sort((a,b) => Number(Boolean(b.storefront)) - Number(Boolean(a.storefront))) : [];
+    const variants = cardVariantsFor(product);
     const firstVariant = variants[0] || null;
     const firstSize = cardVariantFirstSize(firstVariant, product);
     const firstColour = firstVariant?.name || product.colours?.[0] || '';
@@ -104,14 +166,15 @@
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
     const optionMarkup = options.showSwatches && variants.length ? `
       <div class="product-card-variants" role="group" aria-label="Choose a colour or set">
+        <span class="product-card-variants-label">${variants.length === 1 ? 'Available colour' : 'Available colours'}</span>
         <div class="product-card-variant-list">${variants.map((variant, index) => {
           const type = cardOptionType(variant);
           const label = cardOptionLabel(variant, index);
           const hex = /^#[0-9a-f]{3,8}$/i.test(String(variant.hex || '')) ? variant.hex : (cardSwatchColours[variant.displayName] || cardSwatchColours[variant.name] || '#b6aaa0');
-          const variantImages = Array.isArray(variant?.images) ? variant.images.map(cardImageUrl).filter(Boolean) : [];
+          const variantImages = optionImages(variant?.images);
           const thumb = variantImages[Math.max(0, Number(variant.thumbnailIndex || 0))] || variantImages[0] || '';
-          const imageForOption = thumb || cardImageUrl(product.images?.[0]) || window.SHOPSEY_IMAGES?.fallbackFashion || '';
           const selected = index === 0;
+          const imageForOption = thumb || (selected ? (cardImageUrl(product.images?.[0]) || window.SHOPSEY_IMAGES?.fallbackFashion || '') : '');
           const visual = `<span class="product-card-variant-photo ${thumb ? '' : 'is-image-missing'}">${thumb
             ? `<img src="${safe(thumb)}" alt="" loading="lazy" decoding="async">`
             : type === 'multicolor'
