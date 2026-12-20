@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { db, FieldValue } from './firebase.mjs';
 import { sendEmail } from './mailer.mjs';
 import { customerOrderEmail, adminOrderEmail, lowStockEmail } from './email-templates.mjs';
-import { adjustInventory } from './inventory.mjs';
+import { adjustInventory, adjustWholesaleInventory } from './inventory.mjs';
 
 export async function paystackVerify(reference) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
@@ -58,7 +58,7 @@ export async function releaseOrderReservations(reference, status = 'failed') {
     if (pending.status === 'paid' || pending.stockReservationsReleased) return;
     const linesByProduct = new Map();
     for (const item of pending.items || []) {
-      if ((item.availability || 'ready') !== 'ready') continue;
+      if (pending.orderType !== 'wholesale' && (item.availability || 'ready') !== 'ready') continue;
       if (!linesByProduct.has(item.id)) linesByProduct.set(item.id, []);
       linesByProduct.get(item.id).push(item);
     }
@@ -68,7 +68,9 @@ export async function releaseOrderReservations(reference, status = 'failed') {
     const discountSnap = discountRef ? await tx.get(discountRef) : null;
     productSnaps.forEach(snap => {
       if (!snap.exists) return;
-      const update = adjustInventory(snap.data(), linesByProduct.get(snap.id) || [], 'release');
+      const update = pending.orderType === 'wholesale'
+        ? adjustWholesaleInventory(snap.data(), linesByProduct.get(snap.id) || [], 'release')
+        : adjustInventory(snap.data(), linesByProduct.get(snap.id) || [], 'release');
       tx.update(snap.ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
     });
     if (pending.discountReserved && discountSnap?.exists && !pending.discountReservationReleased) {
@@ -102,7 +104,7 @@ export async function finalizeSuccessfulPayment(reference, verified) {
 
     const linesByProduct = new Map();
     for (const item of pending.items || []) {
-      if ((item.availability || 'ready') !== 'ready') continue;
+      if (pending.orderType !== 'wholesale' && (item.availability || 'ready') !== 'ready') continue;
       if (!linesByProduct.has(item.id)) linesByProduct.set(item.id, []);
       linesByProduct.get(item.id).push(item);
     }
@@ -122,10 +124,12 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     for (const [id, lines] of linesByProduct.entries()) {
       const snap = productMap.get(id);
       if (!snap?.exists) throw new Error('A product in this paid order is no longer in the catalogue. Please contact SHOP SEY.');
-      const update = adjustInventory(snap.data(), lines, 'consume', { useReservation: Boolean(pending.stockReserved && !pending.stockReservationsReleased) });
+      const update = pending.orderType === 'wholesale'
+        ? adjustWholesaleInventory(snap.data(), lines, 'consume', { useReservation: Boolean(pending.stockReserved && !pending.stockReservationsReleased) })
+        : adjustInventory(snap.data(), lines, 'consume', { useReservation: Boolean(pending.stockReserved && !pending.stockReservationsReleased) });
       inventoryUpdates.set(id, update);
-      const nextStock = Number(update.stock ?? snap.data().stock ?? 0);
-      if (nextStock <= Number(snap.data().lowStockThreshold ?? 3)) lowStock.push({ name: snap.data().name || id, stock: nextStock, id });
+      const nextStock = Number(pending.orderType === 'wholesale' ? (update.wholesaleStock ?? snap.data().wholesaleStock ?? 0) : (update.stock ?? snap.data().stock ?? 0));
+      if (nextStock <= Number(snap.data().lowStockThreshold ?? 3)) lowStock.push({ name: snap.data().name || id, stock: nextStock, id, wholesale: pending.orderType === 'wholesale' });
     }
     for (const [id, update] of inventoryUpdates.entries()) tx.update(productMap.get(id).ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
 
@@ -166,7 +170,7 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     tx.set(orderRef, finalOrder);
     tx.set(transactionRef, {
       reference, orderNumber, status: 'success', amount: Number(verified.amount) / 100, deliveryFee: Number(pending.deliveryFee || 0), processingFee: Number(pending.processingFee || 0),
-      currency: verified.currency || 'GHS', channel: verified.channel || '', customerEmail: pending.customer?.email || verified.customer?.email || '',
+      currency: verified.currency || 'GHS', channel: verified.channel || '', orderType: pending.orderType || 'retail', customerEmail: pending.customer?.email || verified.customer?.email || '',
       paidAt: verified.paid_at || null, createdAt: FieldValue.serverTimestamp(), customerName: `${pending.customer?.firstName || ''} ${pending.customer?.lastName || ''}`.trim()
     });
     tx.set(pendingRef, {
