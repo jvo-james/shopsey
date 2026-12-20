@@ -25,7 +25,7 @@ export async function handler(event) {
         country: order.customer?.country || 'Ghana',
         city: order.customer?.city || '',
         items: (order.items || []).map(item => ({
-          name: item.name, image: item.image, size: item.size, colour: item.colour,
+          name: item.name, image: item.image, size: item.size, colour: item.colour, colourLabel: item.colourLabel || item.displayName || item.colour,
           quantity: Number(item.quantity || 1), price: Number(item.price || 0)
         }))
       };

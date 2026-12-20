@@ -38,7 +38,7 @@ export async function handler(event) {
     if (String(data.customer?.email || '').toLowerCase() !== email) return json(404, { error: 'We could not find an order with those details.' });
     return json(200, { order: {
       orderNumber: data.orderNumber, orderStatus: data.orderStatus, paymentStatus: data.paymentStatus,
-      items: (data.items || []).map(item => ({ name: item.name, image: item.image, size: item.size, colour: item.colour, quantity: item.quantity })),
+      items: (data.items || []).map(item => ({ name: item.name, image: item.image, size: item.size, colour: item.colour, colourLabel: item.colourLabel || item.displayName || item.colour, quantity: item.quantity })),
       deliveryMethod: data.customer?.deliveryMethod || '', deliveryDestination: data.customer?.deliveryDestination || '', city: data.customer?.city || '', country: data.customer?.country || 'Ghana',
       currentLocation: data.currentLocation || '', trackingStage: data.trackingStage || data.orderStatus || 'Order received',
       estimatedDeliveryFrom: data.estimatedDeliveryFrom || '', estimatedDeliveryTo: data.estimatedDeliveryTo || '',

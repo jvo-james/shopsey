@@ -101,15 +101,15 @@ export async function handler(event) {
       const items = normalized.map((line, index) => {
         const product = productById.get(line.id);
         const variant = (product.variants || []).find(row => String(row.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
-        const variantBreakdown = variant?.isColorSet || variant?.breakdown
-          ? String(variant.breakdown || (variant.setColors || []).map(item => `${Number(item.quantity || 1)}× ${item.name}`).join(', '))
-          : '';
+        const legacyMulti = variant && (variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length));
+        const colourLabel = variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '';
+        const variantBreakdown = '';
         const lineTotal = money2(dealPricing.lineTotals[index] || product.price * line.quantity);
         return {
           id: line.id, name: product.name, category: product.category || '',
           image: imageForLine(product, line), price: money2(lineTotal / line.quantity), retailPrice: product.price,
           lineTotal, dealId: product.dealId || '', quantity: line.quantity,
-          size: line.size, colour: line.colour, variantBreakdown, availability: product.availability,
+          size: line.size, colour: line.colour, colourLabel, variantBreakdown, availability: product.availability,
           delivery: product.delivery || ''
         };
       });
