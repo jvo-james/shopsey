@@ -1,0 +1,33 @@
+SHOP SEY - PRODUCT OPTIONS AND STOREFRONT POLISH
+
+Replace these files in the project root, keeping the same paths:
+- index.html
+- script.js
+- product.js
+- product.css
+- shop.css
+- styles.css
+
+WHAT CHANGED
+1. Product sizes with no available stock remain disabled and now show a clear red "Sold out" label.
+2. Product option headings now clearly distinguish single colours, multicolour sets and products that have both.
+3. The multicolour explanation tells shoppers that each thumbnail represents one complete combination and that all pieces shown in that option are sold together.
+4. Product detail option cards have a clearer layout. Selecting a single-colour swatch or multicolour option changes the product gallery to that option's own photographs and updates its available sizes and stock.
+5. Shop cards display clickable single-colour swatches or multicolour photo thumbnails. Selecting one changes the card image and the option linked to the product detail page.
+6. On the Shop page, products with multiple options preview their options one product at a time. The preview pauses when shoppers hover, focus or manually select an option, and respects reduced-motion settings.
+7. The desktop navigation menu now listens for pointer movement over both the nav label and the floating dropdown panel. It stays open while the pointer moves between them. Clicking a nav label pins the menu open; clicking outside or pressing Escape closes it.
+8. The homepage Just Added section starts hidden and only displays products from the remote Firebase catalogue or its saved Firebase catalogue cache. Local demo products and local-only custom products are not shown in this section.
+
+DEPLOYMENT
+- This is a front-end-only patch. No Firebase rules or Netlify Functions need to be changed.
+- Deploy the updated site after replacing the files.
+- The Just Added section will remain hidden if the live catalogue cannot be loaded and there is no saved Firebase catalogue cache. This is intentional so sample/demo products never appear to customers.
+- Shop-page swatches and product-page options use the product's saved variants, option images and size stock. Existing product records are not migrated or rewritten by this patch.
+
+CHECKS RUN
+- JavaScript syntax checks for script.js, product.js and shop.js.
+- CSS parsing checks for styles.css, product.css and shop.css.
+- HTML parsing check for index.html.
+- Smoke test of product card markup with single-colour and multicolour variants.
+
+Live Firebase catalogue loading, browser hover behaviour and payment/stock behaviour still require a check on the deployed site.

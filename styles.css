@@ -2073,3 +2073,28 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
     font-size: 19px;
   }
 }
+
+
+/* Keep the hover path connected between each desktop nav label and its mega menu. */
+@media(min-width:1321px) and (hover:hover){
+  .desktop-nav .nav-mega-dropdown{position:relative;isolation:isolate}
+  .desktop-nav .nav-mega-dropdown>summary{position:relative;z-index:122}
+  .desktop-nav .nav-mega-panel{pointer-events:auto}
+  .desktop-nav .nav-mega-panel a{pointer-events:auto}
+}
+.nav-dropdown-panel{pointer-events:auto}
+
+
+/* Keep the admin-fed Just Added section completely hidden until its catalogue is ready. */
+.home-arrivals[hidden]{display:none!important}
+
+/* Subtle image change when a shopper picks or previews a product colour. */
+.shop-products-area .product-card-image img{transition:opacity .22s ease,transform .35s ease}
+.shop-products-area .product-card-image img.is-variant-switching{opacity:.35}
+
+/* Keep desktop mega menus interactive while the pointer crosses into the floating panel. */
+@media(min-width:1321px) and (hover:hover){
+  .desktop-nav .nav-mega-dropdown[open] .nav-mega-panel{visibility:visible;opacity:1;pointer-events:auto}
+  .desktop-nav .nav-mega-panel{pointer-events:auto}
+  .desktop-nav .nav-mega-panel *{pointer-events:auto}
+}

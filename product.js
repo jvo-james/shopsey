@@ -132,8 +132,19 @@
   }
   function optionLabelOf(item, index = 0) {
     if (item?.displayName) return item.displayName;
-    if (optionTypeOf(item) === 'multicolor') return `Multicolour ${index + 1}`;
+    if (optionTypeOf(item) === 'multicolor') return `Colour set ${index + 1}`;
     return item?.name || `Colour ${index + 1}`;
+  }
+  function optionSwatchHex(item) {
+    const raw = String(item?.hex || '').trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(raw)) return raw;
+    return swatches[item?.displayName] || swatches[item?.name] || '#b8aaa2';
+  }
+  function optionIsSoldOut(item) {
+    if (!currentProduct || currentProduct.availability !== 'ready') return false;
+    if (currentProduct.outOfStock) return true;
+    const rows = Array.isArray(item?.sizes) ? item.sizes : [];
+    return rows.length > 0 && rows.every(row => typeof row === 'string' || Number(row.stock || 0) - Number(row.reservedStock || 0) <= 0);
   }
   function renderOptionControls() {
     const variants = variantsFor(currentProduct);
@@ -143,28 +154,44 @@
       ? { size: item, stock: hasSavedVariants ? 0 : Number(currentProduct.stock || 0), reservedStock: hasSavedVariants ? 0 : Number(currentProduct.reservedStock || 0) }
       : item);
     const usableSizes = rawSizes.length ? rawSizes : [{ size: 'One size', stock: Number(currentProduct.stock || 0) }];
+    const isSizeAvailable = item => currentProduct.availability !== 'ready' || (!currentProduct.outOfStock && Number(item.stock || 0) - Number(item.reservedStock || 0) > 0);
     if (!usableSizes.some(item => String(item.size) === String(selectedSize))) selectedSize = usableSizes[0].size;
+    if (currentProduct.availability === 'ready' && !usableSizes.some(item => String(item.size) === String(selectedSize) && isSizeAvailable(item))) {
+      selectedSize = (usableSizes.find(isSizeAvailable) || usableSizes[0]).size;
+    }
     const sizeNote = value => {
       const match = String(value || '').match(/^Free\s*\(\s*(\d+)\s*-\s*(\d+)\s*\)$/i);
       return match ? `Stretch fit designed to comfortably fit UK sizes ${match[1]} to ${match[2]}.` : '';
     };
+    const hasMulticolor = variants.some(item => optionTypeOf(item) === 'multicolor');
+    const hasSingleColours = variants.some(item => optionTypeOf(item) === 'single');
+    const optionHeading = hasMulticolor && hasSingleColours ? 'Choose a colour or set' : hasMulticolor ? 'Choose your multicolour set' : 'Choose a colour';
     const optionCards = variants.map((item, index) => {
       const active = String(item.name).toLowerCase() === String(selectedColour).toLowerCase();
       const optionLabel = optionLabelOf(item, index);
       const photos = (item.images || []).map(imageUrl).filter(Boolean);
       const thumb = photos[Math.max(0, Number(item.thumbnailIndex || 0))] || photos[0] || '';
-      const image = thumb
-        ? `<img src="${safe(thumb)}" alt="${safe(optionLabel)} option" loading="lazy">`
-        : `<span class="variant-choice-fallback" style="--option-swatch:${safe(item.hex || swatches[item.name] || '#b4aaa0')}"></span>`;
-      return `<button type="button" data-colour-option="${safe(item.name)}" class="variant-choice-card ${active ? 'active' : ''}" aria-label="Choose ${safe(optionLabel)}" aria-pressed="${active}"><span class="variant-choice-photo">${image}</span><span class="variant-choice-label">${safe(optionLabel)}</span></button>`;
+      const unavailable = optionIsSoldOut(item);
+      if (optionTypeOf(item) === 'multicolor') {
+        const visual = thumb
+          ? `<img src="${safe(thumb)}" alt="${safe(optionLabel)}" loading="lazy">`
+          : `<span class="multicolor-option-placeholder"><i class="fa-solid fa-images" aria-hidden="true"></i></span>`;
+        return `<button type="button" data-colour-option="${safe(item.name)}" class="product-multicolor-choice ${active ? 'active' : ''} ${unavailable ? 'is-sold-out' : ''}" aria-label="Choose ${safe(optionLabel)}${unavailable ? ', sold out' : ''}" aria-pressed="${active}"><span class="multicolor-choice-photo">${visual}<em>SET</em></span><span class="multicolor-choice-copy"><strong>${safe(optionLabel)}</strong><small>${unavailable ? 'Sold out' : 'Complete set'}</small></span></button>`;
+      }
+      const hex = optionSwatchHex(item);
+      return `<button type="button" data-colour-option="${safe(item.name)}" class="product-single-colour-choice ${active ? 'active' : ''} ${unavailable ? 'is-sold-out' : ''}" aria-label="Choose ${safe(optionLabel)}${unavailable ? ', sold out' : ''}" title="${safe(optionLabel)}" aria-pressed="${active}"><span class="product-single-colour-dot" style="--option-colour:${safe(hex)}"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span class="product-single-colour-name">${safe(optionLabel)}</span>${unavailable ? '<small class="product-option-sold-out">Sold out</small>' : ''}</button>`;
     }).join('');
-    const sizes = usableSizes.map(item => `<button type="button" data-size-option="${safe(item.size)}" class="${String(item.size) === String(selectedSize) ? 'active' : ''}" ${currentProduct.availability === 'ready' && (currentProduct.outOfStock || Number(item.stock || 0) - Number(item.reservedStock || 0) <= 0) ? 'data-unavailable-size="true" disabled aria-disabled="true"' : ''}>${safe(item.size)}</button>`).join('');
+    const sizes = usableSizes.map(item => {
+      const soldOut = !isSizeAvailable(item);
+      const label = safe(item.size);
+      return `<button type="button" data-size-option="${label}" class="${String(item.size) === String(selectedSize) ? 'active' : ''} ${soldOut ? 'is-size-sold-out' : ''}" ${soldOut ? 'data-unavailable-size="true" disabled aria-disabled="true" title="Sold out" aria-label="${label}, sold out"' : `aria-label="${label}"`}><span class="size-option-label">${label}</span>${soldOut ? '<small class="size-option-sold-out">Sold out</small>' : ''}</button>`;
+    }).join('');
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === currentProduct.dealId);
-    const colourMarkup = variants.length ? `<div class="product-option product-colour-option"><div class="option-heading"><span>Colour</span><strong id="selected-colour-label">${safe(optionLabelOf(variant, variants.indexOf(variant)))}</strong></div><div class="variant-choice-grid">${optionCards}</div><p class="variant-choice-helper">Tap a photo to choose the option you want.</p></div>` : '';
-    const sizeMarkup = `<div class="product-option"><div class="option-heading"><span>Size</span><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide</button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></div>`;
+    const colourMarkup = variants.length ? `<section class="product-option product-colour-option"><div class="product-option-heading"><div><span class="product-option-kicker">${safe(optionHeading)}</span><strong id="selected-colour-label">${safe(optionLabelOf(variant, variants.indexOf(variant)))}</strong></div><span class="product-option-count">${variants.length} ${variants.length === 1 ? 'option' : 'options'}</span></div><div class="product-variant-picker ${hasMulticolor ? 'has-multicolor' : ''}">${optionCards}</div>${hasMulticolor ? `<div class="multicolor-explainer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><p><strong>How multicolour works</strong> Each thumbnail is one complete colour combination. Choose the set you want and we'll send the full set shown in its photos. The colours in a set cannot be selected or purchased separately.</p></div>` : '<p class="variant-choice-helper">Choose a colour to see its photos and available sizes.</p>'}</section>` : '';
+    const sizeMarkup = `<section class="product-option product-size-option"><div class="product-option-heading"><div><span class="product-option-kicker">SIZE & FIT</span><strong>Choose your size</strong></div><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></section>`;
     $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}${colourMarkup}${sizeMarkup}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
-      if (button.dataset.unavailableSize === 'true' && currentProduct.availability === 'ready') return;
+      if (button.disabled) return;
       selectedSize = button.dataset.sizeOption; quantity = 1;
       document.querySelectorAll('[data-size-option]').forEach(item => item.classList.toggle('active', item === button));
       const note = $('size-fit-note');
@@ -176,15 +203,19 @@
       const next = selectedVariant();
       const nextSizes = (next?.sizes || []).map(item => typeof item === 'string' ? item : item.size);
       const sameSize = (next?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
-      const sameSizeAvailable = sameSize && (typeof sameSize === 'string' || currentProduct.availability !== 'ready' || Number(sameSize.stock || 0) - Number(sameSize.reservedStock || 0) > 0);
+      const sameSizeAvailable = sameSize && (typeof sameSize === 'string' || currentProduct.availability !== 'ready' || (!currentProduct.outOfStock && Number(sameSize.stock || 0) - Number(sameSize.reservedStock || 0) > 0));
       if (nextSizes.length && !sameSizeAvailable) {
-        const firstAvailable = (next.sizes || []).find(item => typeof item === 'string' || currentProduct.availability !== 'ready' || Number(item.stock || 0) - Number(item.reservedStock || 0) > 0);
+        const firstAvailable = (next.sizes || []).find(item => typeof item === 'string' ? currentProduct.availability !== 'ready' : currentProduct.availability !== 'ready' || (!currentProduct.outOfStock && Number(item.stock || 0) - Number(item.reservedStock || 0) > 0));
         selectedSize = firstAvailable ? (typeof firstAvailable === 'string' ? firstAvailable : firstAvailable.size) : nextSizes[0];
       }
+      const params = new URLSearchParams(location.search);
+      params.set('option', selectedColour);
+      history.replaceState({}, '', `${location.pathname}?${params.toString()}${location.hash}`);
       renderGallery(); renderOptionControls(); updateBuyControls();
     }));
     $('size-guide-trigger')?.addEventListener('click', () => { document.querySelector('[data-tab="size"]')?.click(); document.querySelector('.product-extra')?.scrollIntoView({ behavior: 'smooth' }); });
   }
+
   function render(productRecord = null) {
     const id = new URLSearchParams(location.search).get('id');
     if (!id) { showNotFound('Choose a product from the shop to view its details.'); return; }
@@ -193,8 +224,16 @@
     document.title = `${currentProduct.name} | SHOP SEY`;
     $('breadcrumb-product').textContent = currentProduct.name;
     const variants = variantsFor(currentProduct);
-    selectedColour = variants[0]?.name || currentProduct.colours?.[0] || '';
-    selectedSize = (variants[0]?.sizes?.[0]?.size || variants[0]?.sizes?.[0] || currentProduct.sizes?.[0] || 'One size');
+    const requestedOption = new URLSearchParams(location.search).get('option') || '';
+    const requestedVariant = variants.find(item => String(item.name).toLowerCase() === requestedOption.toLowerCase() || String(item.displayName || '').toLowerCase() === requestedOption.toLowerCase());
+    const initialVariant = requestedVariant || variants[0] || null;
+    selectedColour = initialVariant?.name || currentProduct.colours?.[0] || '';
+    const initialSizes = initialVariant?.sizes || currentProduct.sizes || [];
+    const initialAvailableSize = currentProduct.availability === 'ready'
+      ? initialSizes.find(item => typeof item !== 'string' && !currentProduct.outOfStock && Number(item.stock || 0) - Number(item.reservedStock || 0) > 0)
+      : initialSizes[0];
+    const firstInitialSize = initialAvailableSize || initialSizes[0];
+    selectedSize = firstInitialSize?.size || firstInitialSize || currentProduct.sizes?.[0] || 'One size';
     quantity = 1;
     const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : entireProductSoldOut() ? 'Out of stock' : 'Readily available';
     const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : entireProductSoldOut() ? 'fa-circle-exclamation' : 'fa-box-open';
