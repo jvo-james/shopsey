@@ -131,3 +131,24 @@
 .shop-products-area .product-card-swatch:focus-visible{outline:2px solid var(--burgundy);outline-offset:3px}
 .shop-products-area .product-card-swatch.is-set .product-card-set-swatch{border-radius:3px}
 .shop-products-area .product-card-selected-option{font-weight:500}
+
+
+/* SHOP SEY product cards: show real option photos instead of colour dots. */
+.shop-products-area .product-card-variant-list{align-items:flex-start;gap:7px;padding:4px 2px 5px}
+.shop-products-area .product-card-swatch{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 42px;width:42px;height:54px;min-width:42px;max-width:42px;padding:0;border:1px solid #e5ddd6;border-radius:3px;background:#f5f0ec;display:block;overflow:hidden;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.shop-products-area .product-card-swatch:hover{transform:translateY(-1px);border-color:#bba69b}
+.shop-products-area .product-card-swatch.is-selected{border:1.5px solid #302421;box-shadow:0 0 0 1px #fff inset}
+.shop-products-area .product-card-variant-photo{position:relative;display:grid;place-items:center;width:100%;height:100%;overflow:hidden;background:#f3ede8;color:#8f8076}
+.shop-products-area .product-card-variant-photo>img{display:block;width:100%;height:100%;object-fit:cover}
+.shop-products-area .product-card-variant-photo>i{font-size:15px}
+.shop-products-area .product-card-variant-colour-fallback{display:block;width:100%;height:100%;background:var(--card-swatch,#ddd)}
+.shop-products-area .product-card-variant-photo>em{position:absolute;left:3px;bottom:3px;padding:2px 3px;border-radius:2px;background:rgba(48,31,34,.82);color:#fff;font-size:6px;line-height:1;font-style:normal;letter-spacing:.07em;font-weight:700}
+.shop-products-area .product-card-swatch.is-set{flex-basis:42px;width:42px;height:54px;padding:0;border-radius:3px}
+.shop-products-area .product-card-swatch.is-set .product-card-variant-photo{width:100%;height:100%;border-radius:0}
+.shop-products-area .product-card-selected-option{display:block;font-size:9px;line-height:1.3;color:#766b63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:1px}
+@media(max-width:760px){
+  .shop-products-area .product-card-swatch{flex-basis:40px;width:40px;height:52px;min-width:40px;max-width:40px}
+  .shop-products-area .product-card-swatch.is-set{flex-basis:40px;width:40px;height:52px}
+  .shop-products-area .product-card-variant-list{gap:6px}
+  .shop-products-area .product-card-selected-option{font-size:8px}
+}

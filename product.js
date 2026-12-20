@@ -94,45 +94,68 @@
         : `<span class="sold-out-panel-mark"><i class="fa-solid fa-circle-info"></i></span><div><strong>This option is unavailable.</strong><p>Choose another colour or size to see what is currently available.</p></div>`;
     }
   }
+  function galleryFrameMarkup(media, index) {
+    const selected = media[index];
+    if (!selected) return '<div class="product-image-empty">Product photographs will be added shortly.</div>';
+    const content = selected.type === 'video'
+      ? `<video class="product-video gallery-frame-media" src="${safe(selected.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
+      : `<img class="gallery-frame-media" id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}" draggable="false">`;
+    const controls = media.length > 1 ? `<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous product photo"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next product photo"><i class="fa-solid fa-chevron-right"></i></button></div><span class="gallery-image-count" aria-live="polite">${index + 1} <i>/</i> ${media.length}</span>` : '';
+    return `${content}${controls}`;
+  }
+  function bindGalleryControls() {
+    $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
+    $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
+  }
   function showImage(index) {
     const media = activeMedia();
     if (!media.length) return;
     activeImage = (index + media.length) % media.length;
-    const selected = media[activeImage];
     const mainWrap = document.querySelector('.gallery-main');
     if (!mainWrap) return;
-    if (selected.type === 'image') {
-      mainWrap.innerHTML = `<img id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}"><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
-    } else {
-      mainWrap.innerHTML = `<video class="product-video" src="${safe(selected.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video><div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button></div>`;
-    }
-    document.querySelectorAll('.gallery-thumbs button').forEach((button, i) => button.classList.toggle('active', i === activeImage));
-    $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
-    $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
+    mainWrap.innerHTML = galleryFrameMarkup(media, activeImage);
+    mainWrap.dataset.slideIndex = String(activeImage);
+    bindGalleryControls();
+    const progressFill = document.querySelector('.gallery-progress-fill');
+    if (progressFill) progressFill.style.width = `${((activeImage + 1) / media.length) * 100}%`;
+    const progress = document.querySelector('.gallery-progress');
+    if (progress) progress.setAttribute('aria-label', `Product photo ${activeImage + 1} of ${media.length}`);
   }
   function renderGallery() {
     const media = activeMedia();
     activeImage = 0;
-    const thumbs = media.map((item, index) => item.type === 'image'
-      ? `<button type="button" class="${index === 0 ? 'active' : ''}" data-gallery-index="${index}" aria-label="View product image ${index + 1}"><img src="${safe(item.src)}" alt=""></button>`
-      : `<button type="button" data-gallery-index="${index}" aria-label="View product video ${index + 1}" class="video-thumb"><i class="fa-solid fa-play"></i><span>Video ${activeVideos().length > 1 ? index - activeImages().length + 1 : ''}</span></button>`
-    ).join('');
-    const first = media[0];
-    const main = first?.type === 'video'
-      ? `<video class="product-video" src="${safe(first.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
-      : first ? `<img id="product-main-image" src="${safe(first.src)}" alt="${safe(currentProduct.name)}">` : '<div class="product-image-empty">Product photographs will be added shortly.</div>';
-    document.querySelector('.product-gallery').innerHTML = `<div class="gallery-main">${main}<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous media"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next media"><i class="fa-solid fa-chevron-right"></i></button></div></div><div class="gallery-thumbs">${thumbs}</div>`;
-    $('gallery-prev')?.addEventListener('click', () => showImage(activeImage - 1));
-    $('gallery-next')?.addEventListener('click', () => showImage(activeImage + 1));
-    document.querySelectorAll('[data-gallery-index]').forEach(button => button.addEventListener('click', () => showImage(Number(button.dataset.galleryIndex))));
-    if (!media.length) document.querySelector('.gallery-main .gallery-controls')?.remove();
+    const gallery = document.querySelector('.product-gallery');
+    if (!gallery) return;
+    const progress = media.length > 1
+      ? `<div class="gallery-progress" aria-label="Product photo ${1} of ${media.length}"><span class="gallery-progress-fill" style="--gallery-progress:${100 / media.length}%"></span></div>`
+      : '';
+    gallery.innerHTML = `<div class="gallery-main" data-slide-index="0">${galleryFrameMarkup(media, 0)}</div>${progress}`;
+    bindGalleryControls();
+    const main = gallery.querySelector('.gallery-main');
+    if (main && media.length > 1) {
+      let touchStartX = 0;
+      let touchStartY = 0;
+      main.addEventListener('touchstart', event => {
+        const touch = event.changedTouches?.[0];
+        if (!touch) return;
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      }, { passive: true });
+      main.addEventListener('touchend', event => {
+        const touch = event.changedTouches?.[0];
+        if (!touch) return;
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        if (Math.abs(deltaX) > 42 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) showImage(activeImage + (deltaX < 0 ? 1 : -1));
+      }, { passive: true });
+    }
   }
   function optionTypeOf(item) {
     return item?.optionType === 'multicolor' || item?.isColorSet || item?.colorSetId || item?.breakdown || (Array.isArray(item?.setColors) && item.setColors.length) ? 'multicolor' : 'single';
   }
   function optionLabelOf(item, index = 0) {
     if (item?.displayName) return item.displayName;
-    if (optionTypeOf(item) === 'multicolor') return `Colour set ${index + 1}`;
+    if (optionTypeOf(item) === 'multicolor') return `Multicolour ${index + 1}`;
     return item?.name || `Colour ${index + 1}`;
   }
   function optionSwatchHex(item) {
@@ -172,14 +195,12 @@
       const photos = (item.images || []).map(imageUrl).filter(Boolean);
       const thumb = photos[Math.max(0, Number(item.thumbnailIndex || 0))] || photos[0] || '';
       const unavailable = optionIsSoldOut(item);
-      if (optionTypeOf(item) === 'multicolor') {
-        const visual = thumb
-          ? `<img src="${safe(thumb)}" alt="${safe(optionLabel)}" loading="lazy">`
-          : `<span class="multicolor-option-placeholder"><i class="fa-solid fa-images" aria-hidden="true"></i></span>`;
-        return `<button type="button" data-colour-option="${safe(item.name)}" class="product-multicolor-choice ${active ? 'active' : ''} ${unavailable ? 'is-sold-out' : ''}" aria-label="Choose ${safe(optionLabel)}${unavailable ? ', sold out' : ''}" aria-pressed="${active}"><span class="multicolor-choice-photo">${visual}<em>SET</em></span><span class="multicolor-choice-copy"><strong>${safe(optionLabel)}</strong><small>${unavailable ? 'Sold out' : 'Complete set'}</small></span></button>`;
-      }
-      const hex = optionSwatchHex(item);
-      return `<button type="button" data-colour-option="${safe(item.name)}" class="product-single-colour-choice ${active ? 'active' : ''} ${unavailable ? 'is-sold-out' : ''}" aria-label="Choose ${safe(optionLabel)}${unavailable ? ', sold out' : ''}" title="${safe(optionLabel)}" aria-pressed="${active}"><span class="product-single-colour-dot" style="--option-colour:${safe(hex)}"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span class="product-single-colour-name">${safe(optionLabel)}</span>${unavailable ? '<small class="product-option-sold-out">Sold out</small>' : ''}</button>`;
+      const multi = optionTypeOf(item) === 'multicolor';
+      const fallbackStyle = multi ? '' : `style="--option-colour:${safe(optionSwatchHex(item))}"`;
+      const visual = thumb
+        ? `<img src="${safe(thumb)}" alt="${safe(optionLabel)}" loading="lazy" decoding="async">`
+        : `<span class="product-variant-thumb-fallback" ${fallbackStyle}>${multi ? '<i class="fa-solid fa-images" aria-hidden="true"></i>' : ''}</span>`;
+      return `<button type="button" data-colour-option="${safe(item.name)}" class="product-variant-thumb-choice ${active ? 'active' : ''} ${multi ? 'is-multicolor' : 'is-single'} ${unavailable ? 'is-sold-out' : ''}" aria-label="Choose ${safe(optionLabel)}${unavailable ? ', sold out' : ''}" aria-pressed="${active}"><span class="product-variant-thumb-image">${visual}${multi ? '<em>SET</em>' : ''}</span><span class="product-variant-thumb-name">${safe(optionLabel)}</span>${unavailable ? '<small class="product-option-sold-out">Sold out</small>' : ''}</button>`;
     }).join('');
     const sizes = usableSizes.map(item => {
       const soldOut = !isSizeAvailable(item);
@@ -187,7 +208,7 @@
       return `<button type="button" data-size-option="${label}" class="${String(item.size) === String(selectedSize) ? 'active' : ''} ${soldOut ? 'is-size-sold-out' : ''}" ${soldOut ? 'data-unavailable-size="true" disabled aria-disabled="true" title="Sold out" aria-label="${label}, sold out"' : `aria-label="${label}"`}><span class="size-option-label">${label}</span>${soldOut ? '<small class="size-option-sold-out">Sold out</small>' : ''}</button>`;
     }).join('');
     const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === currentProduct.dealId);
-    const colourMarkup = variants.length ? `<section class="product-option product-colour-option"><div class="product-option-heading"><div><span class="product-option-kicker">${safe(optionHeading)}</span><strong id="selected-colour-label">${safe(optionLabelOf(variant, variants.indexOf(variant)))}</strong></div><span class="product-option-count">${variants.length} ${variants.length === 1 ? 'option' : 'options'}</span></div><div class="product-variant-picker ${hasMulticolor ? 'has-multicolor' : ''}">${optionCards}</div>${hasMulticolor ? `<div class="multicolor-explainer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><p><strong>How multicolour works</strong> Each thumbnail is one complete colour combination. Choose the set you want and we'll send the full set shown in its photos. The colours in a set cannot be selected or purchased separately.</p></div>` : '<p class="variant-choice-helper">Choose a colour to see its photos and available sizes.</p>'}</section>` : '';
+    const colourMarkup = variants.length ? `<section class="product-option product-colour-option"><div class="product-option-heading"><div><span class="product-option-kicker">${safe(optionHeading)}</span><strong id="selected-colour-label">${safe(optionLabelOf(variant, variants.indexOf(variant)))}</strong></div><span class="product-option-count">${variants.length} ${variants.length === 1 ? 'option' : 'options'}</span></div><div class="product-variant-picker">${optionCards}</div>${hasMulticolor ? `<div class="multicolor-explainer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><p><strong>How multicolour works</strong> Each thumbnail is one complete colour combination. Choose the set you want and we'll send the full set shown in its photos. The colours in a set cannot be selected or purchased separately.</p></div>` : '<p class="variant-choice-helper">Choose a colour to see its photos and available sizes.</p>'}</section>` : '';
     const sizeMarkup = `<section class="product-option product-size-option"><div class="product-option-heading"><div><span class="product-option-kicker">SIZE & FIT</span><strong>Choose your size</strong></div><button class="size-guide-trigger" id="size-guide-trigger" type="button">Size guide <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button></div><div class="size-options">${sizes}</div><p class="size-fit-note" id="size-fit-note" ${sizeNote(selectedSize) ? '' : 'hidden'}>${safe(sizeNote(selectedSize))}</p></section>`;
     $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}${colourMarkup}${sizeMarkup}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {

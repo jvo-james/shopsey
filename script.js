@@ -108,14 +108,19 @@
           const type = cardOptionType(variant);
           const label = cardOptionLabel(variant, index);
           const hex = /^#[0-9a-f]{3,8}$/i.test(String(variant.hex || '')) ? variant.hex : (cardSwatchColours[variant.displayName] || cardSwatchColours[variant.name] || '#b6aaa0');
-          const thumb = cardVariantImage(variant, product);
+          const variantImages = Array.isArray(variant?.images) ? variant.images.map(cardImageUrl).filter(Boolean) : [];
+          const thumb = variantImages[Math.max(0, Number(variant.thumbnailIndex || 0))] || variantImages[0] || '';
+          const imageForOption = thumb || cardImageUrl(product.images?.[0]) || window.SHOPSEY_IMAGES?.fallbackFashion || '';
           const selected = index === 0;
-          const visual = type === 'multicolor'
-            ? `<span class="product-card-set-swatch">${thumb ? `<img src="${safe(thumb)}" alt="" loading="lazy">` : '<i class="fa-solid fa-images" aria-hidden="true"></i>'}</span>`
-            : `<span class="product-card-colour-swatch" style="--card-swatch:${safe(hex)}"><i class="fa-solid fa-check" aria-hidden="true"></i></span>`;
+          const visual = `<span class="product-card-variant-photo ${thumb ? '' : 'is-image-missing'}">${thumb
+            ? `<img src="${safe(thumb)}" alt="" loading="lazy" decoding="async">`
+            : type === 'multicolor'
+              ? '<i class="fa-solid fa-images" aria-hidden="true"></i>'
+              : `<span class="product-card-variant-colour-fallback" style="--card-swatch:${safe(hex)}"></span>`
+          }${type === 'multicolor' ? '<em>SET</em>' : ''}</span>`;
           const size = cardVariantFirstSize(variant, product);
           const stock = cardVariantStock(variant, product);
-          return `<button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(thumb)}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button>`;
+          return `<button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(imageForOption)}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button>`;
         }).join('')}</div>
         <span class="product-card-selected-option" data-card-selected-option>${safe(cardOptionLabel(firstVariant, 0))}</span>
       </div>` : '';
@@ -702,16 +707,20 @@
     const timestampValue = value => {
       if (!value) return 0;
       if (typeof value.toMillis === 'function') return value.toMillis();
+      if (typeof value === 'number' && Number.isFinite(value)) return value > 1e12 ? value : value > 1e9 ? value * 1000 : 0;
       const seconds = Number(value.seconds ?? value._seconds);
-      if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+      const nanos = Number(value.nanoseconds ?? value._nanoseconds ?? 0);
+      if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000 + (Number.isFinite(nanos) ? nanos / 1e6 : 0);
       return Date.parse(value) || 0;
     };
-    const newest = [...all].sort((a, b) => {
-      const dateA = timestampValue(a.createdAt || a.created_at || a.updatedAt);
-      const dateB = timestampValue(b.createdAt || b.created_at || b.updatedAt);
-      return dateB - dateA;
-    });
-    const selected = newest.slice(0,6);
+    const newest = [...all]
+      .map(product => ({ product, addedAt: timestampValue(product.createdAt || product.created_at) }))
+      .filter(entry => entry.addedAt > 0)
+      .sort((a, b) => b.addedAt - a.addedAt)
+      .map(entry => entry.product);
+    // Just Added is reserved for the four newest products first created in the admin.
+    // Do not fall back to updatedAt: editing an older listing must not make it look new.
+    const selected = newest.slice(0,4);
     container.innerHTML = selected.map(product => cardMarkup(product)).join('');
     if (section) section.hidden = selected.length === 0;
     setupHomeArrivalsCarousel(container);
