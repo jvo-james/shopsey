@@ -23,6 +23,7 @@
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
   const allDrawers = ['menu-drawer','cart-drawer','search-drawer'];
+  const WHOLESALE_MODE = document.body?.dataset.catalogMode === 'wholesale';
 
   function openSurface(id) {
     closeSurfaces(false);
@@ -391,7 +392,7 @@
       product.name, product.category, product.description, product.shortDescription, product.sku,
       product.availability, product.statusText, product.delivery, product.brand,
       ...(product.colours || []), ...(product.colors || []), ...(product.sizes || []),
-      ...(product.tags || []), ...variantWords, deal?.label, ...(deal ? ['cedi', 'cedis', 'ghana cedis', 'ghs'] : [])
+      ...(product.tags || []), ...variantWords, product.wholesalePackType, product.wholesalePackDescription, product.wholesaleMOQ, deal?.label, ...(deal ? ['cedi', 'cedis', 'ghana cedis', 'ghs'] : [])
     ].flat().filter(Boolean).join(' '));
   }
   function searchWordDistanceAtMostOne(a, b) {
@@ -462,20 +463,25 @@
     discovery.hidden = Boolean(query);
     resultsShell.hidden = !query;
     if (!query) { container.innerHTML = ''; return; }
-    const ranked = getProducts().map(product => ({ product, score: searchScore(product, query) }))
+    const ranked = getProducts().filter(product => !WHOLESALE_MODE || product.wholesaleEnabled === true || product.wholesaleOnly === true).map(product => ({ product, score: searchScore(product, query) }))
       .filter(row => row.score > 0)
       .sort((a, b) => b.score - a.score || String(a.product.name || '').localeCompare(String(b.product.name || '')));
     const products = ranked.slice(0, 8).map(row => row.product);
     if (count) count.textContent = `${ranked.length} ${ranked.length === 1 ? 'piece' : 'pieces'} found for “${rawQuery}”`;
-    if (viewAll) viewAll.href = `shop.html?q=${encodeURIComponent(rawQuery)}`;
+    if (viewAll) viewAll.href = `${WHOLESALE_MODE ? 'wholesale.html' : 'shop.html'}?q=${encodeURIComponent(rawQuery)}`;
     container.innerHTML = products.length ? products.map(product => {
-      const image = product.images?.[0] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
-      const deal = (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
-      return `<a class="search-product" href="product.html?id=${encodeURIComponent(product.id)}">
+      const variantImage = (product.variants || []).find(variant => variant.storefront) || product.variants?.[0];
+      const imageValue = variantImage?.images?.[variantImage.thumbnailIndex || 0] || variantImage?.images?.[0] || product.images?.[0] || '';
+      const image = typeof imageValue === 'string' ? imageValue : (imageValue?.url || imageValue?.src || window.SHOPSEY_IMAGES?.fallbackFashion || '');
+      const deal = WHOLESALE_MODE ? null : (window.SHOPSEY_DEALS || []).find(item => item.id === product.dealId);
+      const destination = WHOLESALE_MODE ? 'wholesale-product.html' : 'product.html';
+      const price = WHOLESALE_MODE ? product.wholesalePrice : product.price;
+      const secondary = WHOLESALE_MODE ? `<small>Retail ${money(product.retailPrice)} · Minimum ${Number(product.wholesaleMOQ || 1)} pieces</small>` : '';
+      return `<a class="search-product" href="${destination}?id=${encodeURIComponent(product.id)}">
         <span class="search-product-image"><img src="${safe(image)}" alt="${safe(product.name)}" loading="lazy">${deal ? `<small>${safe(deal.label)}</small>` : ''}</span>
-        <span class="search-product-copy"><small>${safe(product.category || 'SHOP SEY')}</small><strong>${safe(product.name)}</strong><b>${money(product.price)}</b></span>
+        <span class="search-product-copy"><small>${safe(product.category || 'SHOP SEY')}</small><strong>${safe(product.name)}</strong><b>${money(price)}${WHOLESALE_MODE ? ' / unit' : ''}</b>${secondary}</span>
       </a>`;
-    }).join('') : `<div class="search-no-results"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><strong>No pieces found just yet.</strong><p>Try a broader term, another colour or browse a department below.</p><div><a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Bags">Bags</a></div></div>`;
+    }).join('') : `<div class="search-no-results"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><strong>No pieces found just yet.</strong><p>Try a broader term, another colour or browse a department below.</p><div>${WHOLESALE_MODE ? '<a href="wholesale.html">All wholesale items</a><a href="wholesale.html?category=Tops">Tops</a><a href="wholesale.html?category=Bags">Bags</a>' : '<a href="shop.html?category=Dresses">Dresses</a><a href="shop.html?category=Tops">Tops</a><a href="shop.html?category=Bags">Bags</a>'}</div></div>`;
   }
 
   function updateAccountHeader(user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser || null, data = window.SHOPSEY_CUSTOMER_DATA || null) {
@@ -488,7 +494,7 @@
       name.hidden = !signedIn || !firstName;
     }
     if (trigger) trigger.setAttribute('aria-label', signedIn ? (firstName ? `My account, ${firstName}` : 'My account') : 'Sign in to your account');
-    // Wholesale is a separate public entry point. The collection itself checks account approval.
+    // Wholesale is public. Keep its navigation link visible to every visitor.
     document.querySelectorAll('[data-wholesale-nav]').forEach(node => { node.hidden = false; });
   }
 
@@ -634,7 +640,7 @@
     document.getElementById('site-search-form')?.addEventListener('submit', event => {
       event.preventDefault();
       const query = document.getElementById('site-search-input')?.value.trim() || '';
-      if (query) window.location.href = `shop.html?q=${encodeURIComponent(query)}`;
+      if (query) window.location.href = `${WHOLESALE_MODE ? 'wholesale.html' : 'shop.html'}?q=${encodeURIComponent(query)}`;
     });
     document.getElementById('site-search-input')?.addEventListener('input', event => searchMarkup(event.target.value.trim()));
     window.addEventListener('shopsey-catalog-ready', () => searchMarkup(document.getElementById('site-search-input')?.value || ''));

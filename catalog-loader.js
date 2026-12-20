@@ -4,7 +4,7 @@
 (() => {
   const CATALOG_MODE = document.body?.dataset.catalogMode === 'wholesale' ? 'wholesale' : 'retail';
   const CATALOG_ENDPOINT = CATALOG_MODE === 'wholesale' ? '/.netlify/functions/wholesale-catalog' : '/.netlify/functions/public-catalog';
-  const CACHE_KEY = 'shopsey_catalog_cache_v6';
+  const CACHE_KEY = CATALOG_MODE === 'wholesale' ? 'shopsey_wholesale_catalog_cache_v1' : 'shopsey_catalog_cache_v6';
   const CACHE_TTL = 15000;       // 15 seconds; admin saves also invalidate the public cache on this device
   const MAX_STALE = 21600000;    // 6 hours for temporary offline fallback
   const fallback = CATALOG_MODE === 'wholesale' ? [] : (Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS.filter(product => product?.wholesaleOnly !== true && !String(product?.category || '').toLowerCase().startsWith('wholesale')) : []);
@@ -100,12 +100,12 @@
     window.SHOPSEY_REMOTE_CATALOG = true;
     window.SHOPSEY_CATALOG_SOURCE = result.access === 'wholesale' ? 'firebase-wholesale' : 'firebase';
     window.SHOPSEY_CATALOG_ACCESS = result.access === 'wholesale' ? 'wholesale' : 'retail';
-    if (CATALOG_MODE === 'retail') writeCache(products);
+    writeCache(products);
     return { configured: true, cached: false, productCount: products.length, access: result.access };
   }
 
   const ready = (async () => {
-    const cached = CATALOG_MODE === 'retail' ? readCache() : null;
+    const cached = readCache();
     let customerAuth = null;
     try {
       const response = await fetch('/.netlify/functions/public-config', { headers: { Accept: 'application/json' } });
@@ -125,7 +125,8 @@
       customerAuth = authSdk.getAuth(customerApp);
       await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
       window.SHOPSEY_FIREBASE = { app, db, auth, customerApp, customerAuth, firestore: dbSdk, authSdk };
-      await waitForInitialCustomerAuth(authSdk, customerAuth);
+      // Wholesale browsing is public. Do not hold the catalogue while waiting for auth restore.
+      if (CATALOG_MODE !== 'wholesale') await waitForInitialCustomerAuth(authSdk, customerAuth);
 
       try {
         const result = await loadAuthorisedCatalogue();
@@ -134,11 +135,18 @@
       } catch (catalogueError) {
         console.info('[SHOP SEY] Secure catalogue endpoint unavailable:', catalogueError.message);
         if (CATALOG_MODE === 'wholesale') {
+          if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
+            window.SHOPSEY_PRODUCTS = cached.products;
+            window.SHOPSEY_CATALOG_SOURCE = 'firebase-wholesale-cache';
+            window.SHOPSEY_CATALOG_ACCESS = 'wholesale';
+            window.SHOPSEY_REMOTE_CATALOG = true;
+            return { configured: true, cached: true, stale: true, productCount: cached.products.length, access: 'wholesale', error: catalogueError.message };
+          }
           window.SHOPSEY_PRODUCTS = [];
-          window.SHOPSEY_CATALOG_SOURCE = 'wholesale-locked';
-          window.SHOPSEY_CATALOG_ACCESS = 'retail';
+          window.SHOPSEY_CATALOG_SOURCE = 'wholesale-error';
+          window.SHOPSEY_CATALOG_ACCESS = 'wholesale';
           window.SHOPSEY_REMOTE_CATALOG = true;
-          return { configured: true, productCount: 0, access: 'retail', error: catalogueError.message };
+          return { configured: true, productCount: 0, access: 'wholesale', error: catalogueError.message };
         }
         if (customerAuth.currentUser) {
           window.SHOPSEY_PRODUCTS = [];
@@ -165,10 +173,18 @@
       window.SHOPSEY_FIREBASE = window.SHOPSEY_FIREBASE || null;
       window.SHOPSEY_REMOTE_CATALOG = false;
       if (CATALOG_MODE === 'wholesale') {
+        if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
+          window.SHOPSEY_PRODUCTS = cached.products;
+          window.SHOPSEY_CATALOG_SOURCE = 'firebase-wholesale-cache';
+          window.SHOPSEY_CATALOG_ACCESS = 'wholesale';
+          window.SHOPSEY_REMOTE_CATALOG = true;
+          return { configured: false, cached: true, stale: true, productCount: cached.products.length, access: 'wholesale', error: error.message };
+        }
         window.SHOPSEY_PRODUCTS = [];
-        window.SHOPSEY_CATALOG_SOURCE = 'wholesale-locked';
-        window.SHOPSEY_CATALOG_ACCESS = 'retail';
-        return { configured: false, productCount: 0, access: 'retail', error: error.message };
+        window.SHOPSEY_CATALOG_SOURCE = 'wholesale-error';
+        window.SHOPSEY_CATALOG_ACCESS = 'wholesale';
+        window.SHOPSEY_REMOTE_CATALOG = true;
+        return { configured: false, productCount: 0, access: 'wholesale', error: error.message };
       }
       if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
         window.SHOPSEY_PRODUCTS = cached.products;

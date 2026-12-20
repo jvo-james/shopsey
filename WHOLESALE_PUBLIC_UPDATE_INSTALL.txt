@@ -1,0 +1,27 @@
+SHOP SEY — PUBLIC WHOLESALE COLLECTION UPDATE
+
+WHAT THIS UPDATE CHANGES
+- Anyone can open and browse the Wholesale Collection. No account approval or wholesale-role assignment is required.
+- Customers can complete a wholesale order as guests. Signing in remains optional and is only used to prefill or save their details where supported.
+- The wholesale collection, product detail pages and bag use the same SHOP SEY header, navigation, search drawer, typography, page spacing, product-card style and footer as the retail site.
+- The special wholesale-only banner and separate wholesale header styling have been removed.
+- The admin dashboard no longer asks you to approve wholesale customers.
+- Wholesale catalogue and checkout endpoints remain public but still validate product eligibility, wholesale price, MOQ and separately allocated wholesale stock on the server.
+
+FILES
+Replace the files in this ZIP while preserving their folder paths. This is a patch, not a full repository.
+
+DEPLOYMENT
+1. Extract the ZIP into the existing repository and replace matching files.
+2. Deploy the Netlify site and Functions together.
+3. Open /wholesale.html in a private/incognito browser window to confirm the collection is visible while signed out.
+4. Open a wholesale product, add a quantity at or above its MOQ and continue to checkout without signing in.
+5. Test an order below the MOQ and an order above the available wholesale stock. Both should be rejected with a clear message.
+
+ADMIN PRODUCT SETUP
+For each product intended for wholesale, open Admin → Products & Stock → Manage and enable “Also sell this product wholesale”. Set its wholesale price, MOQ, separate wholesale stock and colour supply arrangement. Save the product. The product appears in the public Wholesale Collection when it is active and has a valid wholesale price.
+
+IMPORTANT
+Wholesale pricing is public by design. Anyone who visits the Wholesale Collection can see it. Retail and wholesale shopping bags remain separate. Wholesale stock is still tracked separately from retail stock.
+
+The source files were checked for JavaScript syntax and HTML structure. A live Paystack payment and live Firebase deployment were not performed as part of this file patch.
