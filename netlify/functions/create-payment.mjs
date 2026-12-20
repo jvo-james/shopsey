@@ -1,7 +1,7 @@
 import { db, auth, FieldValue } from '../lib/firebase.mjs';
 import { json, parseBody, text, required, fail, methodNotAllowed } from '../lib/http.mjs';
 import { releaseOrderReservations } from '../lib/order-service.mjs';
-import { adjustInventory, imageForLine } from '../lib/inventory.mjs';
+import { adjustInventory, adjustWholesaleInventory, imageForLine } from '../lib/inventory.mjs';
 import { calculateDealPricing } from '../lib/deal-pricing.mjs';
 
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
@@ -13,6 +13,7 @@ export async function handler(event) {
     if (!db) return json(503, { error: 'Firebase is not connected yet. Add the Firebase Admin variables in Netlify and redeploy.' });
     if (!process.env.PAYSTACK_SECRET_KEY) return json(503, { error: 'Paystack is not connected yet. Add the Paystack secret key in Netlify.' });
     const body = parseBody(event);
+    const isWholesaleOrder = body.wholesale === true;
     let authenticatedCustomer = null;
     let authenticatedRole = 'customer';
     const authorization = event.headers?.authorization || event.headers?.Authorization || '';
@@ -27,6 +28,8 @@ export async function handler(event) {
       const customerRecord = customerDoc.exists ? customerDoc.data() : {};
       authenticatedRole = String(customerRecord.role || customerRecord.accountRole || 'customer').toLowerCase();
     }
+
+    if (isWholesaleOrder && authenticatedRole !== 'wholesale') throw Object.assign(new Error('Sign in with an approved wholesale account to place a wholesale order.'), { statusCode: 403 });
 
     const customer = {
       firstName: required(body.customer?.firstName, 'First name'),
@@ -44,6 +47,7 @@ export async function handler(event) {
       notes: text(body.customer?.notes, 1200)
     };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new Error('Enter a valid email address.');
+    if (isWholesaleOrder && String(authenticatedCustomer?.email || '').trim().toLowerCase() !== customer.email) throw new Error('For wholesale checkout, use the email address on your approved wholesale account.');
     // Any valid contact email is accepted. Associate the order with a Firebase customer
     // account only when the signed-in account email is the same as the checkout email.
     const customerUid = authenticatedCustomer?.email && String(authenticatedCustomer.email).trim().toLowerCase() === customer.email
@@ -59,8 +63,9 @@ export async function handler(event) {
     if (!requestedItems.length || requestedItems.length > 30) throw new Error('Your cart is empty or contains too many different items.');
     const normalized = requestedItems.map(requested => {
       const quantity = Math.floor(Number(requested.quantity || 1));
-      if (!Number.isFinite(quantity) || quantity < 1 || quantity > 20) throw new Error('Each item quantity must be between 1 and 20.');
-      return { id: required(requested.id, 'Product'), quantity, size: text(requested.size || 'One size', 40), colour: text(requested.colour || '', 60) };
+      const maxQuantity = isWholesaleOrder ? 50000 : 20;
+      if (!Number.isFinite(quantity) || quantity < 1 || quantity > maxQuantity) throw new Error(`Each item quantity must be between 1 and ${maxQuantity.toLocaleString('en-US')}.`);
+      return { id: required(requested.id, 'Product'), quantity, size: isWholesaleOrder ? 'Wholesale pack' : text(requested.size || 'One size', 40), colour: isWholesaleOrder ? '' : text(requested.colour || '', 60), wholesale: isWholesaleOrder };
     });
     const linesByProduct = new Map();
     normalized.forEach(line => {
@@ -71,7 +76,8 @@ export async function handler(event) {
     const reference = `SEYPAY-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     const siteUrl = (process.env.SITE_URL || process.env.URL || '').replace(/\/$/, '');
     if (!siteUrl) throw new Error('Set SITE_URL in Netlify so Paystack can return customers to SHOP SEY.');
-    const submittedCode = text(body.discountCode, 40).toUpperCase();
+    const submittedCode = isWholesaleOrder ? '' : text(body.discountCode, 40).toUpperCase();
+    if (isWholesaleOrder && body.discountCode) throw new Error('Discount codes are not available on wholesale orders.');
     const pendingRef = db.collection('pendingOrders').doc(reference);
     const transactionRef = db.collection('transactions').doc(reference);
 
@@ -89,28 +95,45 @@ export async function handler(event) {
         if (!snap?.exists || snap.data().active === false) throw new Error('One of the items in your cart is no longer available. Refresh the shop and try again.');
         const product = snap.data();
         const wholesaleOnly = product.wholesaleOnly === true || String(product.category || '').toLowerCase().startsWith('wholesale');
-        if (wholesaleOnly && authenticatedRole !== 'wholesale') throw new Error('This collection is reserved for wholesale customers. Sign in with a wholesale account to continue.');
-        const availability = product.availability || 'ready';
-        if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
-        const price = Number(product.price || 0);
-        if (!Number.isFinite(price) || price <= 0) throw new Error(`The price for ${product.name} is not set correctly.`);
-        productById.set(id, { ...product, availability, price });
+        if (isWholesaleOrder) {
+          if (!(product.wholesaleEnabled === true || wholesaleOnly)) throw new Error(`${product.name} is not currently available for wholesale.`);
+          const minimum = Math.max(1, Math.floor(Number(product.wholesaleMOQ || 1)));
+          const requestedQuantity = linesByProduct.get(id).reduce((sum, line) => sum + line.quantity, 0);
+          if (requestedQuantity < minimum) throw new Error(`${product.name} has a minimum wholesale order of ${minimum} units.`);
+          const price = Number(product.wholesalePrice || 0);
+          if (!Number.isFinite(price) || price <= 0) throw new Error(`The wholesale price for ${product.name} is not set correctly.`);
+          const available = Math.max(0, Number(product.wholesaleStock || 0) - Number(product.wholesaleReservedStock || 0));
+          if (available < requestedQuantity) throw new Error(`${product.name} has only ${available} wholesale unit(s) available.`);
+          inventoryUpdates.set(id, adjustWholesaleInventory(product, linesByProduct.get(id), 'reserve'));
+          productById.set(id, { ...product, availability: product.availability || 'ready', price, retailPrice: Number(product.price || 0), wholesalePrice: price, wholesaleMOQ: minimum });
+        } else {
+          if (wholesaleOnly) throw new Error('This item is only available in the separate Wholesale Collection. Open Wholesale Collection to place a wholesale order.');
+          const availability = product.availability || 'ready';
+          if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
+          const price = Number(product.price || 0);
+          if (!Number.isFinite(price) || price <= 0) throw new Error(`The price for ${product.name} is not set correctly.`);
+          productById.set(id, { ...product, availability, price });
+        }
       }
 
-      const dealPricing = calculateDealPricing(normalized, productById);
+      const dealPricing = isWholesaleOrder
+        ? { subtotal: normalized.reduce((sum, line) => sum + Number(productById.get(line.id)?.wholesalePrice || 0) * line.quantity, 0), lineTotals: normalized.map(line => Number(productById.get(line.id)?.wholesalePrice || 0) * line.quantity), deals: [] }
+        : calculateDealPricing(normalized, productById);
       const items = normalized.map((line, index) => {
         const product = productById.get(line.id);
-        const variant = (product.variants || []).find(row => String(row.name || '').toLowerCase() === String(line.colour || '').toLowerCase());
+        const variant = !isWholesaleOrder ? (product.variants || []).find(row => String(row.name || '').toLowerCase() === String(line.colour || '').toLowerCase()) : null;
         const legacyMulti = variant && (variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length));
-        const colourLabel = variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '';
-        const variantBreakdown = '';
+        const colourLabel = isWholesaleOrder
+          ? (product.wholesalePackType === 'mixed-colours' ? 'SHOP SEY selected mixed colours' : 'Single colour selected by SHOP SEY')
+          : (variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '');
         const lineTotal = money2(dealPricing.lineTotals[index] || product.price * line.quantity);
         return {
           id: line.id, name: product.name, category: product.category || '',
-          image: imageForLine(product, line), price: money2(lineTotal / line.quantity), retailPrice: product.price,
-          lineTotal, dealId: product.dealId || '', quantity: line.quantity,
-          size: line.size, colour: line.colour, colourLabel, variantBreakdown, availability: product.availability,
-          delivery: product.delivery || ''
+          image: imageForLine(product, line), price: money2(lineTotal / line.quantity), retailPrice: Number(product.retailPrice ?? product.price),
+          lineTotal, dealId: isWholesaleOrder ? '' : (product.dealId || ''), quantity: line.quantity,
+          size: line.size, colour: line.colour, colourLabel, variantBreakdown: '', availability: product.availability,
+          delivery: product.delivery || '', wholesale: isWholesaleOrder,
+          ...(isWholesaleOrder ? { wholesaleMOQ: product.wholesaleMOQ, wholesalePackType: product.wholesalePackType || 'single-colour', wholesalePackDescription: product.wholesalePackDescription || '' } : {})
         };
       });
       const subtotal = money2(dealPricing.subtotal);
@@ -132,7 +155,8 @@ export async function handler(event) {
       const amountDue = money2(amountBeforeProcessing + processingFee);
       const amountKobo = Math.round(amountDue * 100);
       const pending = {
-        reference, customer, customerUid, items, subtotal, regularSubtotal: money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
+        reference, customer, customerUid, items, subtotal, regularSubtotal: isWholesaleOrder ? subtotal : money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
+        orderType: isWholesaleOrder ? 'wholesale' : 'retail', wholesale: isWholesaleOrder,
         amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
         orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,
         stockReservationsReleased: false, discountReserved: Boolean(discountCode),
@@ -144,7 +168,7 @@ export async function handler(event) {
       if (discountRef) tx.update(discountRef, { reservedUses: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       tx.set(pendingRef, pending);
       tx.set(transactionRef, {
-        reference, status: 'initiated', amount: amountDue, deliveryFee, processingFee, currency: 'GHS',
+        reference, status: 'initiated', amount: amountDue, deliveryFee, processingFee, currency: 'GHS', orderType: isWholesaleOrder ? 'wholesale' : 'retail',
         customerEmail: customer.email, customerName: `${customer.firstName} ${customer.lastName}`,
         createdAt: FieldValue.serverTimestamp()
       });
@@ -158,7 +182,7 @@ export async function handler(event) {
         headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
           callback_url: `${siteUrl}/confirmation.html?reference=${encodeURIComponent(reference)}`,
-          metadata: { orderReference: reference, customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
+          metadata: { orderReference: reference, orderType: isWholesaleOrder ? 'wholesale' : 'retail', customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
         })
       });
       result = await paystackResponse.json().catch(() => ({}));

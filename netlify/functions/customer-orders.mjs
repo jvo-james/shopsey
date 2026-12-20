@@ -18,6 +18,7 @@ export async function handler(event) {
         orderNumber: order.orderNumber,
         reference: order.reference,
         orderStatus: order.orderStatus,
+        orderType: order.orderType || 'retail',
         paymentStatus: order.paymentStatus,
         amountPaid: Number(order.amountPaid || 0),
         createdAt: order.createdAt?.toDate ? order.createdAt.toDate().toISOString() : null,
@@ -26,6 +27,7 @@ export async function handler(event) {
         city: order.customer?.city || '',
         items: (order.items || []).map(item => ({
           name: item.name, image: item.image, size: item.size, colour: item.colour, colourLabel: item.colourLabel || item.displayName || item.colour,
+          wholesale: Boolean(item.wholesale), wholesalePackDescription: item.wholesalePackDescription || '',
           quantity: Number(item.quantity || 1), price: Number(item.price || 0)
         }))
       };
