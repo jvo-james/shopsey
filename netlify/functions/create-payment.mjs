@@ -15,21 +15,16 @@ export async function handler(event) {
     const body = parseBody(event);
     const isWholesaleOrder = body.wholesale === true;
     let authenticatedCustomer = null;
-    let authenticatedRole = 'customer';
     const authorization = event.headers?.authorization || event.headers?.Authorization || '';
     if (authorization.startsWith('Bearer ')) {
       if (!auth) throw Object.assign(new Error('Customer sign-in is not available yet.'), { statusCode: 503 });
-      authenticatedCustomer = await auth.verifyIdToken(authorization.slice(7), true);
-      const [adminDoc, customerDoc] = await Promise.all([
-        db.collection('admins').doc(authenticatedCustomer.uid).get(),
-        db.collection('customers').doc(authenticatedCustomer.uid).get()
-      ]);
-      if (adminDoc.exists) throw Object.assign(new Error('Please sign in with a customer account or continue as a guest to checkout.'), { statusCode: 403 });
-      const customerRecord = customerDoc.exists ? customerDoc.data() : {};
-      authenticatedRole = String(customerRecord.role || customerRecord.accountRole || 'customer').toLowerCase();
+      const decodedUser = await auth.verifyIdToken(authorization.slice(7), true);
+      const adminDoc = await db.collection('admins').doc(decodedUser.uid).get();
+      // Admin sessions may browse and place public wholesale orders too. Do not
+      // attach an administrator identity to a customer order.
+      authenticatedCustomer = adminDoc.exists ? null : decodedUser;
     }
 
-    if (isWholesaleOrder && authenticatedRole !== 'wholesale') throw Object.assign(new Error('Sign in with an approved wholesale account to place a wholesale order.'), { statusCode: 403 });
 
     const customer = {
       firstName: required(body.customer?.firstName, 'First name'),
@@ -47,7 +42,6 @@ export async function handler(event) {
       notes: text(body.customer?.notes, 1200)
     };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new Error('Enter a valid email address.');
-    if (isWholesaleOrder && String(authenticatedCustomer?.email || '').trim().toLowerCase() !== customer.email) throw new Error('For wholesale checkout, use the email address on your approved wholesale account.');
     // Any valid contact email is accepted. Associate the order with a Firebase customer
     // account only when the signed-in account email is the same as the checkout email.
     const customerUid = authenticatedCustomer?.email && String(authenticatedCustomer.email).trim().toLowerCase() === customer.email
