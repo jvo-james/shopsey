@@ -8,12 +8,13 @@ const dateText = value => {
 };
 let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
-let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [];
+let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [], storeVideos = [];
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const productVariantUploadStates = new Map();
 const productVariantUploadQueues = new Map();
 const uploadingVariants = new Set();
+let storeVideoEditing = null, storeVideoDraftAsset = null, storeVideoOriginalAsset = null, storeVideoUploadFile = null, storeVideoUploading = false, activeStoreVideoXhr = null, cancelStoreVideoUploadRequested = false, storeVideoUploadState = null, storeVideoPreviewObjectUrl = '';
 let productVideoUploadState = null, productVideoUploading = false, productVideoUploadQueue = null, activeProductVideoXhr = null, cancelProductVideoUploadRequested = false;
 const sizeOptions = [...new Set(['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46', ...(window.SHOPSEY_FREE_SIZES || [])])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
@@ -117,7 +118,8 @@ async function refreshAll() {
     ['customers', value => { customers = value; }],
     ['messages', value => { messages = value; }],
     ['subscribers', value => { subscribers = value; }],
-    ['reviews', value => { reviews = value; }]
+    ['reviews', value => { reviews = value; }],
+    ['storeVideos', value => { storeVideos = value; }]
   ];
   const results = await Promise.all(collections.map(async ([name, assign]) => {
     try { assign(await refreshCollection(name)); return null; }
@@ -129,6 +131,7 @@ async function refreshAll() {
   discounts.sort((a,b)=>String(a.code||'').localeCompare(String(b.code||'')));
   messages.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   subscribers.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
+  storeVideos.sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0) || (b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   renderAll();
   const failed = results.filter(Boolean);
   if (failed.length) toast(`Dashboard loaded with ${failed.length} section${failed.length === 1 ? '' : 's'} needing attention: ${failed.map(item => item.name).join(', ')}.`);
@@ -252,11 +255,256 @@ function renderReviews() {
   }).join('');
   $('reviews-table').innerHTML = table(['Product / order','Customer','Rating','Feedback','Submitted','Visibility','Actions'],rows,'No customer reviews have been submitted yet.');
 }
-function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); }
+function storeVideoAssetUrl(video) { return String(video?.videoUrl || video?.url || video?.src || '').trim(); }
+function storeVideoDate(value) { return dateText(value); }
+function renderStoreVideos() {
+  const host = $('store-videos-grid');
+  if (!host) return;
+  const query = String($('store-video-search')?.value || '').trim().toLowerCase();
+  const filter = $('store-video-filter')?.value || 'all';
+  const published = storeVideos.filter(video => video.active === true).length;
+  $('store-video-count').textContent = String(storeVideos.length);
+  $('store-video-published').textContent = String(published);
+  $('store-video-drafts').textContent = String(storeVideos.length - published);
+  const rows = storeVideos.filter(video => {
+    const text = [video.title, video.description, video.category, video.productName].join(' ').toLowerCase();
+    return (!query || text.includes(query)) && (filter === 'all' || (filter === 'published' ? video.active === true : video.active !== true));
+  });
+  if (!rows.length) {
+    host.innerHTML = storeVideos.length
+      ? '<div class="video-studio-empty"><i class="fa-solid fa-magnifying-glass"></i><h3>No videos match that view.</h3><p>Try a different search or filter, or add a new video to your library.</p></div>'
+      : '<div class="video-studio-empty"><i class="fa-solid fa-clapperboard"></i><h3>Your video library is ready.</h3><p>Upload a favourite clip, add its story and link the product customers can shop.</p><button type="button" class="admin-primary-button" data-open-video-editor><i class="fa-solid fa-plus"></i> Add your first video</button></div>';
+    return;
+  }
+  host.innerHTML = rows.map(video => {
+    const url = storeVideoAssetUrl(video);
+    const status = video.active === true ? '<span class="store-video-status is-published"><i class="fa-solid fa-circle"></i> Published</span>' : '<span class="store-video-status"><i class="fa-regular fa-circle"></i> Draft</span>';
+    return `<article class="store-video-admin-card" data-store-video-card="${safe(video.id)}"><div class="store-video-admin-media">${url ? `<video src="${safe(url)}" controls playsinline preload="metadata"></video>` : '<div class="store-video-admin-no-media"><i class="fa-solid fa-film"></i></div>'}<div class="store-video-admin-media-badges">${status}${video.featured ? '<span class="store-video-featured"><i class="fa-solid fa-sparkles"></i> Featured</span>' : ''}</div></div><div class="store-video-admin-copy"><div class="store-video-admin-meta"><span>${safe(video.category || 'SHOP SEY stories')}</span><small>${storeVideoDate(video.updatedAt || video.createdAt)}</small></div><h3>${safe(video.title || 'Untitled video')}</h3><p>${safe(video.description || '')}</p>${video.productName ? `<div class="store-video-linked-product"><i class="fa-solid fa-link"></i><span>Linked product</span><strong>${safe(video.productName)}</strong></div>` : '<div class="store-video-linked-product is-unlinked"><i class="fa-solid fa-link-slash"></i><span>No product linked</span></div>'}<div class="store-video-admin-actions"><button type="button" class="admin-soft-button" data-edit-store-video="${safe(video.id)}"><i class="fa-solid fa-pen"></i> Edit</button><button type="button" class="admin-soft-button" data-toggle-store-video="${safe(video.id)}">${video.active === true ? '<i class="fa-regular fa-eye-slash"></i> Unpublish' : '<i class="fa-regular fa-eye"></i> Publish'}</button><button type="button" class="store-video-delete" data-delete-store-video="${safe(video.id)}" aria-label="Delete ${safe(video.title)}"><i class="fa-regular fa-trash-can"></i></button></div></div></article>`;
+  }).join('');
+}
+function fillStoreVideoProductOptions(selectedId = '') {
+  const select = $('store-video-product');
+  if (!select) return;
+  const selectedProduct = products.find(product => product.id === selectedId);
+  const activeProducts = [...products].filter(product => product.active !== false).sort((a,b) => String(a.name || '').localeCompare(String(b.name || '')));
+  if (selectedProduct && selectedProduct.active === false) activeProducts.unshift(selectedProduct);
+  select.innerHTML = '<option value="">No product link — inspiration only</option>' + activeProducts.map(product => {
+    const inactiveLabel = product.active === false ? ' · inactive product' : '';
+    return `<option value="${safe(product.id)}" ${product.id === selectedId ? 'selected' : ''}>${safe(product.name || 'Untitled product')}${inactiveLabel}</option>`;
+  }).join('');
+}
+function renderStoreVideoUploadStatus(state = storeVideoUploadState) {
+  const host = $('store-video-upload-status');
+  if (!host) return;
+  if (!state) { host.innerHTML = ''; return; }
+  const percent = Math.max(0, Math.min(100, Number(state.percent || 0)));
+  host.innerHTML = `<div class="admin-upload-progress ${state.error ? 'has-error' : ''} ${state.done ? 'is-complete' : ''}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing video upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Video upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}${state.error ? '<button type="button" class="admin-upload-retry" data-retry-store-video><i class="fa-solid fa-rotate-right"></i> Retry upload</button><button type="button" class="admin-upload-retry" data-cancel-store-video><i class="fa-solid fa-trash-can"></i> Discard failed upload</button>' : ''}${!state.error && !state.done ? '<button type="button" class="admin-upload-retry" data-cancel-store-video><i class="fa-solid fa-xmark"></i> Cancel upload</button>' : ''}</div>`;
+}
+function renderStoreVideoUploadPreview() {
+  const host = $('store-video-upload-preview');
+  if (!host) return;
+  const url = storeVideoPreviewObjectUrl || storeVideoDraftAsset?.url;
+  host.innerHTML = url
+    ? `<video src="${safe(url)}" controls playsinline preload="metadata"></video><div class="store-video-preview-file"><i class="fa-solid fa-circle-check"></i><span>${safe(storeVideoUploadFile?.name || storeVideoDraftAsset?.name || 'Video ready')}</span></div>`
+    : '<div class="store-video-preview-empty"><i class="fa-solid fa-film"></i><span>Your video preview will appear here</span></div>';
+}
+function openStoreVideoEditor(existing = null) {
+  if (storeVideoUploading) return toast('Please let the current video upload finish first.');
+  storeVideoEditing = existing;
+  storeVideoDraftAsset = existing && storeVideoAssetUrl(existing) ? { url: storeVideoAssetUrl(existing), key: existing.videoKey || '', name: existing.fileName || existing.title || 'Uploaded video' } : null;
+  storeVideoOriginalAsset = storeVideoDraftAsset ? { ...storeVideoDraftAsset } : null;
+  storeVideoUploadFile = null;
+  cancelStoreVideoUploadRequested = false;
+  storeVideoUploadState = null;
+  if (storeVideoPreviewObjectUrl) URL.revokeObjectURL(storeVideoPreviewObjectUrl);
+  storeVideoPreviewObjectUrl = '';
+  const form = $('store-video-form');
+  form.reset();
+  form.elements.namedItem('videoId').value = existing?.id || '';
+  form.elements.namedItem('title').value = existing?.title || '';
+  form.elements.namedItem('description').value = existing?.description || '';
+  form.elements.namedItem('category').value = existing?.category || 'New arrivals';
+  form.elements.namedItem('sortOrder').value = String(existing?.sortOrder ?? 0);
+  form.elements.namedItem('active').checked = existing ? existing.active === true : true;
+  form.elements.namedItem('featured').checked = Boolean(existing?.featured);
+  fillStoreVideoProductOptions(existing?.productId || '');
+  $('store-video-modal-title').textContent = existing ? 'Edit this video' : 'Add a new video';
+  $('save-store-video').innerHTML = existing ? '<i class="fa-solid fa-check"></i> Save changes' : '<i class="fa-solid fa-check"></i> Save video';
+  $('store-video-file').value = '';
+  renderStoreVideoUploadStatus();
+  renderStoreVideoUploadPreview();
+  $('store-video-modal-backdrop').classList.add('active');
+  $('store-video-modal-backdrop').setAttribute('aria-hidden', 'false');
+  document.body.classList.add('admin-modal-open');
+}
+async function closeStoreVideoEditor() {
+  if (storeVideoUploading) return toast('Cancel the active upload before closing this editor.');
+  const unsavedAsset = storeVideoDraftAsset && storeVideoDraftAsset.key && storeVideoDraftAsset.key !== storeVideoOriginalAsset?.key;
+  if (unsavedAsset) await api('r2-delete-object', { key: storeVideoDraftAsset.key }).catch(error => console.warn('[SHOP SEY] Temporary video could not be removed:', error.message));
+  if (storeVideoPreviewObjectUrl) URL.revokeObjectURL(storeVideoPreviewObjectUrl);
+  storeVideoPreviewObjectUrl = '';
+  storeVideoEditing = null; storeVideoDraftAsset = null; storeVideoOriginalAsset = null; storeVideoUploadFile = null; storeVideoUploadState = null;
+  $('store-video-modal-backdrop').classList.remove('active');
+  $('store-video-modal-backdrop').setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('admin-modal-open');
+}
+async function runStoreVideoUpload() {
+  if (!storeVideoUploadFile || storeVideoUploading) return false;
+  const file = storeVideoUploadFile;
+  storeVideoUploading = true; cancelStoreVideoUploadRequested = false; activeStoreVideoXhr = null;
+  let state = { label: `Preparing ${file.name}`, percent: 0, detail: 'Securing a direct upload connection…' };
+  renderStoreVideoUploadStatus(state);
+  try {
+    const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'store-video' });
+    if (cancelStoreVideoUploadRequested) return false;
+    await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
+      state = { label: `Uploading ${file.name}`, percent: filePercent, detail: `${filePercent}% uploaded · ${Math.ceil(file.size / (1024 * 1024))} MB file` };
+      storeVideoUploadState = state; renderStoreVideoUploadStatus(state);
+    }, xhr => { activeStoreVideoXhr = xhr; });
+    activeStoreVideoXhr = null;
+    if (cancelStoreVideoUploadRequested) {
+      // PUT may finish just as Cancel is clicked. Remove that completed but unsaved R2 object.
+      await api('r2-delete-object', { key: config.key }).catch(error => console.warn('[SHOP SEY] Cancelled video upload cleanup failed:', error.message));
+      return false;
+    }
+    const previousDraft = storeVideoDraftAsset;
+    storeVideoDraftAsset = { url: config.publicUrl, key: config.key, name: file.name };
+    storeVideoUploadFile = null;
+    storeVideoUploadState = { label: 'Video uploaded successfully', percent: 100, done: true, detail: `${file.name} is ready to publish.` };
+    renderStoreVideoUploadStatus(storeVideoUploadState);
+    renderStoreVideoUploadPreview();
+    if (previousDraft?.key && previousDraft.key !== storeVideoOriginalAsset?.key && previousDraft.key !== storeVideoDraftAsset.key) {
+      await api('r2-delete-object', { key: previousDraft.key }).catch(() => {});
+    }
+    return true;
+  } catch (error) {
+    activeStoreVideoXhr = null;
+    if (cancelStoreVideoUploadRequested || /cancelled/i.test(error.message)) return false;
+    storeVideoUploadState = { ...state, label: 'Video upload failed', detail: error.message || 'The upload could not be completed. Please try again.', error: true };
+    renderStoreVideoUploadStatus(storeVideoUploadState);
+    toast(error.message || 'Video upload failed.');
+    return false;
+  } finally {
+    activeStoreVideoXhr = null; storeVideoUploading = false;
+    if (cancelStoreVideoUploadRequested) {
+      cancelStoreVideoUploadRequested = false; storeVideoUploadFile = null;
+      if (storeVideoPreviewObjectUrl) URL.revokeObjectURL(storeVideoPreviewObjectUrl);
+      storeVideoPreviewObjectUrl = '';
+      storeVideoUploadState = { label: 'Upload cancelled', percent: 0, detail: 'Your existing video and form details have been kept.' };
+      renderStoreVideoUploadStatus(storeVideoUploadState); renderStoreVideoUploadPreview();
+    }
+  }
+}
+function chooseStoreVideoFile(file) {
+  if (!file) return;
+  if (storeVideoUploading) return toast('Please wait for the current upload to finish.');
+  const allowed = new Set(['video/mp4','video/webm','video/quicktime','video/x-m4v']);
+  if (!allowed.has(file.type)) return toast('Use an MP4, WebM or MOV video.');
+  if (file.size <= 0 || file.size > 100 * 1024 * 1024) return toast('Videos must be larger than zero and no more than 100 MB.');
+  storeVideoUploadFile = file;
+  if (storeVideoPreviewObjectUrl) URL.revokeObjectURL(storeVideoPreviewObjectUrl);
+  storeVideoPreviewObjectUrl = URL.createObjectURL(file);
+  storeVideoUploadState = { label: `Ready to upload · ${file.name}`, percent: 0, detail: `${(file.size / (1024 * 1024)).toFixed(1)} MB · MP4, WebM or MOV` };
+  renderStoreVideoUploadStatus(storeVideoUploadState);
+  renderStoreVideoUploadPreview();
+  runStoreVideoUpload();
+}
+async function saveStoreVideo(event) {
+  event.preventDefault();
+  if (storeVideoUploading) return toast('Please wait for the video upload to finish.');
+  const form = event.currentTarget, data = new FormData(form);
+  const title = String(data.get('title') || '').trim(), description = String(data.get('description') || '').trim();
+  const asset = storeVideoDraftAsset || storeVideoOriginalAsset;
+  if (!title) return toast('Add a title for this video.');
+  if (!description) return toast('Add a short description for this video.');
+  if (!asset?.url) return toast('Upload a video before saving this entry.');
+  const productId = String(data.get('productId') || '');
+  const linkedProduct = products.find(product => product.id === productId) || null;
+  const button = $('save-store-video');
+  button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+  try {
+    const id = storeVideoEditing?.id || fs.doc(fs.collection(db, 'storeVideos')).id;
+    const record = {
+      title, description, category: String(data.get('category') || 'SHOP SEY stories'),
+      productId: linkedProduct?.id || '', productName: linkedProduct?.name || '',
+      productImage: imageValue(linkedProduct?.images?.[0] || linkedProduct?.variants?.find(variant => variant.storefront)?.images?.[0] || ''),
+      videoUrl: asset.url, videoKey: asset.key || '', fileName: asset.name || '',
+      active: form.elements.namedItem('active').checked,
+      featured: form.elements.namedItem('featured').checked,
+      sortOrder: Math.max(0, Number(data.get('sortOrder') || 0)),
+      updatedAt: fs.serverTimestamp()
+    };
+    if (!storeVideoEditing) record.createdAt = fs.serverTimestamp();
+    const previousKey = storeVideoOriginalAsset?.key;
+    await fs.setDoc(fs.doc(db, 'storeVideos', id), record, { merge: true });
+    if (previousKey && previousKey !== asset.key) await api('r2-delete-object', { key: previousKey }).catch(error => console.warn('[SHOP SEY] Replaced video asset could not be deleted:', error.message));
+    storeVideoOriginalAsset = { ...asset }; // The newly uploaded media is now attached to a saved record.
+    storeVideos = await refreshCollection('storeVideos');
+    storeVideos.sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0) || (b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
+    renderStoreVideos();
+    await closeStoreVideoEditor();
+    toast(record.active ? 'Video saved and published.' : 'Video saved as a draft.');
+  } catch (error) { toast(error.message || 'The video could not be saved.'); }
+  finally { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-check"></i> Save video'; }
+}
+async function toggleStoreVideo(id) {
+  const video = storeVideos.find(item => item.id === id); if (!video) return;
+  try { await fs.setDoc(fs.doc(db, 'storeVideos', id), { active: video.active !== true, updatedAt: fs.serverTimestamp() }, { merge: true }); video.active = video.active !== true; renderStoreVideos(); toast(video.active ? 'Video published.' : 'Video unpublished.'); }
+  catch (error) { toast(error.message || 'Could not update video visibility.'); }
+}
+async function deleteStoreVideo(id) {
+  const video = storeVideos.find(item => item.id === id); if (!video) return;
+  if (!confirm(`Delete “${video.title || 'this video'}” permanently? This cannot be undone.`)) return;
+  try {
+    await fs.deleteDoc(fs.doc(db, 'storeVideos', id));
+    if (video.videoKey) await api('r2-delete-object', { key: video.videoKey }).catch(error => console.warn('[SHOP SEY] Video record deleted, but media cleanup failed:', error.message));
+    storeVideos = storeVideos.filter(item => item.id !== id); renderStoreVideos(); toast('Video deleted.');
+  } catch (error) { toast(error.message || 'Could not delete this video.'); }
+}
+function bindStoreVideoStudio() {
+  $('add-store-video')?.addEventListener('click', () => openStoreVideoEditor());
+  $('store-videos-grid')?.addEventListener('click', event => {
+    if (event.target.closest('[data-open-video-editor]')) return openStoreVideoEditor();
+    const edit = event.target.closest('[data-edit-store-video]');
+    const toggle = event.target.closest('[data-toggle-store-video]');
+    const remove = event.target.closest('[data-delete-store-video]');
+    if (edit) openStoreVideoEditor(storeVideos.find(item => item.id === edit.dataset.editStoreVideo));
+    if (toggle) toggleStoreVideo(toggle.dataset.toggleStoreVideo);
+    if (remove) deleteStoreVideo(remove.dataset.deleteStoreVideo);
+  });
+  $('store-video-search')?.addEventListener('input', renderStoreVideos);
+  $('store-video-filter')?.addEventListener('change', renderStoreVideos);
+  $('store-video-form')?.addEventListener('submit', saveStoreVideo);
+  $('close-store-video-modal')?.addEventListener('click', closeStoreVideoEditor);
+  $('cancel-store-video-edit')?.addEventListener('click', closeStoreVideoEditor);
+  $('store-video-modal-backdrop')?.addEventListener('click', event => { if (event.target.id === 'store-video-modal-backdrop') closeStoreVideoEditor(); });
+  $('choose-store-video')?.addEventListener('click', () => $('store-video-file')?.click());
+  $('store-video-file')?.addEventListener('change', event => { const file = event.target.files?.[0]; if (file) chooseStoreVideoFile(file); event.target.value = ''; });
+  $('store-video-upload-status')?.addEventListener('click', event => {
+    if (event.target.closest('[data-retry-store-video]')) runStoreVideoUpload();
+    if (event.target.closest('[data-cancel-store-video]')) {
+      if (storeVideoUploading) { cancelStoreVideoUploadRequested = true; activeStoreVideoXhr?.abort(); }
+      else {
+        storeVideoUploadFile = null;
+        if (storeVideoPreviewObjectUrl) URL.revokeObjectURL(storeVideoPreviewObjectUrl);
+        storeVideoPreviewObjectUrl = '';
+        storeVideoUploadState = { label: 'Upload cancelled', percent: 0, detail: 'Your existing video and form details have been kept.' };
+        renderStoreVideoUploadStatus(storeVideoUploadState); renderStoreVideoUploadPreview();
+      }
+    }
+  });
+  const zone = $('store-video-upload-zone');
+  zone?.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('is-dragging'); });
+  zone?.addEventListener('dragleave', event => { if (!zone.contains(event.relatedTarget)) zone.classList.remove('is-dragging'); });
+  zone?.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('is-dragging'); const file = [...(event.dataTransfer?.files || [])].find(item => item.type.startsWith('video/')); if (file) chooseStoreVideoFile(file); });
+}
+
+function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); renderStoreVideos(); }
 function setTab(tab) {
   document.querySelectorAll('.admin-sidebar nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   document.querySelectorAll('.admin-view').forEach(v=>v.classList.toggle('active',v.id===`view-${tab}`));
   history.replaceState(null,'',`#${tab}`);
+  if (tab === 'videos') renderStoreVideos();
   if (window.matchMedia('(max-width: 850px)').matches) toggleMobileSidebar(false);
 }
 function openOrder(reference) {
@@ -1205,6 +1453,7 @@ function toggleMobileSidebar(force){const sidebar=document.querySelector('.admin
 
 function bind() {
   bindSiteImageManager();
+  bindStoreVideoStudio();
   const categoryFilter = $('product-category-filter');
   if (categoryFilter) categoryFilter.innerHTML = `<option value="all">All categories</option>${categories.map(category => `<option value="${safe(category)}">${safe(category)}</option>`).join('')}`;
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
@@ -1232,7 +1481,7 @@ function bind() {
   $('export-orders').addEventListener('click',exportOrders);$('export-transactions').addEventListener('click',exportTransactions);$('export-subscribers').addEventListener('click',exportSubscribers);
   $('add-product').addEventListener('click',()=>productModal());$('products-table').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-product]');const hide=e.target.closest('[data-hide-product]');if(hide){e.stopPropagation();hideProduct(hide.dataset.hideProduct);return;}const row=e.target.closest('[data-product-row]');if(row)productModal(products.find(p=>p.id===(edit?.dataset.editProduct||row.dataset.productRow)));});$('products-table').addEventListener('keydown',e=>{const row=e.target.closest('[data-product-row]');if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();productModal(products.find(p=>p.id===row.dataset.productRow));}});
   $('close-product-modal').addEventListener('click',closeProductModal);$('product-modal-backdrop').addEventListener('click',e=>{if(e.target.id==='product-modal-backdrop')closeProductModal();});
-  $('close-order-drawer').addEventListener('click',closeOrder);$('order-drawer-backdrop').addEventListener('click',closeOrder);document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeOrder();closeProductModal();}});
+  $('close-order-drawer').addEventListener('click',closeOrder);$('order-drawer-backdrop').addEventListener('click',closeOrder);document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeOrder();closeProductModal();if($('store-video-modal-backdrop').classList.contains('active'))closeStoreVideoEditor();}});
   $('discount-form').addEventListener('submit',saveDiscount);$('discounts-table').addEventListener('click',e=>{const t=e.target.closest('[data-toggle-discount]'),d=e.target.closest('[data-delete-discount]');if(t)toggleDiscount(t.dataset.toggleDiscount);if(d)deleteDiscount(d.dataset.deleteDiscount);});
   $('order-drawer-content').addEventListener('click',e=>{const t=e.target.closest('[data-toggle-discount]'),d=e.target.closest('[data-delete-discount]');if(t)toggleDiscount(t.dataset.toggleDiscount);if(d)deleteDiscount(d.dataset.deleteDiscount);});
   $('delivery-settings-form').addEventListener('submit',e=>{e.preventDefault();saveSettings(e.currentTarget,'delivery').catch(err=>toast(err.message));});

@@ -19,6 +19,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Public SHOP SEY video library: visitors can see published clips only; editing remains admin-only.
+    match /storeVideos/{videoId} {
+      allow get, list: if isAdmin() || resource.data.active == true;
+      allow create, update, delete: if isAdmin();
+    }
+
     match /discounts/{code} {
       allow get, list: if isAdmin() || resource.data.active == true;
       allow create, update, delete: if isAdmin();
