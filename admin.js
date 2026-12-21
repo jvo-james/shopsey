@@ -14,7 +14,7 @@ let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], e
 const productVariantUploadStates = new Map();
 const productVariantUploadQueues = new Map();
 const uploadingVariants = new Set();
-let productVideoUploadState = null, productVideoUploading = false, productVideoUploadQueue = null;
+let productVideoUploadState = null, productVideoUploading = false, productVideoUploadQueue = null, activeProductVideoXhr = null, cancelProductVideoUploadRequested = false;
 const sizeOptions = [...new Set(['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46', ...(window.SHOPSEY_FREE_SIZES || [])])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
 const categories = window.SHOPSEY_CATEGORIES || ['Tops','Dresses','Pants','Shoes','Bags','Essentials'];
@@ -609,7 +609,8 @@ function uploadProgressMarkup(state, retryIndex = null, retryKind = 'variant') {
       ? '<button type="button" class="admin-upload-retry" data-retry-product-video><i class="fa-solid fa-rotate-right"></i> Retry failed video</button>'
       : `<button type="button" class="admin-upload-retry" data-retry-variant-upload="${retryIndex}"><i class="fa-solid fa-rotate-right"></i> Retry this photo${state.remaining ? ' and continue' : ''}</button>`)
     : '';
-  return `<div class="admin-upload-progress ${stateClass}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}${retryButton}</div>`;
+  const cancelButton = retryKind === 'video' && !state.done ? '<button type="button" class="admin-upload-retry" data-cancel-product-video><i class="fa-solid fa-xmark"></i> Cancel upload / discard remaining</button>' : '';
+  return `<div class="admin-upload-progress ${stateClass}"><div class="admin-upload-progress-top"><span>${safe(state.label || 'Preparing upload…')}</span><strong>${Math.round(percent)}%</strong></div><div class="admin-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><span style="width:${percent}%"></span></div>${state.detail ? `<small>${safe(state.detail)}</small>` : ''}${retryButton}${cancelButton}</div>`;
 }
 function setVariantUploadProgress(variant, state) {
   if (state) productVariantUploadStates.set(variant, state);
@@ -624,10 +625,11 @@ function setProductVideoUploadProgress(state) {
   const node = $('product-video-upload-status');
   if (node) node.innerHTML = uploadProgressMarkup(state, null, 'video');
 }
-function uploadToR2WithProgress(uploadUrl, file, onProgress) {
+function uploadToR2WithProgress(uploadUrl, file, onProgress, onXhr) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', uploadUrl, true);
+    onXhr?.(xhr);
     xhr.setRequestHeader('Content-Type', file.type);
     xhr.setRequestHeader('Cache-Control', 'public, max-age=31536000, immutable');
     xhr.upload.addEventListener('progress', event => {
@@ -732,7 +734,7 @@ async function addColourOptionsFromFiles(files) {
 function renderProductVideoEditor() {
   const host = $('product-video-preview-grid');
   if (!host) return;
-  host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" autoplay muted loop playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
+  host.innerHTML = productDraftVideos.map((video, index) => `<article class="product-video-preview"><video src="${safe(video.url)}" controls playsinline preload="metadata"></video><div><strong>${safe(video.name || `Product video ${index + 1}`)}</strong><button type="button" data-remove-product-video="${index}">Remove video</button></div></article>`).join('') || '<p class="product-video-empty">No product videos added. Photos alone are perfectly fine.</p>';
 }
 async function runProductVideoUploadQueue() {
   const queue = productVideoUploadQueue;
@@ -741,30 +743,40 @@ async function runProductVideoUploadQueue() {
   try {
     while (queue.nextIndex < queue.files.length) {
       const index = queue.nextIndex, file = queue.files[index];
+      if (cancelProductVideoUploadRequested) break;
       let state = { label: `Preparing video ${index + 1} of ${queue.total} · ${file.name}`, percent: (index / queue.total) * 100, detail: 'Getting this video ready…' };
       setProductVideoUploadProgress(state);
       try {
         const config = await api('r2-upload-url', { fileName: file.name, contentType: file.type, size: file.size, mediaKind: 'video' });
+        if (cancelProductVideoUploadRequested) break;
         await uploadToR2WithProgress(config.uploadUrl, file, filePercent => {
           state = { label: `Uploading video ${index + 1} of ${queue.total} · ${file.name}`, percent: ((index + filePercent / 100) / queue.total) * 100, detail: `${filePercent}% of this video uploaded` };
           setProductVideoUploadProgress(state);
-        });
+        }, xhr => { activeProductVideoXhr = xhr; });
+        activeProductVideoXhr = null;
+        if (cancelProductVideoUploadRequested) break;
         productDraftVideos.push({ url: config.publicUrl, key: config.key, name: file.name });
         queue.nextIndex += 1;
         renderProductVideoEditor();
         setProductVideoUploadProgress({ label: `Video ${queue.nextIndex} of ${queue.total} added`, percent: (queue.nextIndex / queue.total) * 100, detail: `${file.name} is ready.` });
       } catch (error) {
+        activeProductVideoXhr = null;
+        if (cancelProductVideoUploadRequested || /cancelled/i.test(error.message)) break;
         setProductVideoUploadProgress({ ...state, label: 'Video upload failed', detail: error.message, error: true, remaining: queue.nextIndex < queue.total - 1 });
         toast(error.message);
         return false;
       }
     }
     const total = queue.total;
+    const wasCancelled = cancelProductVideoUploadRequested;
     productVideoUploadQueue = null;
+    cancelProductVideoUploadRequested = false;
     setProductVideoUploadProgress(null);
-    toast(`${total} ${total === 1 ? 'video' : 'videos'} uploaded.`);
-    return true;
+    if (wasCancelled) toast('Video upload cancelled. Videos already uploaded remain in the product draft.');
+    else toast(`${total} ${total === 1 ? 'video' : 'videos'} uploaded.`);
+    return !wasCancelled;
   } finally {
+    activeProductVideoXhr = null;
     productVideoUploading = false;
   }
 }
@@ -777,6 +789,7 @@ async function uploadProductVideos(files) {
     if (file.size <= 0 || file.size > 100 * 1024 * 1024) return toast(`${file.name}: videos must be 100 MB or smaller.`);
   }
   if (!files.length) return;
+  cancelProductVideoUploadRequested = false;
   productVideoUploadQueue = { files: [...files], nextIndex: 0, total: files.length };
   return runProductVideoUploadQueue();
 }
@@ -790,6 +803,11 @@ function bindProductVideoUpload() {
   });
   $('product-video-upload-status')?.addEventListener('click', event => {
     if (event.target.closest('[data-retry-product-video]')) runProductVideoUploadQueue();
+    if (event.target.closest('[data-cancel-product-video]')) {
+      cancelProductVideoUploadRequested = true;
+      activeProductVideoXhr?.abort();
+      if (!activeProductVideoXhr && !productVideoUploading) { productVideoUploadQueue = null; setProductVideoUploadProgress(null); }
+    }
   });
   $('product-video-preview-grid')?.addEventListener('click', event => {
     const button = event.target.closest('[data-remove-product-video]'); if (!button) return;
@@ -818,7 +836,9 @@ function productModal(product = null) {
       <label class="full">Product name<input name="name" required maxlength="120" value="${safe(product?.name || '')}" placeholder="e.g. The Everyday Shirt"></label>
       <label>Category<select name="category">${categories.map(c => `<option value="${safe(c)}" ${product?.category === c ? 'selected' : ''}>${safe(c)}</option>`).join('')}</select></label>
       <label>Availability<select name="availability">${availabilityOptions.map(a => `<option value="${a.value}" ${product?.availability === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
-      <label>Price (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"></label>
+      <label>Price per unit (GH₵)<input name="price" type="number" min="0.01" step="0.01" required value="${safe(product?.price ?? '')}"><small>For set-only items, enter the price of one piece. The minimum set quantity determines the starting total.</small></label>
+      <label>Minimum retail quantity<input name="retailMOQ" type="number" min="1" max="5000" step="1" value="${safe(product?.retailMOQ ?? 1)}"><small>Customers cannot buy fewer than this many pieces.</small></label>
+      <label class="full"><span><input name="retailSetOnly" type="checkbox" ${product?.retailSetOnly ? 'checked' : ''}> Retail is sold in sets only</span><small>When enabled, customers must order whole multiples of the minimum retail quantity (for example, 3, 6, 9).</small></label>
       <label>Previous price (GH₵)<input name="oldPrice" type="number" min="0" step="0.01" value="${safe(product?.oldPrice ?? '')}" placeholder="Optional sale price"></label>
       <label>Bundle deal<select name="dealId"><option value="">No bundle deal</option>${dealOptions.map(deal => `<option value="${safe(deal.id)}" ${product?.dealId === deal.id ? 'selected' : ''}>${safe(deal.label)}</option>`).join('')}</select><small class="admin-muted-inline">Every product with the same deal can count towards one shared bundle.</small></label>
       <label class="full">Description<textarea name="description" rows="4" required maxlength="3000" placeholder="Describe the fit, fabric and details…">${safe(product?.description || '')}</textarea></label>
@@ -924,6 +944,8 @@ async function saveProduct(event, existing) {
     const availability = String(data.get('availability'));
     const wholesaleEnabled = data.has('wholesaleEnabled') || data.has('wholesaleOnly') || String(data.get('category') || '').toLowerCase().startsWith('wholesale');
     const wholesalePrice = Number(data.get('wholesalePrice') || 0);
+    const retailMOQ = Math.max(1, Math.floor(Number(data.get('retailMOQ') || 1)));
+    const retailSetOnly = data.has('retailSetOnly');
     const wholesaleMOQ = Math.max(1, Math.floor(Number(data.get('wholesaleMOQ') || 1)));
     const wholesaleStock = Math.max(0, Math.floor(Number(data.get('wholesaleStock') || 0)));
     const wholesalePackType = data.get('wholesalePackType') === 'mixed-colours' ? 'mixed-colours' : 'single-colour';
@@ -934,7 +956,7 @@ async function saveProduct(event, existing) {
     const outOfStock = data.has('outOfStock') || (availability === 'ready' && stock <= 0);
     const id = existing?.id || name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString().slice(-5);
     const product = {
-      id, name, category: String(data.get('category')), price: Number(data.get('price')), dealId: String(data.get('dealId') || ''), wholesaleOnly: data.has('wholesaleOnly') || String(data.get('category') || '').toLowerCase().startsWith('wholesale'),
+      id, name, category: String(data.get('category')), price: Number(data.get('price')), retailMOQ, retailSetOnly, dealId: String(data.get('dealId') || ''), wholesaleOnly: data.has('wholesaleOnly') || String(data.get('category') || '').toLowerCase().startsWith('wholesale'),
       wholesaleEnabled, wholesalePrice: wholesaleEnabled ? wholesalePrice : null, wholesaleMOQ: wholesaleEnabled ? wholesaleMOQ : null,
       wholesaleStock: wholesaleEnabled ? wholesaleStock : 0, wholesaleReservedStock: Number(existing?.wholesaleReservedStock || 0),
       wholesalePackType, wholesalePackDescription,

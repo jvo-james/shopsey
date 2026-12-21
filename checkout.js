@@ -30,6 +30,18 @@
   function selectedDeliveryMethod() {
     return document.querySelector('input[name="deliveryMethod"]:checked')?.value || '';
   }
+  function retailCartIssues() {
+    if (WHOLESALE_MODE) return [];
+    return cart.flatMap(line => {
+      const product = productFor(line.id);
+      if (!product) return [];
+      const minimum = Math.max(1, Number(product.retailMOQ || 1));
+      const quantity = Number(line.quantity || 0);
+      if (quantity < minimum) return [`${product.name} has a minimum retail order of ${minimum} pieces.`];
+      if (product.retailSetOnly && quantity % minimum !== 0) return [`${product.name} is sold in sets of ${minimum}. Please order a multiple of ${minimum}.`];
+      return [];
+    });
+  }
   function wholesaleCartIssues() {
     if (!WHOLESALE_MODE) return [];
     return cart.flatMap(line => {
@@ -146,10 +158,10 @@
     if (groups.handmade.length) notes.push(`<div class="delivery-note delivery-note-dated"><i class="fa-solid fa-scissors"></i><div><strong>Custom made</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">${customDates()}</strong><p>Based on 5–7 working days from today. Public holidays and larger quantities may affect the final date.</p></div></div>`);
     if (groups.china.length) notes.push(`<div class="delivery-note"><i class="fa-solid fa-earth-africa"></i><div><strong>China orders</strong><p class="delivery-date-label">Estimated delivery window</p><strong class="delivery-date-range">4–6 weeks after shipment</strong><p>The calendar dates can only be confirmed once the items have shipped from China. SHOP SEY will share the updated window then.</p></div></div>`);
     $('delivery-summary').innerHTML = notes.join('');
-    const wholesaleIssues = wholesaleCartIssues();
-    $('pay-button').disabled = wholesaleIssues.length > 0;
-    if (wholesaleIssues.length) setError(wholesaleIssues[0]);
-    else if (WHOLESALE_MODE) setError('');
+    const cartIssues = WHOLESALE_MODE ? wholesaleCartIssues() : retailCartIssues();
+    $('pay-button').disabled = cartIssues.length > 0;
+    if (cartIssues.length) setError(cartIssues[0]);
+    else setError('');
   }
   function setError(message) { $('checkout-error').textContent = message || ''; }
   async function applyDiscount() {
@@ -236,8 +248,8 @@
   async function submitOrder(event) {
     event.preventDefault(); setError('');
     if (!cart.length) return setError('Your cart is empty.');
-    const wholesaleIssues = wholesaleCartIssues();
-    if (wholesaleIssues.length) return setError(wholesaleIssues[0]);
+    const cartIssues = WHOLESALE_MODE ? wholesaleCartIssues() : retailCartIssues();
+    if (cartIssues.length) return setError(cartIssues[0]);
     if (!$('checkout-form').reportValidity()) return;
     const form = new FormData($('checkout-form'));
     const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';

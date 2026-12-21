@@ -67,7 +67,8 @@
   function updateBuyControls() {
     const stock = availableStock();
     const readyStock = currentProduct?.availability === 'ready';
-    const unavailable = readyStock && stock <= 0;
+    const minimum = Math.max(1, Number(currentProduct?.retailMOQ || 1));
+    const unavailable = readyStock && (stock <= 0 || stock < minimum);
     const soldOut = readyStock && entireProductSoldOut();
     const add = $('product-add');
     if (add) {
@@ -77,8 +78,10 @@
     }
     const down = $('quantity-down');
     const up = $('quantity-up');
-    if (down) down.disabled = unavailable || quantity <= 1;
-    if (up) up.disabled = unavailable || (Number.isFinite(stock) && quantity >= Math.max(1, stock));
+    const retailMOQ = Math.max(1, Number(currentProduct?.retailMOQ || 1));
+    const step = currentProduct?.retailSetOnly ? retailMOQ : 1;
+    if (down) down.disabled = unavailable || quantity <= retailMOQ;
+    if (up) up.disabled = unavailable || (Number.isFinite(stock) && quantity + step > stock);
     if ($('product-quantity')) $('product-quantity').textContent = String(quantity);
     const status = $('product-stock-text');
     if (status) status.textContent = stockText();
@@ -98,7 +101,7 @@
     const selected = media[index];
     if (!selected) return '<div class="product-image-empty">Product photographs will be added shortly.</div>';
     const content = selected.type === 'video'
-      ? `<video class="product-video gallery-frame-media" src="${safe(selected.src)}" autoplay muted loop playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
+      ? `<video class="product-video gallery-frame-media" src="${safe(selected.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
       : `<img class="gallery-frame-media" id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}" draggable="false">`;
     const controls = media.length > 1 ? `<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous product photo"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next product photo"><i class="fa-solid fa-chevron-right"></i></button></div><span class="gallery-image-count" aria-live="polite">${index + 1} <i>/</i> ${media.length}</span>` : '';
     return `${content}${controls}`;
@@ -213,14 +216,14 @@
     $('product-options').innerHTML = `${deal ? `<div class="product-detail-deal"><span><i class="fa-solid fa-tag"></i> Bundle offer</span><strong>${safe(deal.label)}</strong><small>Mix eligible pieces in the same offer to unlock the bundle price.</small></div>` : ''}${colourMarkup}${sizeMarkup}`;
     document.querySelectorAll('[data-size-option]').forEach(button => button.addEventListener('click', () => {
       if (button.disabled) return;
-      selectedSize = button.dataset.sizeOption; quantity = 1;
+      selectedSize = button.dataset.sizeOption; quantity = Math.max(1, Number(currentProduct.retailMOQ || 1));
       document.querySelectorAll('[data-size-option]').forEach(item => item.classList.toggle('active', item === button));
       const note = $('size-fit-note');
       if (note) { note.textContent = sizeNote(selectedSize); note.hidden = !note.textContent; }
       updateBuyControls();
     }));
     document.querySelectorAll('[data-colour-option]').forEach(button => button.addEventListener('click', () => {
-      selectedColour = button.dataset.colourOption; quantity = 1; activeImage = 0;
+      selectedColour = button.dataset.colourOption; quantity = Math.max(1, Number(currentProduct.retailMOQ || 1)); activeImage = 0;
       const next = selectedVariant();
       const nextSizes = (next?.sizes || []).map(item => typeof item === 'string' ? item : item.size);
       const sameSize = (next?.sizes || []).find(item => String(typeof item === 'string' ? item : item.size).toLowerCase() === String(selectedSize).toLowerCase());
@@ -255,14 +258,15 @@
       : initialSizes[0];
     const firstInitialSize = initialAvailableSize || initialSizes[0];
     selectedSize = firstInitialSize?.size || firstInitialSize || currentProduct.sizes?.[0] || 'One size';
-    quantity = 1;
+    quantity = Math.max(1, Number(currentProduct.retailMOQ || 1));
+    if (currentProduct.retailSetOnly) quantity = Math.ceil(quantity / Math.max(1, Number(currentProduct.retailMOQ || 1))) * Math.max(1, Number(currentProduct.retailMOQ || 1));
     const status = currentProduct.availability === 'china' ? 'China order' : currentProduct.availability === 'handmade' ? 'Custom made' : entireProductSoldOut() ? 'Out of stock' : 'Readily available';
     const infoIcon = currentProduct.availability === 'china' ? 'fa-globe' : currentProduct.availability === 'handmade' ? 'fa-scissors' : entireProductSoldOut() ? 'fa-circle-exclamation' : 'fa-box-open';
-    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price excludes delivery.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><aside class="product-sold-out-panel" id="product-sold-out-panel" hidden aria-live="polite"></aside><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
+    $('product-detail').innerHTML = `<div class="product-gallery"></div><div class="product-info"><span class="product-category">${safe(currentProduct.category)}</span><h1>${safe(currentProduct.name)}</h1><p class="product-price">${currentProduct.oldPrice ? `<s class="product-old-price">${window.SHOPSEY.money(currentProduct.oldPrice)}</s> ` : ''}<span class="product-current-price">${window.SHOPSEY.money(currentProduct.price)}</span></p><p class="price-note">Price per piece · Minimum retail order: ${Math.max(1, Number(currentProduct.retailMOQ || 1))} ${Number(currentProduct.retailMOQ || 1) === 1 ? 'piece' : 'pieces'}${currentProduct.retailSetOnly ? ' · Sold in complete sets only' : ''} · Delivery excluded.</p><p class="product-description">${safe(currentProduct.description || '')}</p><div id="product-options"></div><div class="product-stock"><i class="fa-solid ${infoIcon}"></i><div><strong>${status}</strong><p id="product-stock-text">${safe(currentProduct.delivery || '')}</p></div></div><div class="product-buy-row"><div class="product-quantity"><button type="button" id="quantity-down" aria-label="Reduce quantity">−</button><span id="product-quantity">1</span><button type="button" id="quantity-up" aria-label="Increase quantity">+</button></div><button type="button" class="button button-dark product-add" id="product-add">Add to cart</button></div><aside class="product-sold-out-panel" id="product-sold-out-panel" hidden aria-live="polite"></aside><div class="product-links"><button type="button" id="product-wishlist"><i class="fa-regular fa-heart"></i> Save to wishlist</button><a href="https://wa.me/233249001690" target="_blank" rel="noreferrer"><i class="fa-brands fa-whatsapp"></i> Ask about this piece</a></div><div class="product-policies"><div class="policy-row"><i class="fa-solid fa-truck"></i><span>Delivery is selected at checkout and charged separately</span></div><div class="policy-row"><i class="fa-solid fa-rotate-left"></i><span>Wrong-order complaints must be made within 48 hours of delivery</span></div><div class="policy-row"><i class="fa-solid fa-lock"></i><span>Full payment is required for every order</span></div></div></div>`;
     renderGallery(); renderOptionControls(); updateBuyControls();
     $('product-stock-text').textContent = `${stockText()}. ${currentProduct.delivery || ''}`;
-    $('quantity-down').addEventListener('click', () => { quantity = Math.max(1, quantity - 1); updateBuyControls(); });
-    $('quantity-up').addEventListener('click', () => { quantity = Math.min(20, quantity + 1, Number.isFinite(availableStock()) ? Math.max(1, availableStock()) : 20); updateBuyControls(); });
+    $('quantity-down').addEventListener('click', () => { const step = currentProduct.retailSetOnly ? Math.max(1, Number(currentProduct.retailMOQ || 1)) : 1; quantity = Math.max(Math.max(1, Number(currentProduct.retailMOQ || 1)), quantity - step); updateBuyControls(); });
+    $('quantity-up').addEventListener('click', () => { const step = currentProduct.retailSetOnly ? Math.max(1, Number(currentProduct.retailMOQ || 1)) : 1; quantity = Math.min(5000, quantity + step, Number.isFinite(availableStock()) ? Math.max(1, availableStock()) : 5000); updateBuyControls(); });
     $('product-add').addEventListener('click', () => {
       if (currentProduct.availability === 'ready' && availableStock() <= 0) return;
       window.SHOPSEY.addToCart(currentProduct.id, selectedSize, selectedColour, quantity);

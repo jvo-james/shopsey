@@ -172,8 +172,7 @@
 .admin-upload-progress.has-error .admin-upload-progress-track span{background:#d33b3b}
 .product-video-upload-status{margin-top:12px}
 .product-video-upload-status:empty{display:none}
-.product-video-preview video::-webkit-media-controls{display:none!important}
-.product-video-preview video::-webkit-media-controls-enclosure{display:none!important}
+
 
 
 /* SHOP SEY product option builder: clear, photo-led and mobile friendly. */

@@ -133,7 +133,7 @@
 
 /* Product clips play silently in a clean frame without browser control bars. */
 .product-video{display:block;width:100%;height:100%;object-fit:cover;background:#201b1a}
-.product-video::-webkit-media-controls,.product-video::-webkit-media-controls-enclosure{display:none!important}
+
 
 
 /* Photo-led colour and multicolour selectors. */
