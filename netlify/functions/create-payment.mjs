@@ -102,6 +102,10 @@ export async function handler(event) {
           productById.set(id, { ...product, availability: product.availability || 'ready', price, retailPrice: Number(product.price || 0), wholesalePrice: price, wholesaleMOQ: minimum });
         } else {
           if (wholesaleOnly) throw new Error('This item is only available in the separate Wholesale Collection. Open Wholesale Collection to place a wholesale order.');
+          const retailMOQ = Math.max(1, Math.floor(Number(product.retailMOQ || 1)));
+          const retailQuantity = linesByProduct.get(id).reduce((sum, line) => sum + line.quantity, 0);
+          if (retailQuantity < retailMOQ) throw new Error(`${product.name} has a minimum retail order of ${retailMOQ} pieces.`);
+          if (product.retailSetOnly === true && retailQuantity % retailMOQ !== 0) throw new Error(`${product.name} is sold in sets of ${retailMOQ}. Please order a multiple of ${retailMOQ}.`);
           const availability = product.availability || 'ready';
           if (availability === 'ready') inventoryUpdates.set(id, adjustInventory(product, linesByProduct.get(id), 'reserve'));
           const price = Number(product.price || 0);
@@ -127,7 +131,7 @@ export async function handler(event) {
           lineTotal, dealId: isWholesaleOrder ? '' : (product.dealId || ''), quantity: line.quantity,
           size: line.size, colour: line.colour, colourLabel, variantBreakdown: '', availability: product.availability,
           delivery: product.delivery || '', wholesale: isWholesaleOrder,
-          ...(isWholesaleOrder ? { wholesaleMOQ: product.wholesaleMOQ, wholesalePackType: product.wholesalePackType || 'single-colour', wholesalePackDescription: product.wholesalePackDescription || '' } : {})
+          ...(isWholesaleOrder ? { wholesaleMOQ: product.wholesaleMOQ, wholesalePackType: product.wholesalePackType || 'single-colour', wholesalePackDescription: product.wholesalePackDescription || '' } : { retailMOQ: Math.max(1, Number(product.retailMOQ || 1)), retailSetOnly: product.retailSetOnly === true })
         };
       });
       const subtotal = money2(dealPricing.subtotal);
