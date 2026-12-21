@@ -118,13 +118,19 @@ async function refreshAll() {
     ['customers', value => { customers = value; }],
     ['messages', value => { messages = value; }],
     ['subscribers', value => { subscribers = value; }],
-    ['reviews', value => { reviews = value; }],
-    ['storeVideos', value => { storeVideos = value; }]
+    ['reviews', value => { reviews = value; }]
   ];
   const results = await Promise.all(collections.map(async ([name, assign]) => {
     try { assign(await refreshCollection(name)); return null; }
     catch (error) { console.warn(`[SHOP SEY admin] Could not load ${name}:`, error); return { name, error }; }
   }));
+  try {
+    const videoResult = await api('store-videos', { action: 'list' });
+    storeVideos = Array.isArray(videoResult.videos) ? videoResult.videos : [];
+  } catch (error) {
+    console.warn('[SHOP SEY admin] Could not load videos:', error);
+    results.push({ name: 'videos', error });
+  }
   orders.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   transactions.sort((a,b)=>(b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
   products.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
@@ -272,14 +278,14 @@ function renderStoreVideos() {
   });
   if (!rows.length) {
     host.innerHTML = storeVideos.length
-      ? '<div class="video-studio-empty"><i class="fa-solid fa-magnifying-glass"></i><h3>No videos match that view.</h3><p>Try a different search or filter, or add a new video to your library.</p></div>'
-      : '<div class="video-studio-empty"><i class="fa-solid fa-clapperboard"></i><h3>Your video library is ready.</h3><p>Upload a favourite clip, add its story and link the product customers can shop.</p><button type="button" class="admin-primary-button" data-open-video-editor><i class="fa-solid fa-plus"></i> Add your first video</button></div>';
+      ? '<div class="video-studio-empty"><h3>No videos found</h3><p>Try another search or change the filter.</p></div>'
+      : '<div class="video-studio-empty"><h3>No videos yet</h3><p>Add a video, write a short description and link it to a product if you want customers to shop it.</p><button type="button" class="admin-primary-button" data-open-video-editor><i class="fa-solid fa-plus"></i> Add a video</button></div>';
     return;
   }
   host.innerHTML = rows.map(video => {
     const url = storeVideoAssetUrl(video);
-    const status = video.active === true ? '<span class="store-video-status is-published"><i class="fa-solid fa-circle"></i> Published</span>' : '<span class="store-video-status"><i class="fa-regular fa-circle"></i> Draft</span>';
-    return `<article class="store-video-admin-card" data-store-video-card="${safe(video.id)}"><div class="store-video-admin-media">${url ? `<video src="${safe(url)}" controls playsinline preload="metadata"></video>` : '<div class="store-video-admin-no-media"><i class="fa-solid fa-film"></i></div>'}<div class="store-video-admin-media-badges">${status}${video.featured ? '<span class="store-video-featured"><i class="fa-solid fa-sparkles"></i> Featured</span>' : ''}</div></div><div class="store-video-admin-copy"><div class="store-video-admin-meta"><span>${safe(video.category || 'SHOP SEY stories')}</span><small>${storeVideoDate(video.updatedAt || video.createdAt)}</small></div><h3>${safe(video.title || 'Untitled video')}</h3><p>${safe(video.description || '')}</p>${video.productName ? `<div class="store-video-linked-product"><i class="fa-solid fa-link"></i><span>Linked product</span><strong>${safe(video.productName)}</strong></div>` : '<div class="store-video-linked-product is-unlinked"><i class="fa-solid fa-link-slash"></i><span>No product linked</span></div>'}<div class="store-video-admin-actions"><button type="button" class="admin-soft-button" data-edit-store-video="${safe(video.id)}"><i class="fa-solid fa-pen"></i> Edit</button><button type="button" class="admin-soft-button" data-toggle-store-video="${safe(video.id)}">${video.active === true ? '<i class="fa-regular fa-eye-slash"></i> Unpublish' : '<i class="fa-regular fa-eye"></i> Publish'}</button><button type="button" class="store-video-delete" data-delete-store-video="${safe(video.id)}" aria-label="Delete ${safe(video.title)}"><i class="fa-regular fa-trash-can"></i></button></div></div></article>`;
+    const status = video.active === true ? '<span class="store-video-status is-published">Published</span>' : '<span class="store-video-status">Draft</span>';
+    return `<article class="store-video-admin-card" data-store-video-card="${safe(video.id)}"><div class="store-video-admin-media">${url ? `<video src="${safe(url)}" controls playsinline preload="metadata"></video>` : '<div class="store-video-admin-no-media"><i class="fa-solid fa-film"></i></div>'}<div class="store-video-admin-media-badges">${status}${video.featured ? '<span class="store-video-featured">Featured</span>' : ''}</div></div><div class="store-video-admin-copy"><div class="store-video-admin-meta"><span>${safe(video.category || 'SHOP SEY stories')}</span><small>${storeVideoDate(video.updatedAt || video.createdAt)}</small></div><h3>${safe(video.title || 'Untitled video')}</h3><p>${safe(video.description || '')}</p>${video.productName ? `<div class="store-video-linked-product"><i class="fa-solid fa-link"></i><span>Linked product</span><strong>${safe(video.productName)}</strong></div>` : '<div class="store-video-linked-product is-unlinked"><i class="fa-solid fa-link-slash"></i><span>No product linked</span></div>'}<div class="store-video-admin-actions"><button type="button" class="admin-soft-button" data-edit-store-video="${safe(video.id)}"><i class="fa-solid fa-pen"></i> Details</button><button type="button" class="admin-soft-button" data-toggle-store-video="${safe(video.id)}">${video.active === true ? '<i class="fa-regular fa-eye-slash"></i> Unpublish' : '<i class="fa-regular fa-eye"></i> Publish'}</button><button type="button" class="store-video-delete" data-delete-store-video="${safe(video.id)}" aria-label="Delete ${safe(video.title)}"><i class="fa-regular fa-trash-can"></i></button></div></div></article>`;
   }).join('');
 }
 function fillStoreVideoProductOptions(selectedId = '') {
@@ -328,7 +334,7 @@ function openStoreVideoEditor(existing = null) {
   form.elements.namedItem('active').checked = existing ? existing.active === true : true;
   form.elements.namedItem('featured').checked = Boolean(existing?.featured);
   fillStoreVideoProductOptions(existing?.productId || '');
-  $('store-video-modal-title').textContent = existing ? 'Edit this video' : 'Add a new video';
+  $('store-video-modal-title').textContent = existing ? 'Update video' : 'Add a video';
   $('save-store-video').innerHTML = existing ? '<i class="fa-solid fa-check"></i> Save changes' : '<i class="fa-solid fa-check"></i> Save video';
   $('store-video-file').value = '';
   renderStoreVideoUploadStatus();
@@ -423,7 +429,7 @@ async function saveStoreVideo(event) {
   const button = $('save-store-video');
   button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
   try {
-    const id = storeVideoEditing?.id || fs.doc(fs.collection(db, 'storeVideos')).id;
+    const id = storeVideoEditing?.id || '';
     const record = {
       title, description, category: String(data.get('category') || 'SHOP SEY stories'),
       productId: linkedProduct?.id || '', productName: linkedProduct?.name || '',
@@ -432,14 +438,13 @@ async function saveStoreVideo(event) {
       active: form.elements.namedItem('active').checked,
       featured: form.elements.namedItem('featured').checked,
       sortOrder: Math.max(0, Number(data.get('sortOrder') || 0)),
-      updatedAt: fs.serverTimestamp()
     };
-    if (!storeVideoEditing) record.createdAt = fs.serverTimestamp();
     const previousKey = storeVideoOriginalAsset?.key;
-    await fs.setDoc(fs.doc(db, 'storeVideos', id), record, { merge: true });
+    await api('store-videos', { action: 'save', id, record });
     if (previousKey && previousKey !== asset.key) await api('r2-delete-object', { key: previousKey }).catch(error => console.warn('[SHOP SEY] Replaced video asset could not be deleted:', error.message));
     storeVideoOriginalAsset = { ...asset }; // The newly uploaded media is now attached to a saved record.
-    storeVideos = await refreshCollection('storeVideos');
+    const latest = await api('store-videos', { action: 'list' });
+    storeVideos = Array.isArray(latest.videos) ? latest.videos : [];
     storeVideos.sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0) || (b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
     renderStoreVideos();
     await closeStoreVideoEditor();
@@ -449,15 +454,15 @@ async function saveStoreVideo(event) {
 }
 async function toggleStoreVideo(id) {
   const video = storeVideos.find(item => item.id === id); if (!video) return;
-  try { await fs.setDoc(fs.doc(db, 'storeVideos', id), { active: video.active !== true, updatedAt: fs.serverTimestamp() }, { merge: true }); video.active = video.active !== true; renderStoreVideos(); toast(video.active ? 'Video published.' : 'Video unpublished.'); }
+  try { const result = await api('store-videos', { action: 'toggle', id, active: video.active !== true }); video.active = result.active === true; renderStoreVideos(); toast(video.active ? 'Video published.' : 'Video unpublished.'); }
   catch (error) { toast(error.message || 'Could not update video visibility.'); }
 }
 async function deleteStoreVideo(id) {
   const video = storeVideos.find(item => item.id === id); if (!video) return;
   if (!confirm(`Delete “${video.title || 'this video'}” permanently? This cannot be undone.`)) return;
   try {
-    await fs.deleteDoc(fs.doc(db, 'storeVideos', id));
-    if (video.videoKey) await api('r2-delete-object', { key: video.videoKey }).catch(error => console.warn('[SHOP SEY] Video record deleted, but media cleanup failed:', error.message));
+    const removed = await api('store-videos', { action: 'delete', id });
+    if (removed.videoKey) await api('r2-delete-object', { key: removed.videoKey }).catch(error => console.warn('[SHOP SEY] Video record deleted, but media cleanup failed:', error.message));
     storeVideos = storeVideos.filter(item => item.id !== id); renderStoreVideos(); toast('Video deleted.');
   } catch (error) { toast(error.message || 'Could not delete this video.'); }
 }
