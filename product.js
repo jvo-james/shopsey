@@ -23,13 +23,39 @@
     const variantImages = (selectedVariant()?.images || []).map(imageUrl).filter(Boolean);
     return variantImages.length ? variantImages : (currentProduct?.images || []).map(imageUrl).filter(Boolean);
   }
+  function extractVideoUrl(item) {
+    if (typeof item === 'string') return item.trim();
+    if (!item || typeof item !== 'object') return '';
+    return String(item.url || item.src || item.publicUrl || item.downloadURL || item.downloadUrl || item.videoUrl || item.fileUrl || '').trim();
+  }
   function activeVideos() {
     const videos = Array.isArray(currentProduct?.videos)
-      ? currentProduct.videos.map(item => typeof item === 'string' ? item : item?.url).filter(Boolean)
+      ? currentProduct.videos.map(extractVideoUrl).filter(Boolean)
       : [];
     if (videos.length) return [...new Set(videos)];
-    const legacy = currentProduct?.video || currentProduct?.videoUrl || '';
+    const legacy = extractVideoUrl(currentProduct?.video || currentProduct?.videoUrl || '');
     return legacy ? [legacy] : [];
+  }
+  function videoMimeType(src) {
+    let pathname = String(src || '').split('?')[0].split('#')[0].toLowerCase();
+    try { pathname = new URL(src, window.location.href).pathname.toLowerCase(); } catch {}
+    if (pathname.endsWith('.mp4') || pathname.endsWith('.m4v')) return 'video/mp4';
+    if (pathname.endsWith('.webm')) return 'video/webm';
+    if (pathname.endsWith('.mov')) return 'video/quicktime';
+    return '';
+  }
+  function bindVideoPlayer(mainWrap) {
+    const video = mainWrap?.querySelector('.product-video');
+    if (!video) return;
+    const errorNotice = mainWrap.querySelector('.product-video-error');
+    video.addEventListener('error', () => {
+      if (errorNotice) errorNotice.hidden = false;
+      console.warn('[SHOP SEY] Product video could not be played:', video.currentSrc || video.querySelector('source')?.src, video.error?.code || 'unknown media error');
+    }, { once: true });
+    video.addEventListener('canplay', () => { if (errorNotice) errorNotice.hidden = true; }, { once: true });
+    // Calling load after insertion helps mobile browsers initialise the native player
+    // after the gallery has replaced its previous image/video element.
+    try { video.load(); } catch {}
   }
   function activeMedia() {
     return [
@@ -101,7 +127,7 @@
     const selected = media[index];
     if (!selected) return '<div class="product-image-empty">Product photographs will be added shortly.</div>';
     const content = selected.type === 'video'
-      ? `<video class="product-video gallery-frame-media" src="${safe(selected.src)}" controls playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"></video>`
+      ? `<video class="product-video gallery-frame-media" controls="controls" playsinline webkit-playsinline preload="metadata" aria-label="${safe(currentProduct.name)} video"><source src="${safe(selected.src)}"${videoMimeType(selected.src) ? ` type="${videoMimeType(selected.src)}"` : ''}>Your browser does not support embedded product videos. <a href="${safe(selected.src)}" target="_blank" rel="noopener noreferrer">Open the video</a>.</video><div class="product-video-error" role="alert" hidden><strong>This video couldn't be played here.</strong><a href="${safe(selected.src)}" target="_blank" rel="noopener noreferrer">Open video in a new tab</a></div>`
       : `<img class="gallery-frame-media" id="product-main-image" src="${safe(selected.src)}" alt="${safe(currentProduct.name)}" draggable="false">`;
     const controls = media.length > 1 ? `<div class="gallery-controls"><button type="button" id="gallery-prev" aria-label="Previous product photo"><i class="fa-solid fa-chevron-left"></i></button><button type="button" id="gallery-next" aria-label="Next product photo"><i class="fa-solid fa-chevron-right"></i></button></div><span class="gallery-image-count" aria-live="polite">${index + 1} <i>/</i> ${media.length}</span>` : '';
     return `${content}${controls}`;
@@ -118,7 +144,9 @@
     if (!mainWrap) return;
     mainWrap.innerHTML = galleryFrameMarkup(media, activeImage);
     mainWrap.dataset.slideIndex = String(activeImage);
+    mainWrap.dataset.mediaType = media[activeImage]?.type || 'image';
     bindGalleryControls();
+    bindVideoPlayer(mainWrap);
     const progressFill = document.querySelector('.gallery-progress-fill');
     if (progressFill) progressFill.style.width = `${((activeImage + 1) / media.length) * 100}%`;
     const progress = document.querySelector('.gallery-progress');
@@ -132,21 +160,25 @@
     const progress = media.length > 1
       ? `<div class="gallery-progress" aria-label="Product photo ${1} of ${media.length}"><span class="gallery-progress-fill" style="--gallery-progress:${100 / media.length}%"></span></div>`
       : '';
-    gallery.innerHTML = `<div class="gallery-main" data-slide-index="0">${galleryFrameMarkup(media, 0)}</div>${progress}`;
+    gallery.innerHTML = `<div class="gallery-main" data-slide-index="0" data-media-type="${media[0]?.type || 'image'}">${galleryFrameMarkup(media, 0)}</div>${progress}`;
     bindGalleryControls();
+    const initialMain = gallery.querySelector('.gallery-main');
+    bindVideoPlayer(initialMain);
     const main = gallery.querySelector('.gallery-main');
     if (main && media.length > 1) {
       let touchStartX = 0;
       let touchStartY = 0;
+      let touchStartedOnPlayer = false;
       main.addEventListener('touchstart', event => {
         const touch = event.changedTouches?.[0];
-        if (!touch) return;
+        touchStartedOnPlayer = Boolean(event.target.closest?.('video, .product-video-error, button, input, select, textarea, a'));
+        if (!touch || touchStartedOnPlayer) return;
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
       }, { passive: true });
       main.addEventListener('touchend', event => {
         const touch = event.changedTouches?.[0];
-        if (!touch) return;
+        if (!touch || touchStartedOnPlayer) { touchStartedOnPlayer = false; return; }
         const deltaX = touch.clientX - touchStartX;
         const deltaY = touch.clientY - touchStartY;
         if (Math.abs(deltaX) > 42 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) showImage(activeImage + (deltaX < 0 ? 1 : -1));

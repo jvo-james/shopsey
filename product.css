@@ -131,8 +131,8 @@
 .product-video{display:block;width:100%;height:100%;object-fit:contain;background:#181514}
 @media(max-width:760px){.product-sold-out-panel{padding:14px;gap:11px}.sold-out-panel-mark{width:30px;height:30px;flex-basis:30px}.product-sold-out-panel strong{font-size:13px}.product-sold-out-panel p{font-size:10px}}
 
-/* Product clips play silently in a clean frame without browser control bars. */
-.product-video{display:block;width:100%;height:100%;object-fit:cover;background:#201b1a}
+/* Native product video controls are kept enabled; keep the full frame visible. */
+.product-video{display:block;width:100%;height:100%;object-fit:contain;background:#201b1a}
 
 
 
@@ -286,3 +286,13 @@
   .product-variant-thumb-image{height:84px}
   .product-variant-thumb-name{font-size:9px}
 }
+
+
+/* Product videos: keep native play/pause and timeline controls visible and usable. */
+.gallery-main[data-media-type="video"]{background:#171412;touch-action:auto}
+.gallery-main[data-media-type="video"] .product-video{display:block;width:100%;height:100%;min-height:100%;object-fit:contain;background:#171412;pointer-events:auto;touch-action:auto}
+.gallery-main[data-media-type="video"] .gallery-image-count{top:12px;bottom:auto;pointer-events:none}
+.product-video-error{position:absolute;z-index:5;left:12px;right:12px;bottom:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;background:rgba(35,27,25,.94);color:#fff;font-size:11px;line-height:1.4}
+.product-video-error[hidden]{display:none!important}
+.product-video-error a{color:#fff;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@media(max-width:700px){.product-video-error{left:8px;right:8px;bottom:48px;padding:9px;font-size:10px;flex-wrap:wrap}}

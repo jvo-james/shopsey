@@ -2102,3 +2102,13 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 .footer-wholesale-link{color:#ead7dd!important;text-decoration:underline;text-underline-offset:3px;font-size:10px;letter-spacing:.04em;white-space:nowrap;}
 .footer-wholesale-link:hover{color:#fff!important;}
 .search-wholesale-entry{color:#7a263f!important;border-color:#e8d8de!important;background:#fbf5f7!important;}
+
+
+/* Mobile home hero: keep the model in frame instead of showing mostly the empty right-side backdrop. */
+@media(max-width:760px){
+  .home-hero{height:88svh;min-height:590px;max-height:790px}
+  .home-hero .hero-photo{object-position:24% center;object-fit:cover}
+}
+@media(max-width:420px){
+  .home-hero .hero-photo{object-position:20% center}
+}
