@@ -182,9 +182,8 @@
           }${type === 'multicolor' ? '<em>SET</em>' : ''}</span>`;
           const size = cardVariantFirstSize(variant, product);
           const stock = cardVariantStock(variant, product);
-          return `<button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(imageForOption)}" data-card-images="${safe(JSON.stringify(variantImages.length ? variantImages : (imageForOption ? [imageForOption] : [])))}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button>`;
+          return `<div class="product-card-option ${selected ? 'is-selected' : ''}"><button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(imageForOption)}" data-card-images="${safe(JSON.stringify(variantImages.length ? variantImages : (imageForOption ? [imageForOption] : [])))}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="Show ${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button><span class="product-card-swatch-label">${safe(label)}</span></div>`;
         }).join('')}</div>
-        <span class="product-card-selected-option" data-card-selected-option>${safe(cardOptionLabel(firstVariant, 0))}</span>
       </div>` : '';
     const productHref = `product.html?id=${encodeURIComponent(product.id)}${firstVariant?.name ? `&option=${encodeURIComponent(firstVariant.name)}` : ''}`;
     return `<article class="product-card" data-product-id="${safe(product.id)}" data-availability="${safe(product.availability || 'ready')}">
@@ -213,10 +212,9 @@
     card.querySelectorAll('[data-card-variant]').forEach(item => {
       const selected = item === button;
       item.classList.toggle('is-selected', selected);
+      item.closest('.product-card-option')?.classList.toggle('is-selected', selected);
       item.setAttribute('aria-pressed', String(selected));
     });
-    const selectedLabel = card.querySelector('[data-card-selected-option]');
-    if (selectedLabel) selectedLabel.textContent = optionLabel;
     const href = `product.html?id=${encodeURIComponent(productId)}&option=${encodeURIComponent(optionName)}`;
     card.querySelectorAll('.product-card-image,.product-card-name a').forEach(link => { link.href = href; });
     const quickAdd = card.querySelector('[data-quick-add]');

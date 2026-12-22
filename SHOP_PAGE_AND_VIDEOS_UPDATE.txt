@@ -3,7 +3,8 @@ SHOP SEY SHOP PAGE AND VIDEO PAGE UPDATE
 Files in this patch are replacements/additions for the existing project.
 
 Shop page changes:
-- Product cards now request and display available colour/set swatches.
+- Product cards display each colour or set name directly beneath its swatch.
+- The active swatch and its colour name are highlighted together to match the image currently shown.
 - Selecting a swatch updates the card image and product link.
 - Hovering a card cycles through its available colour images.
 - Every 10 seconds, one visible eligible product is selected at random and advances one colour image.
