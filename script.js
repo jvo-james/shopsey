@@ -182,14 +182,14 @@
           }${type === 'multicolor' ? '<em>SET</em>' : ''}</span>`;
           const size = cardVariantFirstSize(variant, product);
           const stock = cardVariantStock(variant, product);
-          return `<button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(imageForOption)}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button>`;
+          return `<button type="button" class="product-card-swatch ${type === 'multicolor' ? 'is-set' : ''} ${selected ? 'is-selected' : ''}" data-card-variant="${safe(variant.name || label)}" data-card-label="${safe(label)}" data-card-image="${safe(imageForOption)}" data-card-images="${safe(JSON.stringify(variantImages.length ? variantImages : (imageForOption ? [imageForOption] : [])))}" data-card-size="${safe(size)}" data-card-stock="${stock}" data-card-option-type="${type}" title="${safe(label)}" aria-label="Show ${safe(label)}" aria-pressed="${selected}">${visual}</button>`;
         }).join('')}</div>
         <span class="product-card-selected-option" data-card-selected-option>${safe(cardOptionLabel(firstVariant, 0))}</span>
       </div>` : '';
     const productHref = `product.html?id=${encodeURIComponent(product.id)}${firstVariant?.name ? `&option=${encodeURIComponent(firstVariant.name)}` : ''}`;
     return `<article class="product-card" data-product-id="${safe(product.id)}" data-availability="${safe(product.availability || 'ready')}">
       <a class="product-card-image" href="${productHref}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span>${deal ? `<span class="product-card-deal"><i class="fa-solid fa-tag"></i>${safe(deal.label)}</span>` : ''}</a>
-      <div class="product-card-info"><h3 class="product-card-name"><a href="${productHref}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}${!WHOLESALE_MODE && Number(product.retailMOQ || 1) > 1 ? ` · Minimum ${Number(product.retailMOQ)} pieces${product.retailSetOnly ? ' · Set only' : ''}` : ''}</p>${optionMarkup}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="${productHref}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}</p>${optionMarkup}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
     </article>`;
   }
 
@@ -200,6 +200,7 @@
     const productId = card.dataset.productId || '';
     const optionName = button.dataset.cardVariant || '';
     const optionLabel = button.dataset.cardLabel || optionName;
+    card.dataset.cardImageIndex = '0';
     if (image && button.dataset.cardImage) {
       image.classList.add('is-variant-switching');
       const finishImageChange = () => image.classList.remove('is-variant-switching');
@@ -232,47 +233,84 @@
   }
 
   let shopShowcaseTimer = null;
+  let shopHoverTimer = null;
+  let shopShowcaseContainer = null;
+  let lastRandomShowcaseProduct = '';
   function startShopVariantShowcase(container) {
-    if (shopShowcaseTimer) window.clearTimeout(shopShowcaseTimer);
+    if (!container) return;
+    if (shopShowcaseTimer) window.clearInterval(shopShowcaseTimer);
+    if (shopHoverTimer) window.clearInterval(shopHoverTimer);
     shopShowcaseTimer = null;
-    if (!container || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const cards = [...container.querySelectorAll('.product-card')].filter(card => card.querySelectorAll('[data-card-variant]').length > 1);
-    if (!cards.length) return;
-    let cardIndex = 0;
-    let optionIndex = 0;
-    const schedule = delay => { shopShowcaseTimer = window.setTimeout(advance, delay); };
-    function advance() {
-      if (document.visibilityState === 'hidden') return schedule(1800);
-      let checked = 0;
-      while (checked < cards.length) {
-        const card = cards[cardIndex];
-        const options = [...card.querySelectorAll('[data-card-variant]')];
-        const rect = card.getBoundingClientRect();
-        const inView = rect.bottom > 70 && rect.top < window.innerHeight - 50;
-        if (card.dataset.cardShowcaseLocked === 'true' || !inView || card.matches(':hover') || card.contains(document.activeElement) || options.length < 2) {
-          cardIndex = (cardIndex + 1) % cards.length;
-          optionIndex = 0;
-          checked++;
-          continue;
-        }
-        if (optionIndex < options.length - 1) {
-          optionIndex++;
-          setProductCardOption(options[optionIndex]);
-        } else {
-          cardIndex = (cardIndex + 1) % cards.length;
-          optionIndex = 0;
-          const nextCard = cards[cardIndex];
-          const nextOptions = [...nextCard.querySelectorAll('[data-card-variant]')];
-          if (nextOptions.length && nextCard.dataset.cardShowcaseLocked !== 'true' && !nextCard.matches(':hover') && !nextCard.contains(document.activeElement)) {
-            setProductCardOption(nextOptions[0]);
+    shopHoverTimer = null;
+    shopShowcaseContainer = container;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Hovering a card gently previews its available colour images. The chosen
+    // swatch and product link update together so the preview always matches.
+    if (container.dataset.showcaseEvents !== 'ready') {
+      container.dataset.showcaseEvents = 'ready';
+      container.addEventListener('pointerover', event => {
+        const card = event.target.closest('.product-card');
+        if (!card || card.contains(event.relatedTarget)) return;
+        if (shopHoverTimer) window.clearInterval(shopHoverTimer);
+        const cycle = () => {
+          const options = [...card.querySelectorAll('[data-card-variant]')];
+          if (!options.length) return;
+          const current = Math.max(0, options.findIndex(option => option.classList.contains('is-selected')));
+          const selected = options[current];
+          let images = [];
+          try { images = JSON.parse(selected?.dataset.cardImages || '[]'); } catch {}
+          const image = card.querySelector('.product-card-image img');
+          const imageIndex = Number(card.dataset.cardImageIndex || 0);
+          if (images.length > 1 && image) {
+            const nextIndex = (imageIndex + 1) % images.length;
+            card.dataset.cardImageIndex = String(nextIndex);
+            image.classList.add('is-variant-switching');
+            image.src = images[nextIndex];
+            image.addEventListener('load', () => image.classList.remove('is-variant-switching'), {once:true});
+            image.addEventListener('error', () => image.classList.remove('is-variant-switching'), {once:true});
+            return;
           }
-        }
-        schedule(1650);
-        return;
-      }
-      schedule(1800);
+          if (options.length > 1) setProductCardOption(options[(current + 1) % options.length]);
+        };
+        shopHoverTimer = window.setInterval(cycle, 1450);
+      });
+      container.addEventListener('pointerout', event => {
+        const card = event.target.closest('.product-card');
+        if (!card || card.contains(event.relatedTarget)) return;
+        if (shopHoverTimer) window.clearInterval(shopHoverTimer);
+        shopHoverTimer = null;
+      });
     }
-    schedule(1850);
+
+    // Every ten seconds, pick one different visible product at random and
+    // advance its image once. Do not interrupt a shopper hovering or using it.
+    shopShowcaseTimer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const cards = [...container.querySelectorAll('.product-card')].filter(card => {
+        const rect = card.getBoundingClientRect();
+        return [...card.querySelectorAll('[data-card-variant]')].some(option => { try { return JSON.parse(option.dataset.cardImages || '[]').length > 1; } catch { return false; } }) || card.querySelectorAll('[data-card-variant]').length > 1 ? rect.bottom > 0 && rect.top < window.innerHeight : false;
+      });
+      if (!cards.length) return;
+      const eligible = cards.filter(item => !item.matches(':hover') && !item.contains(document.activeElement));
+      const alternatives = eligible.filter(item => item.dataset.productId !== lastRandomShowcaseProduct);
+      const pool = alternatives.length ? alternatives : eligible;
+      const card = pool[Math.floor(Math.random() * pool.length)];
+      if (card) lastRandomShowcaseProduct = card.dataset.productId || '';
+      if (!card) return;
+      const options = [...card.querySelectorAll('[data-card-variant]')];
+      const current = Math.max(0, options.findIndex(option => option.classList.contains('is-selected')));
+      const selected = options[current];
+      let images = [];
+      try { images = JSON.parse(selected?.dataset.cardImages || '[]'); } catch {}
+      const image = card.querySelector('.product-card-image img');
+      const imageIndex = Number(card.dataset.cardImageIndex || 0);
+      if (images.length > 1 && image) {
+        const nextIndex = (imageIndex + 1) % images.length;
+        card.dataset.cardImageIndex = String(nextIndex);
+        image.src = images[nextIndex];
+      } else if (options.length > 1) setProductCardOption(options[(current + 1) % options.length]);
+    }, 10000);
   }
 
   function updateBagCount() {
@@ -337,12 +375,6 @@
   function addToCart(id, size, colour, quantity = 1) {
     const product = getProduct(id);
     if (!product) return;
-    const retailMOQ = Math.max(1, Number(product.retailMOQ || 1));
-    const requested = Number(quantity || 1);
-    if (requested < retailMOQ || (product.retailSetOnly && requested % retailMOQ !== 0)) {
-      showModal(`<p class="eyebrow">Minimum order</p><h2>${product.retailSetOnly ? 'This item is sold in sets only.' : 'Minimum quantity required.'}</h2><p>Please add at least ${retailMOQ} ${retailMOQ === 1 ? 'piece' : 'pieces'}${product.retailSetOnly ? `, in multiples of ${retailMOQ}` : ''} of ${safe(product.name)}. The displayed price is per piece.</p>`);
-      return;
-    }
     if (product.availability === 'ready') {
       if (product.outOfStock === true) {
         showModal(`<p class="eyebrow">SHOP SEY</p><h2>This piece has sold out.</h2><p>It isn't available to order right now. You can save it to your wishlist or ask us about a restock.</p><a class="button button-dark" href="https://wa.me/233249001690?text=${encodeURIComponent(`Hello SHOP SEY, will ${product.name} be restocked?`)}" target="_blank" rel="noreferrer">Ask about a restock</a>`);
@@ -363,7 +395,7 @@
       return;
     }
     const match = cart.find(line => line.id === id && line.size === size && line.colour === colour);
-    if (match) { match.quantity += quantity; if (product.retailSetOnly) match.quantity = Math.ceil(match.quantity / retailMOQ) * retailMOQ; }
+    if (match) match.quantity += quantity;
     else cart.push({ id, size: size || product.sizes?.[0] || 'One size', colour: colour || product.colours?.[0] || '', quantity });
     saveCart(cart);
     openSurface('cart-drawer');
@@ -676,15 +708,15 @@
         return;
       }
       const addButton = event.target.closest('[data-quick-add]');
-      if (addButton) { const product = getProduct(addButton.dataset.quickAdd); addToCart(addButton.dataset.quickAdd, addButton.dataset.size, addButton.dataset.colour, Math.max(1, Number(product?.retailMOQ || 1))); }
+      if (addButton) addToCart(addButton.dataset.quickAdd, addButton.dataset.size, addButton.dataset.colour);
       const wishButton = event.target.closest('[data-wishlist]');
       if (wishButton) toggleWishlist(wishButton.dataset.wishlist);
       const qtyButton = event.target.closest('[data-cart-qty]');
       if (qtyButton) {
         const cart = getCart();
         const line = cart.find(item => item.id === qtyButton.dataset.cartQty);
-        if (line) { const product = getProduct(line.id); const minimum = Math.max(1, Number(product?.retailMOQ || 1)); const step = product?.retailSetOnly ? minimum : 1; const next = Math.max(minimum, line.quantity + Number(qtyButton.dataset.change) * step); line.quantity = product?.retailSetOnly ? Math.ceil(next / minimum) * minimum : next; }
-        saveCart(cart);
+        if (line) line.quantity += Number(qtyButton.dataset.change);
+        saveCart(cart.filter(item => item.quantity > 0));
       }
       const removeButton = event.target.closest('[data-remove-line]');
       if (removeButton) saveCart(getCart().filter(item => item.id !== removeButton.dataset.removeLine));

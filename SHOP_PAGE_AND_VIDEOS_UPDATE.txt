@@ -1,0 +1,18 @@
+SHOP SEY SHOP PAGE AND VIDEO PAGE UPDATE
+
+Files in this patch are replacements/additions for the existing project.
+
+Shop page changes:
+- Product cards now request and display available colour/set swatches.
+- Selecting a swatch updates the card image and product link.
+- Hovering a card cycles through its available colour images.
+- Every 10 seconds, one visible eligible product is selected at random and advances one colour image.
+- Default Featured sorting now alternates categories (round-robin) while preserving each category's existing order. This prevents category upload batches from appearing together.
+- Availability labels are smaller and use the existing green, pink and blue colour meanings in softer tones.
+
+Video page changes:
+- Cards show the video preview and linked product name only.
+- Selecting a card opens a modal with the main video, native controls, video details and product information.
+- Buy now opens the linked product page.
+
+Install by extracting into the project root and preserving folders. This patch assumes the current SHOP SEY codebase and the existing public-store-videos Netlify function.

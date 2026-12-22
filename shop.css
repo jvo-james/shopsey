@@ -201,3 +201,16 @@
   .shop-products-area .product-card-variants-label{font-size:8px}
   .shop-products-area .product-card-variant-list{min-height:52px;gap:6px}
 }
+
+/* Availability labels: compact, readable and consistent with the existing store colours. */
+.shop-products-area .product-image-availability{
+  left:9px;top:9px;min-height:21px;padding:4px 7px;border-radius:3px;
+  font-size:8px;line-height:1.1;letter-spacing:.035em;font-weight:650;
+  box-shadow:0 1px 5px rgba(35,24,20,.09);backdrop-filter:blur(5px);
+}
+.shop-products-area .product-image-availability.availability-ready{background:#dff3e4;color:#245b37;border:1px solid #b9dfc3}
+.shop-products-area .product-image-availability.availability-custom{background:#f8e0eb;color:#813454;border:1px solid #edc2d4}
+.shop-products-area .product-image-availability.availability-china{background:#deeff7;color:#24556f;border:1px solid #b9dce9}
+.shop-products-area .product-image-availability.availability-out{background:#f7dddd;color:#8a2929;border:1px solid #e9b9b9}
+.product-card-image img.is-variant-switching{opacity:.82;transition:opacity .18s ease}
+@media(max-width:760px){.shop-products-area .product-image-availability{left:6px;top:6px;min-height:19px;padding:3px 6px;font-size:7px}}

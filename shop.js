@@ -188,6 +188,26 @@
     });
   }
 
+  function mixCategories(products) {
+    // Keep the products in each category in their existing order, but alternate
+    // categories so a large upload batch never fills the first screen by itself.
+    const buckets = new Map();
+    products.forEach(product => {
+      const key = String(product.category || 'Other').trim() || 'Other';
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(product);
+    });
+    const rows = [...buckets.values()];
+    const mixed = [];
+    let remaining = products.length;
+    while (remaining) {
+      for (const bucket of rows) {
+        if (bucket.length) { mixed.push(bucket.shift()); remaining--; }
+      }
+    }
+    return mixed;
+  }
+
   function renderShop() {
     const products = getCatalog();
     const container = byId('shop-products');
@@ -204,13 +224,15 @@
       return matchesCategory && matchesAvailability && matchesDeal && matchesSearch(product);
     });
     const sortValue = sort?.value || 'featured';
+    if (sortValue === 'featured') filtered = mixCategories(filtered);
     if (sortValue === 'price-low') filtered.sort((a,b) => Number(a.price || 0)-Number(b.price || 0));
     if (sortValue === 'price-high') filtered.sort((a,b) => Number(b.price || 0)-Number(a.price || 0));
     if (sortValue === 'popular') filtered.sort((a,b) => Number(b.reviews || 0)-Number(a.reviews || 0));
     if (sortValue === 'newest') filtered.reverse();
     lastFilteredCount = filtered.length;
     const visible = filtered.slice(0, visibleCount);
-    container.innerHTML = visible.map(window.SHOPSEY.cardMarkup).join('');
+    container.innerHTML = visible.map(product => window.SHOPSEY.cardMarkup(product, { showSwatches: true })).join('');
+    window.SHOPSEY.startShopVariantShowcase?.(container);
     const count = byId('shop-count');
     if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
     const visibleCountNode = byId('shop-visible-count');

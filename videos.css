@@ -30,3 +30,34 @@
 @media(max-width:1000px){.videos-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:760px){.videos-library{width:calc(100% - 36px);padding:35px 0 65px;}.videos-page-heading{align-items:flex-start;flex-direction:column;gap:7px;}.videos-toolbar{align-items:stretch;flex-direction:column;gap:12px;}.videos-search{flex:0 0 auto;width:100%;}.videos-grid{grid-template-columns:1fr;gap:15px;}.videos-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);}.videos-card-media{height:100%;min-height:220px;aspect-ratio:unset;}.videos-card-copy{display:flex;flex-direction:column;justify-content:center;padding:14px 13px;}.videos-card-copy h2{font-size:16px;}.videos-description{font-size:12px;}.videos-product-link{font-size:11px;}}
 @media(max-width:430px){.videos-card{grid-template-columns:1fr;}.videos-card-media{height:auto;min-height:0;aspect-ratio:4/5;}.videos-card-copy{padding:15px;}}
+
+/* Video cards show the clip and product name only. Details live in the player modal. */
+.videos-card{cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.videos-card:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(35,24,20,.09)}
+.videos-card:focus-visible{outline:2px solid var(--burgundy);outline-offset:3px}
+.videos-card-media{position:relative;aspect-ratio:4/5;min-height:0}
+.videos-card-media video{pointer-events:none}
+.videos-card-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);color:var(--burgundy);font-size:15px;box-shadow:0 3px 14px rgba(0,0,0,.15);pointer-events:none}
+.videos-card-copy{padding:12px 14px 14px}
+.videos-card-copy h2{margin:0;font-size:15px;font-weight:550;line-height:1.35}
+.sey-video-modal[hidden]{display:none!important}
+.sey-video-modal{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:22px;background:rgba(20,16,15,.76);overflow-y:auto}
+.sey-video-dialog{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);width:min(100%,1000px);max-height:min(90vh,850px);overflow:hidden;background:#fff;box-shadow:0 18px 70px rgba(0,0,0,.28)}
+.sey-video-close{position:absolute;z-index:3;right:12px;top:12px;width:38px;height:38px;border:0;border-radius:50%;background:#fff;color:#241e1b;font-size:27px;line-height:1;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.sey-video-player{display:flex;align-items:center;justify-content:center;min-height:0;background:#171513;overflow:hidden}
+.sey-video-player video{display:block;width:100%;height:100%;max-height:90vh;object-fit:contain;background:#171513}
+.sey-video-details{display:flex;flex-direction:column;justify-content:center;gap:12px;padding:clamp(22px,4vw,42px);overflow-y:auto}
+.sey-video-category{margin:0;color:var(--burgundy);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.sey-video-details h2{margin:0;font-size:clamp(22px,2.5vw,32px);font-weight:550;line-height:1.2}
+.sey-video-description{margin:0;color:var(--muted);font-size:14px;line-height:1.7;white-space:pre-line}
+.sey-video-product{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-top:12px;padding-top:18px;border-top:1px solid var(--line)}
+.sey-video-product>div{min-width:0}
+.sey-video-product span{display:block;margin-bottom:5px;color:var(--muted);font-size:11px}
+.sey-video-product strong{display:block;font-size:16px;line-height:1.35}
+.sey-video-product small{display:block;margin-top:5px;color:var(--burgundy);font-weight:600}
+.sey-video-product p{margin:8px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.sey-video-buy{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;padding:0 20px;background:var(--burgundy);color:#fff;font-size:12px;font-weight:600;text-decoration:none}
+.sey-video-buy:hover{background:#501326}
+body.sey-video-modal-open{overflow:hidden}
+@media(max-width:760px){.videos-card{display:block}.videos-card-media{aspect-ratio:4/5}.videos-card-copy{padding:12px 13px 14px}.videos-card-copy h2{font-size:14px}.sey-video-modal{padding:12px;align-items:center}.sey-video-dialog{grid-template-columns:1fr;max-height:94vh;overflow-y:auto}.sey-video-player{height:min(52vh,460px);min-height:220px}.sey-video-player video{max-height:52vh}.sey-video-details{padding:20px}.sey-video-details h2{font-size:23px}.sey-video-product{align-items:center}}
+@media(max-width:420px){.sey-video-product{align-items:stretch;flex-direction:column}.sey-video-buy{width:100%}}
