@@ -2199,3 +2199,54 @@ body:not(.home-page) .site-header{background:rgba(255,255,255,.98);color:#171412
 @media(max-width:420px){
   .home-hero .hero-photo{background-position:20% center}
 }
+
+
+/* SHOP SEY follow-up polish: hero message, header spacing, and readable type. */
+.home-hero .hero-supporting-title{
+  max-width:520px;
+  margin:0 0 24px;
+  color:rgba(255,255,255,.96);
+  font-family:var(--sans);
+  font-size:clamp(22px,2.15vw,30px);
+  font-weight:450;
+  line-height:1.22;
+  letter-spacing:-.018em;
+  text-shadow:0 2px 18px rgba(0,0,0,.2);
+}
+@media(min-width:1321px){
+  .site-header .wordmark{left:55%;}
+}
+@media(max-width:760px){
+  .home-hero .hero-supporting-title{
+    max-width:350px;
+    margin-bottom:20px;
+    font-size:clamp(20px,5.5vw,25px);
+    line-height:1.28;
+  }
+  .site-header .icon-control{min-width:44px;min-height:46px;padding:5px}
+  .site-header .icon-control i{font-size:28px}
+  .site-header .menu-toggle{width:43px;height:44px}
+}
+
+/* Improve legibility of small supporting copy and controls across the storefront. */
+body{font-size:16px}
+.button,.text-link,.plain-link{font-size:13px}
+.eyebrow{font-size:12px}
+.desktop-nav>a,.desktop-nav .nav-dropdown>summary{font-size:11px}
+.nav-dropdown-panel a,.nav-dropdown-group strong{font-size:12px}
+.home-section-heading .plain-link,.home-arrivals .home-section-heading .plain-link{font-size:11px}
+.home-product-grid .product-card-meta,.product-card-meta{font-size:13px}
+.product-card-price{font-size:14px}
+.product-card-bottom .availability-text{font-size:12px}
+.product-card-actions .quick-add{font-size:12px}
+.footer-column a,.footer-brand p,.footer-bottom{font-size:14px}
+.footer-wholesale-link{font-size:12px}
+.shop-count,.filter-select,.filter-select select,.sidebar-link{font-size:14px}
+.drawer-note,.cart-empty p,.cart-drawer-foot>p,.site-search-form button,.search-hint{font-size:14px}
+@media(max-width:760px){
+  .home-arrivals .home-section-heading .plain-link{font-size:11px}
+  .home-arrivals .home-product-grid .product-card-meta{font-size:12px}
+  .home-arrivals .home-product-grid .product-card-price{font-size:14px}
+  .home-arrivals .home-product-grid .availability-text{font-size:11px}
+  .footer-column a,.footer-brand p{font-size:13px}
+}
