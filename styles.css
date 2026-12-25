@@ -2250,3 +2250,21 @@ body{font-size:16px}
   .home-arrivals .home-product-grid .availability-text{font-size:11px}
   .footer-column a,.footer-brand p{font-size:13px}
 }
+
+
+/* Desktop homepage hero: fill the viewport and keep the top of the campaign image visible. */
+@media (min-width: 761px) {
+  .home-hero {
+    height: 100vh;
+    height: 100svh;
+    min-height: 100vh;
+    min-height: 100svh;
+    max-height: none;
+  }
+
+  .home-hero .hero-photo {
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
+  }
+}
