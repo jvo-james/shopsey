@@ -234,13 +234,13 @@
     container.innerHTML = visible.map(product => window.SHOPSEY.cardMarkup(product, { showSwatches: true })).join('');
     window.SHOPSEY.startShopVariantShowcase?.(container);
     const count = byId('shop-count');
-    if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
+    if (count) count.textContent = window.SHOPSEY_CATALOG_READY !== true && products.length === 0 ? 'Loading pieces…' : `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
     const visibleCountNode = byId('shop-visible-count');
     const loadWrap = byId('shop-load-more-wrap');
     if (visibleCountNode) visibleCountNode.textContent = `Showing ${visible.length} of ${filtered.length} pieces`;
     if (loadWrap) loadWrap.hidden = filtered.length <= visible.length;
     const empty = byId('shop-empty');
-    if (empty) empty.hidden = filtered.length > 0;
+    if (empty) empty.hidden = filtered.length > 0 || window.SHOPSEY_CATALOG_READY !== true;
     const browser = document.querySelector('.shop-category-browser');
     if (browser) browser.hidden = Boolean(dealParam || dealsOnly || searchParam || categoryValue !== 'all');
     updatePageHeading();
