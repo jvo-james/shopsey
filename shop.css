@@ -444,3 +444,21 @@
 .shop-loading-state{padding:42px 18px;text-align:center}
 .shop-loading-state h2{font-size:22px}
 .shop-loading-state p{font-size:13px;color:#8b7d76}
+
+
+/* Keep the three primary shop filters aligned in one row. */
+.shop-filter-bottom .toolbar-controls{display:flex;align-items:center;gap:9px;flex:1;justify-content:flex-end}
+.shop-filter-bottom .shop-category-select{width:auto;max-width:none;margin:0}
+.shop-filter-bottom .shop-category-select select{min-width:105px}
+.shop-filter-bottom .filter-select>i{display:none}
+@media(max-width:760px){
+  .shop-filter-bottom{align-items:center;flex-direction:row}
+  .shop-filter-bottom .toolbar-controls{display:flex;width:auto;flex:1;gap:5px}
+  .shop-filter-bottom .filter-select{flex:1;min-width:0}
+  .shop-filter-bottom .filter-select select{min-width:0;width:100%;max-width:none;flex:1}
+}
+@media(max-width:380px){
+  .shop-filter-bottom .toolbar-controls{gap:3px}
+  .shop-filter-bottom .filter-select{padding-inline:3px}
+  .shop-filter-bottom .filter-select select{font-size:8px}
+}
