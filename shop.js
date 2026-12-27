@@ -2,31 +2,6 @@
   const byId = id => document.getElementById(id);
   const PAGE_SIZE = 24;
   const categories = window.SHOPSEY_CATEGORIES || [];
-  const departmentContent = {
-    'Clothing': {
-      image: 'departmentClothing',
-      icon: 'fa-shirt',
-      description: 'Tops, bottoms, dresses and the pieces in between.',
-      groups: [
-        { title: 'Tops & One-Pieces', items: ['Tops', 'Bodysuits', 'Romper', 'Jumpsuit'] },
-        { title: 'Bottoms', items: ['Palazzo', 'Jeans', 'Shorts', 'Skirts', 'Pants'] },
-        { title: 'Dresses & Sets', items: ['Dresses', 'Short dress', 'Two piece'] },
-        { title: 'Intimates & Lounge', items: ['Underwear', 'Body shapers', 'Night wear', 'Lingerie'] }
-      ]
-    },
-    'Shoes & Accessories': {
-      image: 'departmentShoes',
-      icon: 'fa-bag-shopping',
-      description: 'The finishing touches, from everyday bags to footwear.',
-      groups: [{ title: 'Accessories & Shoes', items: ['Footwear', 'Shoes', 'Bags', 'Girly essentials'] }]
-    },
-    'Home & Lifestyle': {
-      image: 'departmentHome',
-      icon: 'fa-house',
-      description: 'Useful finds and little details for your space.',
-      groups: [{ title: 'Around the Home', items: ['Decor items', 'Kitchen finds'] }]
-    },
-  };
   let searchParam = '';
   let dealParam = '';
   let dealsOnly = false;
@@ -37,34 +12,16 @@
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
   function getCatalog() { return window.SHOPSEY?.getProducts() || []; }
-  function renderDepartmentBrowser() {
-    const links = byId('shop-category-links');
-    if (!links) return;
-    const products = getCatalog();
-    const allGroups = window.SHOPSEY_CATEGORY_GROUPS || [];
-    const order = ['Clothing', 'Shoes & Accessories', 'Home & Lifestyle'];
-    const visibleGroups = order.map(name => {
-      const base = allGroups.find(group => group.name === name);
-      const content = departmentContent[name];
-      if (!base || !content) return null;
-      const groups = content.groups.map(group => ({ ...group, items: group.items.filter(item => base.categories.includes(item) || categories.includes(item)) })).filter(group => group.items.length);
-      const count = products.filter(product => base.categories.some(category => category.toLowerCase() === String(product.category || '').toLowerCase())).length;
-      return { name, ...content, groups, count };
-    }).filter(Boolean);
-    links.innerHTML = visibleGroups.map((group, index) => {
-      const image = window.SHOPSEY_IMAGES?.[group.image] || window.SHOPSEY_IMAGES?.fallbackFashion || '';
-      const categoryCount = group.groups.reduce((n, row) => n + row.items.length, 0);
-      return `
-      <details class="shop-department-card">
-        <summary>
-          <span class="shop-department-photo"><img src="${escapeHtml(image)}" data-shopsey-image="${escapeHtml(group.image)}" alt="${escapeHtml(group.name)} collection" loading="lazy"></span>
-          <span class="shop-department-copy"><strong>${escapeHtml(group.name)}</strong><em>${escapeHtml(group.description)}</em><small>${group.count ? `${group.count} ${group.count === 1 ? 'piece' : 'pieces'} available` : `${categoryCount} categories`}</small></span>
-          <span class="shop-department-toggle" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
-        </summary>
-        <div class="shop-department-panel">${group.groups.map(row => `<section><h3>${escapeHtml(row.title)}</h3><div>${row.items.map(item => `<a href="shop.html?category=${encodeURIComponent(item)}">${escapeHtml(item)}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>`).join('')}</div></section>`).join('')}</div>
-      </details>`;
+  function renderCategoryChips() {
+    const container = byId('shop-category-chips');
+    if (!container) return;
+    const current = byId('category-filter')?.value || 'all';
+    const names = ['all', ...categories.filter(name => !name.toLowerCase().startsWith('wholesale'))];
+    container.innerHTML = names.map(name => {
+      const active = name.toLowerCase() === current.toLowerCase();
+      const label = name === 'all' ? 'All pieces' : name;
+      return `<button type="button" class="shop-category-chip${active ? ' is-active' : ''}" data-shop-category="${escapeHtml(name)}" aria-pressed="${active ? 'true' : 'false'}">${escapeHtml(label)}</button>`;
     }).join('');
-    window.SHOPSEY_APPLY_IMAGES?.(links);
   }
   function populateCategoryChoices() {
     const category = byId('category-filter');
@@ -74,7 +31,7 @@
       category.innerHTML = `<option value="all">All categories</option>${allowed.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}`;
       category.value = allowed.includes(current) ? current : 'all';
     }
-    renderDepartmentBrowser();
+    renderCategoryChips();
   }
   function renderDealJumps() {
     const nav = byId('shop-deal-jumps');
@@ -91,6 +48,8 @@
     const sort = byId('sort-filter');
     const requestedCategory = params.get('category');
     searchParam = params.get('q') || '';
+    const searchInput = byId('shop-search-input');
+    if (searchInput && searchInput.value !== searchParam) searchInput.value = searchParam;
     dealParam = params.get('deal') || '';
     dealsOnly = params.get('deals') === '1';
     if (category && requestedCategory) {
@@ -234,15 +193,16 @@
     container.innerHTML = visible.map(product => window.SHOPSEY.cardMarkup(product, { showSwatches: true })).join('');
     window.SHOPSEY.startShopVariantShowcase?.(container);
     const count = byId('shop-count');
-    if (count) count.textContent = window.SHOPSEY_CATALOG_READY !== true && products.length === 0 ? 'Loading pieces…' : `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
+    if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'piece' : 'pieces'} found`;
     const visibleCountNode = byId('shop-visible-count');
     const loadWrap = byId('shop-load-more-wrap');
     if (visibleCountNode) visibleCountNode.textContent = `Showing ${visible.length} of ${filtered.length} pieces`;
     if (loadWrap) loadWrap.hidden = filtered.length <= visible.length;
     const empty = byId('shop-empty');
-    if (empty) empty.hidden = filtered.length > 0 || window.SHOPSEY_CATALOG_READY !== true;
-    const browser = document.querySelector('.shop-category-browser');
-    if (browser) browser.hidden = Boolean(dealParam || dealsOnly || searchParam || categoryValue !== 'all');
+    if (empty) empty.hidden = filtered.length > 0;
+    renderCategoryChips();
+    const clearButton = byId('shop-clear-filters');
+    if (clearButton) clearButton.hidden = !(categoryValue !== 'all' || availValue !== 'all' || sortValue !== 'featured' || searchParam || dealParam || dealsOnly);
     updatePageHeading();
   }
   // shop.js is loaded at the end of shop.html, after the page markup. Initialise
@@ -256,14 +216,31 @@
     ['category-filter','availability-filter','sort-filter'].forEach(id => {
       byId(id)?.addEventListener('change', () => { visibleCount = PAGE_SIZE; syncFiltersToUrl(); renderShop(); });
     });
-    byId('clear-filters')?.addEventListener('click', () => {
+    byId('shop-category-chips')?.addEventListener('click', event => {
+      const chip = event.target.closest('[data-shop-category]');
+      if (!chip) return;
+      const category = byId('category-filter');
+      if (category) category.value = chip.dataset.shopCategory || 'all';
+      visibleCount = PAGE_SIZE; syncFiltersToUrl(); renderShop();
+    });
+    let searchTimer;
+    byId('shop-search-input')?.addEventListener('input', event => {
+      searchParam = event.target.value.trim();
+      visibleCount = PAGE_SIZE;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { syncFiltersToUrl(); renderShop(); }, 140);
+    });
+    const clearAllFilters = () => {
       if (byId('category-filter')) byId('category-filter').value = 'all';
       if (byId('availability-filter')) byId('availability-filter').value = 'all';
       if (byId('sort-filter')) byId('sort-filter').value = 'featured';
+      if (byId('shop-search-input')) byId('shop-search-input').value = '';
       searchParam = ''; dealParam = ''; dealsOnly = false; visibleCount = PAGE_SIZE;
       history.replaceState({}, '', window.location.pathname);
       renderDealJumps(); renderShop();
-    });
+    };
+    byId('shop-clear-filters')?.addEventListener('click', clearAllFilters);
+    byId('clear-filters')?.addEventListener('click', clearAllFilters);
     byId('shop-load-more')?.addEventListener('click', () => { visibleCount = Math.min(visibleCount + PAGE_SIZE, lastFilteredCount); renderShop(); });
     try { await window.SHOPSEY_FIREBASE_READY; } catch {}
     populateCategoryChoices();
