@@ -7,24 +7,11 @@
   let dealsOnly = false;
   let visibleCount = PAGE_SIZE;
   let lastFilteredCount = 0;
-  // Do not show the empty state while the remote catalogue is still loading.
-  let catalogReady = false;
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
   function getCatalog() { return window.SHOPSEY?.getProducts() || []; }
-  function renderCategoryChips() {
-    const container = byId('shop-category-chips');
-    if (!container) return;
-    const current = byId('category-filter')?.value || 'all';
-    const names = ['all', ...categories.filter(name => !name.toLowerCase().startsWith('wholesale'))];
-    container.innerHTML = names.map(name => {
-      const active = name.toLowerCase() === current.toLowerCase();
-      const label = name === 'all' ? 'All pieces' : name;
-      return `<button type="button" class="shop-category-chip${active ? ' is-active' : ''}" data-shop-category="${escapeHtml(name)}" aria-pressed="${active ? 'true' : 'false'}">${escapeHtml(label)}</button>`;
-    }).join('');
-  }
   function populateCategoryChoices() {
     const category = byId('category-filter');
     if (category) {
@@ -33,7 +20,6 @@
       category.innerHTML = `<option value="all">All categories</option>${allowed.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}`;
       category.value = allowed.includes(current) ? current : 'all';
     }
-    renderCategoryChips();
   }
   function renderDealJumps() {
     const nav = byId('shop-deal-jumps');
@@ -198,9 +184,12 @@
     const loadWrap = byId('shop-load-more-wrap');
     if (visibleCountNode) visibleCountNode.textContent = `Showing ${visible.length} of ${filtered.length} pieces`;
     if (loadWrap) loadWrap.hidden = filtered.length <= visible.length;
+    const catalogReady = window.SHOPSEY_CATALOG_READY === true;
+    const loading = byId('shop-loading');
     const empty = byId('shop-empty');
-    if (empty) empty.hidden = !catalogReady || filtered.length > 0;
-    renderCategoryChips();
+    const isLoadingWithoutProducts = !catalogReady && products.length === 0;
+    if (loading) loading.hidden = !isLoadingWithoutProducts;
+    if (empty) empty.hidden = isLoadingWithoutProducts || filtered.length > 0;
     const clearButton = byId('shop-clear-filters');
     if (clearButton) clearButton.hidden = !(categoryValue !== 'all' || availValue !== 'all' || sortValue !== 'featured' || searchParam || dealParam || dealsOnly);
     updatePageHeading();
@@ -215,13 +204,6 @@
     renderShop();
     ['category-filter','availability-filter','sort-filter'].forEach(id => {
       byId(id)?.addEventListener('change', () => { visibleCount = PAGE_SIZE; syncFiltersToUrl(); renderShop(); });
-    });
-    byId('shop-category-chips')?.addEventListener('click', event => {
-      const chip = event.target.closest('[data-shop-category]');
-      if (!chip) return;
-      const category = byId('category-filter');
-      if (category) category.value = chip.dataset.shopCategory || 'all';
-      visibleCount = PAGE_SIZE; syncFiltersToUrl(); renderShop();
     });
     let searchTimer;
     byId('shop-search-input')?.addEventListener('input', event => {
@@ -242,20 +224,12 @@
     byId('shop-clear-filters')?.addEventListener('click', clearAllFilters);
     byId('clear-filters')?.addEventListener('click', clearAllFilters);
     byId('shop-load-more')?.addEventListener('click', () => { visibleCount = Math.min(visibleCount + PAGE_SIZE, lastFilteredCount); renderShop(); });
-    window.addEventListener('shopsey-catalog-ready', () => {
-      catalogReady = true;
-      populateCategoryChoices();
-      renderShop();
-    });
-    window.addEventListener('shopsey-customer-data', () => {
-      populateCategoryChoices();
-      renderShop();
-    });
     try { await window.SHOPSEY_FIREBASE_READY; } catch {}
-    catalogReady = true;
     populateCategoryChoices();
     initialiseFiltersFromUrl();
     renderShop();
+    window.addEventListener('shopsey-catalog-ready', () => { populateCategoryChoices(); renderShop(); });
+    window.addEventListener('shopsey-customer-data', () => { populateCategoryChoices(); renderShop(); });
   };
   initialiseShop();
 })();

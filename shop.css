@@ -422,25 +422,25 @@
   .shop-filter-results { gap: 5px !important; }
 }
 
-
-/* Compact category dropdown, aligned with availability and sort controls. */
-.shop-filter-suite .shop-category-filter-row{display:none}
-.shop-filter-suite .shop-filter-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:0}
-.shop-filter-suite .shop-filter-bottom .toolbar-controls{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-.shop-filter-suite .shop-filter-bottom .filter-select{min-width:0;gap:7px}
-.shop-filter-suite .shop-filter-bottom .filter-select>i{display:none}
-.shop-filter-suite .shop-filter-bottom .filter-select select{min-width:105px}
-.shop-filter-suite .shop-filter-bottom .category-filter-select select{min-width:145px}
+/* Compact category dropdown: keep the control visible without taking over the mobile layout. */
+.shop-category-filter-row{
+  display:flex;
+  align-items:flex-end;
+  justify-content:flex-start;
+  padding:12px 0 10px;
+  border-bottom:1px solid #eee5df;
+}
+.shop-category-select{
+  width:min(100%, 270px);
+  margin:0;
+}
+.shop-category-select select{
+  width:100%;
+}
 @media(max-width:760px){
- .shop-filter-suite{padding:11px 12px;margin-bottom:15px}
- .shop-filter-suite .shop-filter-bottom{align-items:center;gap:9px}
- .shop-filter-suite .shop-filter-bottom .toolbar-controls{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:6px;width:100%}
- .shop-filter-suite .shop-filter-bottom .filter-select{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;min-height:54px;padding:6px 7px}
- .shop-filter-suite .shop-filter-bottom .filter-select>span{font-size:7px;letter-spacing:.07em}
- .shop-filter-suite .shop-filter-bottom .filter-select select,.shop-filter-suite .shop-filter-bottom .category-filter-select select{width:100%;min-width:0;max-width:none;padding:3px 14px 3px 0;font-size:10px}
+  .shop-category-filter-row{padding:9px 0 8px}
+  .shop-category-select{width:100%;max-width:none}
 }
-@media(max-width:380px){
- .shop-filter-suite .shop-filter-bottom .toolbar-controls{grid-template-columns:1fr 1fr 1fr;gap:4px}
- .shop-filter-suite .shop-filter-bottom .filter-select{padding-inline:5px}
- .shop-filter-suite .shop-filter-bottom .filter-select select,.shop-filter-suite .shop-filter-bottom .category-filter-select select{font-size:9px}
-}
+.shop-loading-state{padding:42px 18px;text-align:center}
+.shop-loading-state h2{font-size:22px}
+.shop-loading-state p{font-size:13px;color:#8b7d76}
