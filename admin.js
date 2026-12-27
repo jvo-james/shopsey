@@ -15,6 +15,7 @@ const productVariantUploadStates = new Map();
 const productVariantUploadQueues = new Map();
 const uploadingVariants = new Set();
 let storeVideoEditing = null, storeVideoDraftAsset = null, storeVideoOriginalAsset = null, storeVideoUploadFile = null, storeVideoUploading = false, activeStoreVideoXhr = null, cancelStoreVideoUploadRequested = false, storeVideoUploadState = null, storeVideoPreviewObjectUrl = '';
+let bulkStoreVideoFiles = [], bulkStoreVideoAssets = [], bulkStoreVideoUploading = false, bulkStoreVideoIndex = 0;
 let productVideoUploadState = null, productVideoUploading = false, productVideoUploadQueue = null, activeProductVideoXhr = null, cancelProductVideoUploadRequested = false;
 const sizeOptions = [...new Set(['One size','XXS','XS','S','M','L','XL','XXL','XXXL','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46', ...(window.SHOPSEY_FREE_SIZES || [])])];
 const orderStatuses = ['Order received','Preparing','Ready','Ready for dispatch','Dispatched','Shipped from China','In transit to Ghana','Arrived in Ghana','Customs clearance','At local station','Out for delivery','Delivered','On hold','Cancelled'];
@@ -34,7 +35,7 @@ const siteImageGroups = [
     ['homeDeliveryBackground','Delivery section','The background image used in the delivery feature.']
   ]},
   { title:'Homepage category cards', description:'Photos used on the quick category links.', assets:[
-    ['categorySetsBackground','Two-Piece category',''],['categoryDressesBackground','Dresses category',''],['categoryTopsBackground','Body Shapers category',''],['categoryAccessoriesBackground','Bags category',''],['categoryFootwearBackground','Footwear category','']
+    ['categorySetsBackground','Two-Piece category',''],['categoryDressesBackground','Dresses category',''],['categoryTopsBackground','Body Shapers category',''],['categoryAccessoriesBackground','Bags category',''],['categoryKitchenBackground','Kitchen Finds category','']
   ]},
   { title:'Shop departments', description:'The large image cards above the product catalogue.', assets:[
     ['departmentClothing','Clothing department',''],['departmentShoes','Shoes & accessories department',''],['departmentHome','Home & lifestyle department',''],['departmentWholesale','Wholesale collection','']
@@ -415,6 +416,67 @@ function chooseStoreVideoFile(file) {
   renderStoreVideoUploadPreview();
   runStoreVideoUpload();
 }
+function openBulkStoreVideoPicker() {
+  if (storeVideoUploading || bulkStoreVideoUploading) return toast('Wait for the current upload to finish first.');
+  bulkStoreVideoFiles = []; bulkStoreVideoAssets = [];
+  $('store-video-bulk-files').value = '';
+  $('store-video-bulk-list').innerHTML = '<p>Select the videos you want to add to your storefront.</p>';
+  $('store-video-bulk-progress').innerHTML = '';
+  $('start-store-video-bulk').hidden = false; $('continue-store-video-bulk').hidden = true;
+  $('store-video-bulk-backdrop').classList.add('active'); $('store-video-bulk-backdrop').setAttribute('aria-hidden','false');
+}
+function closeBulkStoreVideoPicker() {
+  if (bulkStoreVideoUploading) return toast('Please wait for the batch upload to finish.');
+  $('store-video-bulk-backdrop').classList.remove('active'); $('store-video-bulk-backdrop').setAttribute('aria-hidden','true');
+}
+function selectBulkStoreVideoFiles(files) {
+  const allowed = new Set(['video/mp4','video/webm','video/quicktime','video/x-m4v']);
+  const selected = [...files];
+  const invalid = selected.filter(file => !allowed.has(file.type) || file.size <= 0 || file.size > 100 * 1024 * 1024);
+  if (invalid.length) toast(`${invalid.length} file(s) were skipped. Use MP4, WebM or MOV up to 100 MB each.`);
+  bulkStoreVideoFiles = selected.filter(file => allowed.has(file.type) && file.size > 0 && file.size <= 100 * 1024 * 1024);
+  $('store-video-bulk-list').innerHTML = bulkStoreVideoFiles.length
+    ? `<div class="store-video-bulk-count">${bulkStoreVideoFiles.length} video(s) selected</div>` + bulkStoreVideoFiles.map((file,i)=>`<div class="store-video-bulk-file"><i class="fa-solid fa-film"></i><span>${safe(file.name)}</span><small>${(file.size/1048576).toFixed(1)} MB</small></div>`).join('')
+    : '<p>No valid videos selected. Choose MP4, WebM or MOV files up to 100 MB each.</p>';
+  $('start-store-video-bulk').disabled = !bulkStoreVideoFiles.length;
+}
+async function uploadBulkStoreVideos() {
+  if (!bulkStoreVideoFiles.length || bulkStoreVideoUploading) return;
+  bulkStoreVideoUploading = true; $('start-store-video-bulk').disabled = true; $('store-video-bulk-files').disabled = true;
+  const total = bulkStoreVideoFiles.length; const progress = $('store-video-bulk-progress');
+  try {
+    for (let i=bulkStoreVideoAssets.length;i<total;i++) {
+      const file = bulkStoreVideoFiles[i];
+      progress.innerHTML = `<div class="store-video-bulk-progress-label">Uploading ${i+1} of ${total}: ${safe(file.name)}</div><div class="admin-upload-progress-track"><span id="store-video-bulk-progress-bar" style="width:0%"></span></div>`;
+      const config = await api('r2-upload-url', { fileName:file.name, contentType:file.type, size:file.size, mediaKind:'store-video' });
+      await uploadToR2WithProgress(config.uploadUrl,file,percent=>{ const bar=$('store-video-bulk-progress-bar'); if(bar) bar.style.width=`${percent}%`; },()=>{});
+      bulkStoreVideoAssets.push({url:config.publicUrl,key:config.key,name:file.name});
+    }
+    progress.innerHTML = `<p class="store-video-bulk-success"><i class="fa-solid fa-circle-check"></i> All ${total} videos uploaded successfully.</p>`;
+    $('start-store-video-bulk').hidden = true; $('continue-store-video-bulk').hidden = false;
+    $('store-video-bulk-list').innerHTML = `<div class="store-video-bulk-count">${bulkStoreVideoAssets.length} videos ready for details</div>` + bulkStoreVideoAssets.map(asset=>`<div class="store-video-bulk-file is-ready"><i class="fa-solid fa-circle-check"></i><span>${safe(asset.name)}</span><small>Uploaded</small></div>`).join('');
+  } catch(error) {
+    progress.innerHTML = `<p class="store-video-bulk-error">Upload stopped: ${safe(error.message || 'Please try again.')}. ${bulkStoreVideoAssets.length} video(s) uploaded successfully; select and upload the remaining files separately.</p>`;
+    toast(error.message || 'Batch upload failed.');
+  } finally { bulkStoreVideoUploading=false; $('store-video-bulk-files').disabled=false; $('start-store-video-bulk').disabled=!bulkStoreVideoFiles.length; }
+}
+function beginBulkStoreVideoDetails() {
+  if (!bulkStoreVideoAssets.length) return;
+  closeBulkStoreVideoPicker(); bulkStoreVideoIndex=0; openNextBulkStoreVideoDetails();
+}
+function openNextBulkStoreVideoDetails() {
+  const asset=bulkStoreVideoAssets[bulkStoreVideoIndex];
+  if (!asset) { bulkStoreVideoAssets=[]; bulkStoreVideoFiles=[]; toast('All uploaded videos have been added to your library.'); return; }
+  openStoreVideoEditor();
+  storeVideoDraftAsset={...asset}; storeVideoOriginalAsset=null;
+  const title=asset.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  $('store-video-form').elements.namedItem('title').value=title;
+  $('store-video-modal-title').textContent=`Video details · ${bulkStoreVideoIndex+1} of ${bulkStoreVideoAssets.length}`;
+  $('save-store-video').innerHTML='<i class="fa-solid fa-check"></i> Save & next video';
+  storeVideoUploadState={label:'Video uploaded successfully',percent:100,done:true,detail:asset.name};
+  renderStoreVideoUploadStatus(); renderStoreVideoUploadPreview();
+}
+
 async function saveStoreVideo(event) {
   event.preventDefault();
   if (storeVideoUploading) return toast('Please wait for the video upload to finish.');
@@ -447,10 +509,17 @@ async function saveStoreVideo(event) {
     storeVideos = Array.isArray(latest.videos) ? latest.videos : [];
     storeVideos.sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0) || (b.createdAt?.toMillis?.()||new Date(b.createdAt||0).getTime())-(a.createdAt?.toMillis?.()||new Date(a.createdAt||0).getTime()));
     renderStoreVideos();
-    await closeStoreVideoEditor();
-    toast(record.active ? 'Video saved and published.' : 'Video saved as a draft.');
+    if (bulkStoreVideoAssets.length) {
+      bulkStoreVideoIndex++;
+      await closeStoreVideoEditor();
+      if (bulkStoreVideoIndex < bulkStoreVideoAssets.length) openNextBulkStoreVideoDetails();
+      else { bulkStoreVideoAssets=[]; bulkStoreVideoFiles=[]; toast('All uploaded videos have been added to your library.'); }
+    } else {
+      await closeStoreVideoEditor();
+      toast(record.active ? 'Video saved and published.' : 'Video saved as a draft.');
+    }
   } catch (error) { toast(error.message || 'The video could not be saved.'); }
-  finally { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-check"></i> Save video'; }
+  finally { button.disabled = false; button.innerHTML = bulkStoreVideoAssets.length ? '<i class="fa-solid fa-check"></i> Save & next video' : '<i class="fa-solid fa-check"></i> Save video'; }
 }
 async function toggleStoreVideo(id) {
   const video = storeVideos.find(item => item.id === id); if (!video) return;
@@ -468,6 +537,13 @@ async function deleteStoreVideo(id) {
 }
 function bindStoreVideoStudio() {
   $('add-store-video')?.addEventListener('click', () => openStoreVideoEditor());
+  $('bulk-add-store-videos')?.addEventListener('click', openBulkStoreVideoPicker);
+  $('close-store-video-bulk')?.addEventListener('click', closeBulkStoreVideoPicker);
+  $('cancel-store-video-bulk')?.addEventListener('click', closeBulkStoreVideoPicker);
+  $('store-video-bulk-files')?.addEventListener('change', event => selectBulkStoreVideoFiles(event.target.files || []));
+  $('start-store-video-bulk')?.addEventListener('click', uploadBulkStoreVideos);
+  $('continue-store-video-bulk')?.addEventListener('click', beginBulkStoreVideoDetails);
+  $('store-video-bulk-backdrop')?.addEventListener('click', event => { if(event.target.id==='store-video-bulk-backdrop') closeBulkStoreVideoPicker(); });
   $('store-videos-grid')?.addEventListener('click', event => {
     if (event.target.closest('[data-open-video-editor]')) return openStoreVideoEditor();
     const edit = event.target.closest('[data-edit-store-video]');
