@@ -4,6 +4,7 @@ window.SHOPSEY_IMAGES = {
   "brandFavicon": "images/shopsey-favicon.png",
   "welcomeModalPhoto": "images/welcomeModalPhoto.jpg",
   "homeHero": "images/homeHero.jpg",
+  "homeHeroDesktop": "images/homeHeroDesktop.jpg",
   "categoryDressesBackground": "images/categoryDressesBackground.jpg",
   "categoryTopsBackground": "images/categoryTopsBackground.jpg",
   "categorySetsBackground": "images/categorySetsBackground.jpg",
@@ -45,7 +46,8 @@ window.SHOPSEY_IMAGES = {
     categoryKitchenBackground: '--shopsey-category-kitchen',
     contactHero: '--shopsey-contact-image',
     shippingHero: '--shopsey-shipping-image',
-    homeDeliveryBackground: '--shopsey-home-delivery-image'
+    homeDeliveryBackground: '--shopsey-home-delivery-image',
+    homeHeroDesktop: '--shopsey-home-hero-desktop'
   };
 
   function validImageSource(value) {
