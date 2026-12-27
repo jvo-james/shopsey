@@ -4,17 +4,16 @@ window.SHOPSEY_IMAGES = {
   "brandFavicon": "images/shopsey-favicon.png",
   "welcomeModalPhoto": "images/welcomeModalPhoto.jpg",
   "homeHero": "images/homeHero.jpg",
-  "homeHeroDesktop": "images/homeHeroDesktop.jpg",
-  "categoryDressesBackground": "images/categoryDressesBackground.jpg",
-  "categoryTopsBackground": "images/categoryTopsBackground.jpg",
-  "categorySetsBackground": "images/categorySetsBackground.jpg",
-  "categoryAccessoriesBackground": "images/categoryAccessoriesBackground.jpg",
+  "categoryDressesBackground": "images/find-dresses.jpeg",
+  "categoryTopsBackground": "images/find-shapewear.jpeg",
+  "categorySetsBackground": "images/find-two-piece.jpeg",
+  "categoryAccessoriesBackground": "images/find-bags.jpeg",
   "homeDeliveryBackground": "images/homeDeliveryBackground.jpg",
   "homeEditorial": "images/homeEditorial.jpg",
   "contactHero": "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=85",
   "shippingHero": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=86",
   "homeBag": "images/bags-01-front.webp",
-  "categoryKitchenBackground": "images/categoryKitchenBackground.jpg",
+  "categoryFootwearBackground": "images/find-footwear.jpeg",
   "navDeals": "images/navDeals.jpg",
   "navClothing": "images/navClothing.jpg",
   "navAccessories": "images/navAccessories.jpg",
@@ -43,11 +42,10 @@ window.SHOPSEY_IMAGES = {
     categoryDressesBackground: '--shopsey-category-dresses',
     categorySetsBackground: '--shopsey-category-sets',
     categoryAccessoriesBackground: '--shopsey-category-accessories',
-    categoryKitchenBackground: '--shopsey-category-kitchen',
+    categoryFootwearBackground: '--shopsey-category-footwear',
     contactHero: '--shopsey-contact-image',
     shippingHero: '--shopsey-shipping-image',
-    homeDeliveryBackground: '--shopsey-home-delivery-image',
-    homeHeroDesktop: '--shopsey-home-hero-desktop'
+    homeDeliveryBackground: '--shopsey-home-delivery-image'
   };
 
   function validImageSource(value) {

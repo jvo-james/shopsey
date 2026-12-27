@@ -34,7 +34,7 @@ const siteImageGroups = [
     ['homeDeliveryBackground','Delivery section','The background image used in the delivery feature.']
   ]},
   { title:'Homepage category cards', description:'Photos used on the quick category links.', assets:[
-    ['categorySetsBackground','Two-Piece category',''],['categoryDressesBackground','Dresses category',''],['categoryTopsBackground','Body Shapers category',''],['categoryAccessoriesBackground','Bags category',''],['categoryKitchenBackground','Kitchen Finds category','']
+    ['categorySetsBackground','Two-Piece category',''],['categoryDressesBackground','Dresses category',''],['categoryTopsBackground','Body Shapers category',''],['categoryAccessoriesBackground','Bags category',''],['categoryFootwearBackground','Footwear category','']
   ]},
   { title:'Shop departments', description:'The large image cards above the product catalogue.', assets:[
     ['departmentClothing','Clothing department',''],['departmentShoes','Shoes & accessories department',''],['departmentHome','Home & lifestyle department',''],['departmentWholesale','Wholesale collection','']
