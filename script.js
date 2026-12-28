@@ -15,7 +15,23 @@
     return baseProducts().map(product => ({ ...product, ...(overrides[product.id] || {}) }));
   };
   const getProduct = id => getProducts().find(product => product.id === id);
-  const getCart = () => readStore(CART_KEY, []).filter(line => getProducts().some(product => product.id === line.id));
+  const retailMinimum = product => Math.max(1, Math.floor(Number(product?.retailMOQ || 1)));
+  const retailStep = product => product?.retailSetOnly ? retailMinimum(product) : 1;
+  const normaliseRetailQuantity = (product, value) => {
+    const minimum = retailMinimum(product), step = retailStep(product);
+    const quantity = Math.max(minimum, Math.floor(Number(value) || minimum));
+    return product?.retailSetOnly ? Math.max(minimum, Math.ceil(quantity / step) * step) : quantity;
+  };
+  const getCart = () => {
+    const products = getProducts();
+    const cart = readStore(CART_KEY, []).filter(line => products.some(product => product.id === line.id)).map(line => {
+      const product = products.find(item => item.id === line.id);
+      return { ...line, quantity: normaliseRetailQuantity(product, line.quantity) };
+    });
+    const stored = readStore(CART_KEY, []);
+    if (JSON.stringify(cart) !== JSON.stringify(stored)) writeStore(CART_KEY, cart);
+    return cart;
+  };
   const saveCart = cart => { writeStore(CART_KEY, cart); updateCartUI(); window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: cart })); };
   const getWishlist = () => readStore(WISHLIST_KEY, []);
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -188,7 +204,7 @@
     const productHref = `product.html?id=${encodeURIComponent(product.id)}${firstVariant?.name ? `&option=${encodeURIComponent(firstVariant.name)}` : ''}`;
     return `<article class="product-card" data-product-id="${safe(product.id)}" data-availability="${safe(product.availability || 'ready')}">
       <a class="product-card-image" href="${productHref}"><img loading="lazy" src="${safe(image)}" alt="${safe(product.name)}" onerror="this.onerror=null;this.src=window.SHOPSEY_IMAGES?.fallbackFashion||''"><span class="product-image-availability ${availabilityClass}">${availability}</span>${deal ? `<span class="product-card-deal"><i class="fa-solid fa-tag"></i>${safe(deal.label)}</span>` : ''}</a>
-      <div class="product-card-info"><h3 class="product-card-name"><a href="${productHref}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}</p>${optionMarkup}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
+      <div class="product-card-info"><h3 class="product-card-name"><a href="${productHref}">${safe(product.name)}</a></h3><div class="product-card-price ${product.oldPrice ? 'is-sale' : ''}">${product.oldPrice ? `<s>${money(product.oldPrice)}</s>` : ''}<span class="product-card-current-price">${money(product.price)}</span></div><p class="product-card-meta">${safe(product.category)}</p>${optionMarkup}<div class="product-card-bottom"><div class="product-card-actions"><button class="wishlist-button" data-wishlist="${safe(product.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist"><i class="${saved ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button><button class="quick-add" data-quick-add="${safe(product.id)}" data-size="${safe(firstSize)}" data-colour="${safe(firstColour)}" data-quantity="${retailMinimum(product)}" ${quickAddUnavailable ? 'disabled aria-disabled="true"' : ''}>${quickAddUnavailable ? 'Sold out' : 'Add to cart'}</button></div></div></div>
     </article>`;
   }
 
@@ -357,7 +373,8 @@
         const legacyMulti = variant && (variant.isColorSet || variant.colorSetId || variant.breakdown || (Array.isArray(variant.setColors) && variant.setColors.length));
         const optionLabel = variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '';
         const optionImage = variant?.images?.[0]?.url || variant?.images?.[0] || product.images?.[0] || '';
-        return `<div class="cart-line"><img src="${safe(optionImage)}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${optionLabel ? ` · ${safe(optionLabel)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity">−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
+        const minimum = retailMinimum(product), step = retailStep(product);
+        return `<div class="cart-line"><img src="${safe(optionImage)}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${optionLabel ? ` · ${safe(optionLabel)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}${product.retailSetOnly ? ` · Sold in sets of ${step}` : ''}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity" ${line.quantity <= minimum ? 'disabled' : ''}>−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
       }).join('');
       container.innerHTML = `${progress}${lines}`;
     }
@@ -370,9 +387,10 @@
 
   function updateCartUI() { renderCartDrawer(); updateBagCount(); }
 
-  function addToCart(id, size, colour, quantity = 1) {
+  function addToCart(id, size, colour, quantity) {
     const product = getProduct(id);
     if (!product) return;
+    quantity = normaliseRetailQuantity(product, quantity ?? retailMinimum(product));
     if (product.availability === 'ready') {
       if (product.outOfStock === true) {
         showModal(`<p class="eyebrow">SHOP SEY</p><h2>This piece has sold out.</h2><p>It isn't available to order right now. You can save it to your wishlist or ask us about a restock.</p><a class="button button-dark" href="https://wa.me/233249001690?text=${encodeURIComponent(`Hello SHOP SEY, will ${product.name} be restocked?`)}" target="_blank" rel="noreferrer">Ask about a restock</a>`);
@@ -706,15 +724,21 @@
         return;
       }
       const addButton = event.target.closest('[data-quick-add]');
-      if (addButton) addToCart(addButton.dataset.quickAdd, addButton.dataset.size, addButton.dataset.colour);
+      if (addButton) addToCart(addButton.dataset.quickAdd, addButton.dataset.size, addButton.dataset.colour, Number(addButton.dataset.quantity || 1));
       const wishButton = event.target.closest('[data-wishlist]');
       if (wishButton) toggleWishlist(wishButton.dataset.wishlist);
       const qtyButton = event.target.closest('[data-cart-qty]');
       if (qtyButton) {
         const cart = getCart();
         const line = cart.find(item => item.id === qtyButton.dataset.cartQty);
-        if (line) line.quantity += Number(qtyButton.dataset.change);
-        saveCart(cart.filter(item => item.quantity > 0));
+        if (line) {
+          const product = getProduct(line.id);
+          const minimum = retailMinimum(product), step = retailStep(product);
+          line.quantity = Number(qtyButton.dataset.change) > 0
+            ? normaliseRetailQuantity(product, Number(line.quantity || minimum) + step)
+            : Math.max(minimum, Number(line.quantity || minimum) - step);
+        }
+        saveCart(cart);
       }
       const removeButton = event.target.closest('[data-remove-line]');
       if (removeButton) saveCart(getCart().filter(item => item.id !== removeButton.dataset.removeLine));

@@ -298,7 +298,7 @@
     renderGallery(); renderOptionControls(); updateBuyControls();
     $('product-stock-text').textContent = `${stockText()}. ${currentProduct.delivery || ''}`;
     $('quantity-down').addEventListener('click', () => { const step = currentProduct.retailSetOnly ? Math.max(1, Number(currentProduct.retailMOQ || 1)) : 1; quantity = Math.max(Math.max(1, Number(currentProduct.retailMOQ || 1)), quantity - step); updateBuyControls(); });
-    $('quantity-up').addEventListener('click', () => { const step = currentProduct.retailSetOnly ? Math.max(1, Number(currentProduct.retailMOQ || 1)) : 1; quantity = Math.min(5000, quantity + step, Number.isFinite(availableStock()) ? Math.max(1, availableStock()) : 5000); updateBuyControls(); });
+    $('quantity-up').addEventListener('click', () => { const minimum = Math.max(1, Number(currentProduct.retailMOQ || 1)); const step = currentProduct.retailSetOnly ? minimum : 1; const stockLimit = Number.isFinite(availableStock()) ? Math.floor(availableStock()) : 5000; const maxAllowed = currentProduct.retailSetOnly ? Math.floor(stockLimit / step) * step : stockLimit; quantity = Math.min(5000, quantity + step, maxAllowed); updateBuyControls(); });
     $('product-add').addEventListener('click', () => {
       if (currentProduct.availability === 'ready' && availableStock() <= 0) return;
       window.SHOPSEY.addToCart(currentProduct.id, selectedSize, selectedColour, quantity);
