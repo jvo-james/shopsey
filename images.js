@@ -9,7 +9,7 @@ window.SHOPSEY_IMAGES = {
   "categorySetsBackground": "images/find-two-piece.jpeg",
   "categoryAccessoriesBackground": "images/find-bags.jpeg",
   "homeDeliveryBackground": "images/homeDeliveryBackground.jpeg",
-  "homeEditorial": "images/homeEditorial.jpg",
+  "homeEditorial": "images/find-dresses.jpeg",
   "contactHero": "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=85",
   "shippingHero": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=86",
   "homeBag": "images/homeBag.jpeg",
