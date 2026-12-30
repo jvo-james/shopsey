@@ -2269,3 +2269,32 @@ body{font-size:16px}
     background-repeat: no-repeat;
   }
 }
+
+
+/* SHOP SEY homepage hero: keep the message minimal and give its supporting line h2 semantics. */
+.home-hero .hero-copy {
+  width: min(560px, 54%);
+}
+.home-hero .hero-copy h1 {
+  margin: 0 0 16px;
+}
+.home-hero .hero-copy .hero-description {
+  display: block;
+  max-width: 440px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: clamp(15px, 1.35vw, 19px);
+  font-weight: 400;
+  line-height: 1.55;
+  color: rgba(255,255,255,.94);
+}
+@media (max-width: 760px) {
+  .home-hero .hero-copy {
+    width: calc(100% - 50px);
+  }
+  .home-hero .hero-copy .hero-description {
+    max-width: 330px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+}

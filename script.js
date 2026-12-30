@@ -23,12 +23,25 @@
     return product?.retailSetOnly ? Math.max(minimum, Math.ceil(quantity / step) * step) : quantity;
   };
   const getCart = () => {
+    const stored = readStore(CART_KEY, []);
     const products = getProducts();
-    const cart = readStore(CART_KEY, []).filter(line => products.some(product => product.id === line.id)).map(line => {
+
+    // The Firebase catalogue loads asynchronously on every page. Until it is ready,
+    // an empty SHOPSEY_PRODUCTS array means "still loading", not "all cart items
+    // are invalid". Keep the saved lines intact while navigating (e.g. Keep shopping).
+    if (window.SHOPSEY_CATALOG_READY !== true) {
+      return stored.map(line => {
+        const product = products.find(item => item.id === line.id);
+        return product
+          ? { ...line, quantity: normaliseRetailQuantity(product, line.quantity) }
+          : line;
+      });
+    }
+
+    const cart = stored.filter(line => products.some(product => product.id === line.id)).map(line => {
       const product = products.find(item => item.id === line.id);
       return { ...line, quantity: normaliseRetailQuantity(product, line.quantity) };
     });
-    const stored = readStore(CART_KEY, []);
     if (JSON.stringify(cart) !== JSON.stringify(stored)) writeStore(CART_KEY, cart);
     return cart;
   };
@@ -858,6 +871,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     setupHeader(); setupAccountHeader(); setupMegaMenus(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
+    window.addEventListener('shopsey-catalog-ready', updateCartUI);
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
   });
 
