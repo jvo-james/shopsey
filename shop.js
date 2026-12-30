@@ -189,7 +189,16 @@
     const empty = byId('shop-empty');
     const isLoadingWithoutProducts = !catalogReady && products.length === 0;
     if (loading) loading.hidden = !isLoadingWithoutProducts;
-    if (empty) empty.hidden = isLoadingWithoutProducts || filtered.length > 0;
+    if (empty) {
+      empty.hidden = isLoadingWithoutProducts || filtered.length > 0;
+      const heading = empty.querySelector('h2');
+      const message = empty.querySelector('p');
+      const catalogueFailed = catalogReady && products.length === 0 && /error|local/.test(String(window.SHOPSEY_CATALOG_SOURCE || ''));
+      if (heading) heading.textContent = catalogueFailed ? 'Our collection is temporarily unavailable' : 'No pieces found';
+      if (message) message.textContent = catalogueFailed
+        ? 'We are having trouble connecting to the collection right now. Please refresh in a little while.'
+        : 'Try another category or clear the filters.';
+    }
     const clearButton = byId('shop-clear-filters');
     if (clearButton) clearButton.hidden = !(categoryValue !== 'all' || availValue !== 'all' || sortValue !== 'featured' || searchParam || dealParam || dealsOnly);
     updatePageHeading();

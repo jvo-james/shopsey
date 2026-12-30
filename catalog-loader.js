@@ -87,17 +87,30 @@
       const config = await response.json();
       if (!config.firebase?.apiKey || !config.firebase?.projectId) throw new Error('Firebase has not been configured.');
 
-      const [appSdk, dbSdk, authSdk] = await Promise.all([
+      // Public catalogue loading must not depend on Firebase Authentication.
+      // Import App + Firestore as the critical path; auth is optional for browsing.
+      const [appSdk, dbSdk, authResult] = await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js')
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js').then(value => ({ value }), error => ({ error }))
       ]);
       const app = appSdk.getApps().find(item => item.name === '[DEFAULT]') || appSdk.initializeApp(config.firebase);
       const db = dbSdk.getFirestore(app);
-      const customerApp = appSdk.getApps().find(item => item.name === 'shopsey-customer-auth') || appSdk.initializeApp(config.firebase, 'shopsey-customer-auth');
-      const auth = authSdk.getAuth(app);
-      customerAuth = authSdk.getAuth(customerApp);
-      await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
+      let auth = null, customerApp = null, authSdk = null;
+      if (authResult.value) {
+        try {
+          authSdk = authResult.value;
+          customerApp = appSdk.getApps().find(item => item.name === 'shopsey-customer-auth') || appSdk.initializeApp(config.firebase, 'shopsey-customer-auth');
+          auth = authSdk.getAuth(app);
+          customerAuth = authSdk.getAuth(customerApp);
+          await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
+        } catch (authError) {
+          console.info('[SHOP SEY] Customer sign-in is temporarily unavailable; public browsing can continue:', authError.message);
+          customerAuth = null;
+        }
+      } else {
+        console.info('[SHOP SEY] Firebase Authentication SDK unavailable; public browsing can continue:', authResult.error?.message || 'unknown error');
+      }
       window.SHOPSEY_FIREBASE = { app, db, auth, customerApp, customerAuth, firestore: dbSdk, authSdk };
       // Public catalogue endpoints do not require customer authentication. Avoid delaying
       // the shop for auth restoration, and reuse a recent local catalogue without reading Firestore.
@@ -129,13 +142,8 @@
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: true, productCount: 0, access: 'wholesale', error: catalogueError.message };
         }
-        if (customerAuth.currentUser) {
-          window.SHOPSEY_PRODUCTS = [];
-          window.SHOPSEY_CATALOG_SOURCE = 'firebase-error';
-          window.SHOPSEY_CATALOG_ACCESS = 'retail';
-          window.SHOPSEY_REMOTE_CATALOG = true;
-          return { configured: true, productCount: 0, access: 'retail', error: catalogueError.message };
-        }
+        // A signed-in customer must still be allowed to browse from a previously
+        // saved public catalogue when Firestore/CDN is temporarily unavailable.
         if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
           window.SHOPSEY_PRODUCTS = cached.products;
           window.SHOPSEY_CATALOG_SOURCE = 'firebase-stale-cache';

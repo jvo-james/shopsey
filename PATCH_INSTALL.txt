@@ -1,27 +1,39 @@
-SHOP SEY - R2 SIGNED UPLOAD HEADER FIX
+SHOP SEY — EMERGENCY CATALOGUE RECOVERY PATCH
 
-Why this patch is needed:
-The Netlify R2 upload URL function signed the PutObject request with a
-Cache-Control value, while the browser PUT only sent Content-Type. The bucket
-CORS policy also allowed Content-Type only. Signed headers and browser headers
-must match, and CORS must allow every browser-sent header.
+This patch contains ONLY the files that changed:
+- catalog-loader.js
+- shop.js
+- netlify/functions/public-catalog.mjs
+- netlify/functions/public-product.mjs
+- netlify/functions/wholesale-catalog.mjs
 
-Files to replace:
-- admin.js
-- netlify/functions/r2-upload-url.mjs
+WHAT IT FIXES
+1. Public product browsing no longer fails just because the Firebase Authentication SDK
+   cannot initialise. Authentication is optional for reading the public catalogue.
+2. A signed-in customer can still see a previously cached catalogue if the live catalogue
+   endpoint temporarily fails. The old code incorrectly discarded this cache for signed-in
+   customers.
+3. Netlify's shared CDN cache keeps successful public catalogue responses for 5 minutes and
+   permits stale responses for up to 24 hours while refreshing. Product-detail responses use
+   the same cache policy. This reduces repeated Firestore reads across visitors.
+4. If no catalogue can be loaded, the shop now says the collection is temporarily unavailable
+   rather than misleading customers with “No pieces found”.
 
-Cloudflare change:
-1. Open Cloudflare Dashboard > R2 Object Storage > shopsey-products > Settings.
-2. Replace the bucket CORS policy with R2_CORS_POLICY.json.
-3. Save the policy. Keep any additional exact production/deploy-preview origins
-   that you actively use; do not add wildcards unnecessarily.
+INSTALL
+1. Unzip this patch.
+2. Copy the files into the matching locations in the SHOP SEY site repository, replacing the
+   existing files. Keep the netlify/functions folder structure exactly as shown.
+3. Commit/push the changes to the same Git repository connected to Netlify, or upload the
+   updated site through your existing deployment workflow.
+4. Wait for the Netlify deployment to finish, then open the shop in a private/incognito window.
+5. Check the Netlify deploy log and the function log for public-catalog if products still do
+   not appear.
 
-Then:
-1. Commit/push the two code files and deploy on Netlify.
-2. Test a small JPG upload from https://shopsey.co/admin.html.
-
-The function now returns the exact required upload headers to the browser so
-that the signed request and browser PUT remain in sync.
-
-No API keys, bucket credentials or new Netlify environment variables are
-included or required.
+IMPORTANT LIMITATIONS
+- This patch does not change or delete Firestore products, rules, orders, payments, or billing.
+- It cannot recreate a catalogue if Firestore is refusing the first request and Netlify has
+  never cached a successful catalogue response. In that case the function log / exact Firebase
+  quota error is needed to identify and resolve the underlying limit.
+- CDN caching means product edits may take up to 5 minutes to appear for all visitors; stale
+  cached data may be served for recovery during a temporary upstream failure.
+- This is a source patch; it is not deployed automatically. The site must be redeployed.
