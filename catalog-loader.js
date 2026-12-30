@@ -56,6 +56,18 @@
       video: raw.video || raw.videoUrl || ''
     };
   }
+  // Hydrate the last successful public catalogue synchronously, before public-config,
+  // Firebase SDK downloads, auth persistence, or any network request can delay rendering.
+  // This is a display cache only: the server remains authoritative and the refresh below
+  // still runs whenever the browser cache is older than CACHE_TTL.
+  const initialCachedCatalogue = readCache();
+  if (initialCachedCatalogue && Date.now() - initialCachedCatalogue.savedAt <= MAX_STALE) {
+    window.SHOPSEY_PRODUCTS = initialCachedCatalogue.products.map(product => normalizeProduct(product.id, product));
+    window.SHOPSEY_REMOTE_CATALOG = true;
+    window.SHOPSEY_CATALOG_SOURCE = CATALOG_MODE === 'wholesale' ? 'firebase-wholesale-cache' : 'firebase-cache';
+    window.SHOPSEY_CATALOG_ACCESS = CATALOG_MODE === 'wholesale' ? 'wholesale' : 'retail';
+  }
+
   window.SHOPSEY_NORMALIZE_PRODUCT = normalizeProduct;
   window.SHOPSEY_INVALIDATE_CATALOG_CACHE = () => {
     try { localStorage.removeItem(CACHE_KEY); } catch {}
@@ -87,30 +99,17 @@
       const config = await response.json();
       if (!config.firebase?.apiKey || !config.firebase?.projectId) throw new Error('Firebase has not been configured.');
 
-      // Public catalogue loading must not depend on Firebase Authentication.
-      // Import App + Firestore as the critical path; auth is optional for browsing.
-      const [appSdk, dbSdk, authResult] = await Promise.all([
+      const [appSdk, dbSdk, authSdk] = await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js').then(value => ({ value }), error => ({ error }))
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js')
       ]);
       const app = appSdk.getApps().find(item => item.name === '[DEFAULT]') || appSdk.initializeApp(config.firebase);
       const db = dbSdk.getFirestore(app);
-      let auth = null, customerApp = null, authSdk = null;
-      if (authResult.value) {
-        try {
-          authSdk = authResult.value;
-          customerApp = appSdk.getApps().find(item => item.name === 'shopsey-customer-auth') || appSdk.initializeApp(config.firebase, 'shopsey-customer-auth');
-          auth = authSdk.getAuth(app);
-          customerAuth = authSdk.getAuth(customerApp);
-          await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
-        } catch (authError) {
-          console.info('[SHOP SEY] Customer sign-in is temporarily unavailable; public browsing can continue:', authError.message);
-          customerAuth = null;
-        }
-      } else {
-        console.info('[SHOP SEY] Firebase Authentication SDK unavailable; public browsing can continue:', authResult.error?.message || 'unknown error');
-      }
+      const customerApp = appSdk.getApps().find(item => item.name === 'shopsey-customer-auth') || appSdk.initializeApp(config.firebase, 'shopsey-customer-auth');
+      const auth = authSdk.getAuth(app);
+      customerAuth = authSdk.getAuth(customerApp);
+      await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
       window.SHOPSEY_FIREBASE = { app, db, auth, customerApp, customerAuth, firestore: dbSdk, authSdk };
       // Public catalogue endpoints do not require customer authentication. Avoid delaying
       // the shop for auth restoration, and reuse a recent local catalogue without reading Firestore.
@@ -142,8 +141,8 @@
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: true, productCount: 0, access: 'wholesale', error: catalogueError.message };
         }
-        // A signed-in customer must still be allowed to browse from a previously
-        // saved public catalogue when Firestore/CDN is temporarily unavailable.
+        // Public catalogue data is identical for signed-in and signed-out shoppers.
+        // Never discard a valid public cache just because customer authentication exists.
         if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
           window.SHOPSEY_PRODUCTS = cached.products;
           window.SHOPSEY_CATALOG_SOURCE = 'firebase-stale-cache';
