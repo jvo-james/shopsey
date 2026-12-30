@@ -61,28 +61,6 @@
     try { localStorage.removeItem(CACHE_KEY); } catch {}
   };
 
-  async function waitForInitialCustomerAuth(authSdk, customerAuth) {
-    return new Promise(resolve => {
-      let settled = false;
-      const unsubscribe = authSdk.onAuthStateChanged(customerAuth, user => {
-        if (settled) return;
-        settled = true;
-        unsubscribe();
-        resolve(user || null);
-      }, () => {
-        if (settled) return;
-        settled = true;
-        unsubscribe();
-        resolve(null);
-      });
-      window.setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        unsubscribe();
-        resolve(customerAuth.currentUser || null);
-      }, 8000);
-    });
-  }
 
   let catalogueRequestVersion = 0;
   async function loadAuthorisedCatalogue({ allowStale = true } = {}) {
@@ -104,9 +82,26 @@
     return { configured: true, cached: false, productCount: products.length, access: result.access };
   }
 
+  const cachedAtStartup = readCache();
+  // Hydrate the storefront synchronously from the last successful public catalogue.
+  // The network refresh below still runs on every visit, but customers do not wait
+  // for Firebase SDK startup or a round-trip before seeing previously loaded items.
+  if (cachedAtStartup?.products?.length) {
+    window.SHOPSEY_PRODUCTS = cachedAtStartup.products;
+    window.SHOPSEY_CATALOG_SOURCE = 'browser-cache';
+    window.SHOPSEY_CATALOG_ACCESS = CATALOG_MODE;
+    window.SHOPSEY_REMOTE_CATALOG = true;
+  }
+
   const ready = (async () => {
-    const cached = readCache();
+    const cached = cachedAtStartup;
     let customerAuth = null;
+    // Start the public catalogue request immediately and let it run while the
+    // Firebase configuration and SDK modules initialise in parallel.
+    const cataloguePromise = loadAuthorisedCatalogue().then(
+      result => ({ result }),
+      error => ({ error })
+    );
     try {
       const response = await fetch('/.netlify/functions/public-config', { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('Public configuration is not available yet.');
@@ -125,11 +120,13 @@
       customerAuth = authSdk.getAuth(customerApp);
       await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
       window.SHOPSEY_FIREBASE = { app, db, auth, customerApp, customerAuth, firestore: dbSdk, authSdk };
-      // Wholesale browsing is public. Do not hold the catalogue while waiting for auth restore.
-      if (CATALOG_MODE !== 'wholesale') await waitForInitialCustomerAuth(authSdk, customerAuth);
-
+      // Both public catalogue endpoints are readable without customer authentication.
+      // Do not block collection rendering on auth-state restoration; account sync has
+      // its own auth lifecycle and can proceed independently.
       try {
-        const result = await loadAuthorisedCatalogue();
+        const catalogueOutcome = await cataloguePromise;
+        if (catalogueOutcome.error) throw catalogueOutcome.error;
+        const result = catalogueOutcome.result;
         if (result.superseded) return { configured: true, superseded: true };
         return result;
       } catch (catalogueError) {
@@ -148,19 +145,19 @@
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: true, productCount: 0, access: 'wholesale', error: catalogueError.message };
         }
-        if (customerAuth.currentUser) {
-          window.SHOPSEY_PRODUCTS = [];
-          window.SHOPSEY_CATALOG_SOURCE = 'firebase-error';
-          window.SHOPSEY_CATALOG_ACCESS = 'retail';
-          window.SHOPSEY_REMOTE_CATALOG = true;
-          return { configured: true, productCount: 0, access: 'retail', error: catalogueError.message };
-        }
         if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
           window.SHOPSEY_PRODUCTS = cached.products;
           window.SHOPSEY_CATALOG_SOURCE = 'firebase-stale-cache';
           window.SHOPSEY_CATALOG_ACCESS = 'retail';
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: false, cached: true, stale: true, productCount: cached.products.length, error: catalogueError.message };
+        }
+        if (customerAuth.currentUser) {
+          window.SHOPSEY_PRODUCTS = [];
+          window.SHOPSEY_CATALOG_SOURCE = 'firebase-error';
+          window.SHOPSEY_CATALOG_ACCESS = 'retail';
+          window.SHOPSEY_REMOTE_CATALOG = true;
+          return { configured: true, productCount: 0, access: 'retail', error: catalogueError.message };
         }
         window.SHOPSEY_CATALOG_SOURCE = 'local';
         window.SHOPSEY_CATALOG_ACCESS = 'retail';

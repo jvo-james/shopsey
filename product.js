@@ -398,42 +398,21 @@
       const refreshedFeedback = $('review-form-feedback'); if (refreshedFeedback) refreshedFeedback.textContent = 'Thank you. Your verified review is now live on this product.';
     } catch (error) { feedback.textContent = error.message; button.disabled = false; button.textContent = 'Submit review'; }
   }
-  function waitForResolvedCatalogue(timeoutMs = 20000) {
-    if (window.SHOPSEY_CATALOG_READY) return Promise.resolve(true);
-    const readyPromise = window.SHOPSEY_FIREBASE_READY;
-    if (readyPromise) return new Promise(resolve => {
-      let settled = false;
-      const finish = value => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(Boolean(value));
-      };
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      Promise.resolve(readyPromise).then(
-        () => finish(window.SHOPSEY_CATALOG_READY),
-        () => finish(false)
-      );
-    });
-    return new Promise(resolve => {
-      let settled = false;
-      const done = ok => {
-        if (settled) return;
-        settled = true;
-        window.removeEventListener('shopsey-catalog-ready', onReady);
-        clearTimeout(timer);
-        resolve(Boolean(ok));
-      };
-      const onReady = () => done(true);
-      const timer = setTimeout(() => done(false), timeoutMs);
-      window.addEventListener('shopsey-catalog-ready', onReady, { once: true });
-      if (window.SHOPSEY_CATALOG_READY) done(true);
-    });
-  }
   async function fetchExactProduct(id) {
-    // The server has already filtered the catalogue according to the signed-in customer's role.
-    // Do not bypass that access check with a direct browser Firestore read.
-    return window.SHOPSEY?.getProduct(id) || null;
+    // Product detail pages need one public document, not the entire collection.
+    // This endpoint applies the same active/retail visibility rules as public-catalog.
+    const response = await fetch(`/.netlify/functions/public-product?id=${encodeURIComponent(id)}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(result.error || 'This product could not be loaded.');
+    const raw = result.product;
+    if (!raw || raw.id !== id) return null;
+    return window.SHOPSEY_NORMALIZE_PRODUCT
+      ? window.SHOPSEY_NORMALIZE_PRODUCT(raw.id, raw)
+      : raw;
   }
   function registerResolvedProduct(product) {
     const rows = Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
@@ -447,15 +426,10 @@
     $('breadcrumb-product').textContent = '';
     const id = new URLSearchParams(location.search).get('id');
     if (!id) { showNotFound('Choose a product from the shop to view its details.'); return; }
-    const catalogueReady = await waitForResolvedCatalogue();
-    if (!catalogueReady) {
-      showNotFound('The product catalogue is taking longer than expected. Please refresh the page and try again.');
-      return;
-    }
-    if (!window.SHOPSEY) { showNotFound('The shop catalogue could not be loaded. Please refresh the page.'); return; }
+    if (!window.SHOPSEY) { showNotFound('The shop could not be loaded. Please refresh the page.'); return; }
     try {
-      // Fetch the exact Firestore document requested by the URL. This prevents a sample product
-      // or the first product in the catalogue from flashing while the live product is resolving.
+      // Fetch only the requested Firestore document. Product pages no longer wait
+      // for the full collection, Firebase auth restoration, or unrelated product records.
       const product = await fetchExactProduct(id);
       if (!product) { showNotFound('This product is not available. It may have been removed or is no longer listed.'); return; }
       registerResolvedProduct(product);

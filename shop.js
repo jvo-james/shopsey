@@ -224,7 +224,9 @@
     byId('shop-clear-filters')?.addEventListener('click', clearAllFilters);
     byId('clear-filters')?.addEventListener('click', clearAllFilters);
     byId('shop-load-more')?.addEventListener('click', () => { visibleCount = Math.min(visibleCount + PAGE_SIZE, lastFilteredCount); renderShop(); });
-    try { await window.SHOPSEY_FIREBASE_READY; } catch {}
+    // The public catalogue and Firebase account initialisation run independently.
+    // Do not hold collection event handlers or the first server-rendered catalogue
+    // refresh behind Firebase auth/SDK startup.
     populateCategoryChoices();
     initialiseFiltersFromUrl();
     renderShop();
