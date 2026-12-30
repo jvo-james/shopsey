@@ -1,4 +1,4 @@
-import { auth, db } from '../lib/firebase.mjs';
+import { db } from '../lib/firebase.mjs';
 import { isUnchangedDemoProduct } from '../lib/demo-catalogue.mjs';
 import { json, fail, methodNotAllowed } from '../lib/http.mjs';
 
@@ -15,9 +15,9 @@ export async function handler(event) {
       const { wholesaleEnabled, wholesalePrice, wholesaleMOQ, wholesaleStock, wholesaleReservedStock, wholesalePackType, wholesalePackDescription, ...retailProduct } = raw;
       return { id: doc.id, ...retailProduct };
     }).filter(Boolean);
-    return json(200, { products, access: 'retail' }, { 'cache-control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', 'Netlify-CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' });
+    return json(200, { products, access: 'retail' }, { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400', 'Netlify-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400' });
   } catch (error) {
-    const status = String(error.code || '').startsWith('auth/') ? 401 : error.statusCode || 400;
+    const status = String(error.code || '').startsWith('auth/') ? 401 : error.statusCode || 503;
     return fail(error, status);
   }
 }

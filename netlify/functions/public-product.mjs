@@ -33,7 +33,7 @@ export async function handler(event) {
       ...publicProduct
     } = raw;
 
-    return json(200, { product: { id: snapshot.id, ...publicProduct } });
+    return json(200, { product: { id: snapshot.id, ...publicProduct } }, { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400', 'Netlify-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400' });
   } catch (error) {
     return fail(error, error.statusCode || 500);
   }
