@@ -4,8 +4,8 @@
 (() => {
   const CATALOG_MODE = document.body?.dataset.catalogMode === 'wholesale' ? 'wholesale' : 'retail';
   const CATALOG_ENDPOINT = CATALOG_MODE === 'wholesale' ? '/.netlify/functions/wholesale-catalog' : '/.netlify/functions/public-catalog';
-  const CACHE_KEY = CATALOG_MODE === 'wholesale' ? 'shopsey_wholesale_catalog_cache_v1' : 'shopsey_catalog_cache_v7';
-  const CACHE_TTL = 15000;       // 15 seconds; admin saves also invalidate the public cache on this device
+  const CACHE_KEY = CATALOG_MODE === 'wholesale' ? 'shopsey_wholesale_catalog_cache_v2' : 'shopsey_catalog_cache_v8';
+  const CACHE_TTL = 300000;      // 5 minutes; reuse the saved catalogue across page visits
   const MAX_STALE = 21600000;    // 6 hours for temporary offline fallback
   const fallback = []; // No demo products are bundled with the storefront.
   window.SHOPSEY_CATALOG_SOURCE = 'loading';
@@ -65,11 +65,7 @@
   let catalogueRequestVersion = 0;
   async function loadAuthorisedCatalogue({ allowStale = true } = {}) {
     const requestVersion = ++catalogueRequestVersion;
-    const customerAuth = window.SHOPSEY_FIREBASE?.customerAuth;
-    const user = customerAuth?.currentUser || null;
-    const headers = { Accept: 'application/json' };
-    if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
-    const response = await fetch(CATALOG_ENDPOINT, { headers, cache: 'no-store' });
+    const response = await fetch(CATALOG_ENDPOINT, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'The product catalogue could not be loaded.');
     if (requestVersion !== catalogueRequestVersion) return { superseded: true };
@@ -82,26 +78,9 @@
     return { configured: true, cached: false, productCount: products.length, access: result.access };
   }
 
-  const cachedAtStartup = readCache();
-  // Hydrate the storefront synchronously from the last successful public catalogue.
-  // The network refresh below still runs on every visit, but customers do not wait
-  // for Firebase SDK startup or a round-trip before seeing previously loaded items.
-  if (cachedAtStartup?.products?.length) {
-    window.SHOPSEY_PRODUCTS = cachedAtStartup.products;
-    window.SHOPSEY_CATALOG_SOURCE = 'browser-cache';
-    window.SHOPSEY_CATALOG_ACCESS = CATALOG_MODE;
-    window.SHOPSEY_REMOTE_CATALOG = true;
-  }
-
   const ready = (async () => {
-    const cached = cachedAtStartup;
+    const cached = readCache();
     let customerAuth = null;
-    // Start the public catalogue request immediately and let it run while the
-    // Firebase configuration and SDK modules initialise in parallel.
-    const cataloguePromise = loadAuthorisedCatalogue().then(
-      result => ({ result }),
-      error => ({ error })
-    );
     try {
       const response = await fetch('/.netlify/functions/public-config', { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('Public configuration is not available yet.');
@@ -120,13 +99,18 @@
       customerAuth = authSdk.getAuth(customerApp);
       await authSdk.setPersistence(customerAuth, authSdk.browserLocalPersistence);
       window.SHOPSEY_FIREBASE = { app, db, auth, customerApp, customerAuth, firestore: dbSdk, authSdk };
-      // Both public catalogue endpoints are readable without customer authentication.
-      // Do not block collection rendering on auth-state restoration; account sync has
-      // its own auth lifecycle and can proceed independently.
+      // Public catalogue endpoints do not require customer authentication. Avoid delaying
+      // the shop for auth restoration, and reuse a recent local catalogue without reading Firestore.
+      if (cached && Date.now() - cached.savedAt <= CACHE_TTL) {
+        window.SHOPSEY_PRODUCTS = cached.products.map(product => normalizeProduct(product.id, product));
+        window.SHOPSEY_REMOTE_CATALOG = true;
+        window.SHOPSEY_CATALOG_SOURCE = CATALOG_MODE === 'wholesale' ? 'firebase-wholesale-cache' : 'firebase-cache';
+        window.SHOPSEY_CATALOG_ACCESS = CATALOG_MODE === 'wholesale' ? 'wholesale' : 'retail';
+        return { configured: true, cached: true, productCount: window.SHOPSEY_PRODUCTS.length, access: window.SHOPSEY_CATALOG_ACCESS };
+      }
+
       try {
-        const catalogueOutcome = await cataloguePromise;
-        if (catalogueOutcome.error) throw catalogueOutcome.error;
-        const result = catalogueOutcome.result;
+        const result = await loadAuthorisedCatalogue();
         if (result.superseded) return { configured: true, superseded: true };
         return result;
       } catch (catalogueError) {
@@ -145,19 +129,19 @@
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: true, productCount: 0, access: 'wholesale', error: catalogueError.message };
         }
-        if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
-          window.SHOPSEY_PRODUCTS = cached.products;
-          window.SHOPSEY_CATALOG_SOURCE = 'firebase-stale-cache';
-          window.SHOPSEY_CATALOG_ACCESS = 'retail';
-          window.SHOPSEY_REMOTE_CATALOG = true;
-          return { configured: false, cached: true, stale: true, productCount: cached.products.length, error: catalogueError.message };
-        }
         if (customerAuth.currentUser) {
           window.SHOPSEY_PRODUCTS = [];
           window.SHOPSEY_CATALOG_SOURCE = 'firebase-error';
           window.SHOPSEY_CATALOG_ACCESS = 'retail';
           window.SHOPSEY_REMOTE_CATALOG = true;
           return { configured: true, productCount: 0, access: 'retail', error: catalogueError.message };
+        }
+        if (cached && Date.now() - cached.savedAt <= MAX_STALE) {
+          window.SHOPSEY_PRODUCTS = cached.products;
+          window.SHOPSEY_CATALOG_SOURCE = 'firebase-stale-cache';
+          window.SHOPSEY_CATALOG_ACCESS = 'retail';
+          window.SHOPSEY_REMOTE_CATALOG = true;
+          return { configured: false, cached: true, stale: true, productCount: cached.products.length, error: catalogueError.message };
         }
         window.SHOPSEY_CATALOG_SOURCE = 'local';
         window.SHOPSEY_CATALOG_ACCESS = 'retail';
@@ -197,13 +181,7 @@
     }
   })();
 
-  window.addEventListener('shopsey-customer-data', () => {
-    if (!window.SHOPSEY_FIREBASE?.customerAuth) return;
-    loadAuthorisedCatalogue().then(result => {
-      if (result?.superseded) return;
-      window.dispatchEvent(new CustomEvent('shopsey-catalog-ready', { detail: result }));
-    }).catch(error => console.warn('[SHOP SEY] Catalogue access could not be refreshed:', error.message));
-  });
+
 
   window.SHOPSEY_FIREBASE_READY = ready;
   ready.finally(() => {
