@@ -7,9 +7,17 @@ import { adjustInventory, adjustWholesaleInventory } from './inventory.mjs';
 export async function paystackVerify(reference) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
   if (!secret) throw new Error('Paystack secret key is not configured on Netlify.');
-  const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  let response;
+  try {
+    response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }, signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('Paystack verification is taking longer than expected. The payment has not been marked failed; please refresh this page shortly.');
+    throw error;
+  } finally { clearTimeout(timer); }
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.status) throw new Error(result.message || 'Paystack could not verify this payment.');
   return result.data;
@@ -78,7 +86,7 @@ export async function releaseOrderReservations(reference, status = 'failed') {
     }
     tx.set(pendingRef, {
       status, stockReservationsReleased: true, discountReservationReleased: true,
-      reservationReleasedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+      reservationReleasedAt: FieldValue.serverTimestamp(), reservationExpiresAt: null, updatedAt: FieldValue.serverTimestamp()
     }, { merge: true });
     released = true;
   });
@@ -91,6 +99,7 @@ export async function finalizeSuccessfulPayment(reference, verified) {
   const orderRef = db.collection('orders').doc(reference);
   const transactionRef = db.collection('transactions').doc(reference);
   let finalOrder;
+  let createdNow = false;
   const lowStock = [];
   await db.runTransaction(async tx => {
     const [existing, pendingSnap] = await Promise.all([tx.get(orderRef), tx.get(pendingRef)]);
@@ -136,6 +145,7 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     const orderSequence = Number(counterSnap.data()?.lastNumber || 0) + 1;
     const orderNumber = `SEY-${String(orderSequence).padStart(7, '0')}`;
     const items = (pending.items || []).map(item => ({ ...item }));
+    createdNow = true;
     finalOrder = {
       ...pending,
       id: reference,
@@ -175,21 +185,31 @@ export async function finalizeSuccessfulPayment(reference, verified) {
     });
     tx.set(pendingRef, {
       status: 'paid', orderNumber, finalizedAt: FieldValue.serverTimestamp(),
-      stockReservationsReleased: true, discountReservationReleased: true
+      stockReservationsReleased: true, discountReservationReleased: true, reservationExpiresAt: null
     }, { merge: true });
   });
-  if (finalOrder?.paymentStatus === 'paid') {
+  if (createdNow && finalOrder?.paymentStatus === 'paid') {
     const customerEmail = finalOrder.customer?.email;
-    const notificationSettings = await db.collection('settings').doc('notifications').get().catch(() => null);
+    let settingsTimer;
+    const notificationSettings = await Promise.race([
+      db.collection('settings').doc('notifications').get().catch(() => null),
+      new Promise(resolve => { settingsTimer = setTimeout(() => resolve(null), 500); })
+    ]);
+    clearTimeout(settingsTimer);
     const notificationData = notificationSettings?.exists ? notificationSettings.data() : {};
     const adminEmail = notificationData?.adminEmail || process.env.SHOPSEY_ADMIN_EMAIL;
     const customerTemplate = customerOrderEmail(finalOrder);
     const adminTemplate = adminOrderEmail(finalOrder);
-    await Promise.allSettled([
+    const emailWork = Promise.allSettled([
       sendEmail({ to: customerEmail, ...customerTemplate, eventKey: `order-customer-${reference}` }),
       ...(notificationData?.newOrderAlerts === false ? [] : [sendEmail({ to: adminEmail, ...adminTemplate, eventKey: `order-admin-${reference}` })]),
       ...(notificationData?.lowStockAlerts === false ? [] : lowStock.map(product => sendEmail({ to: adminEmail, ...lowStockEmail(product), eventKey: `low-stock-${reference}-${product.id}` })))
     ]);
+    // A receipt must not wait on slow email delivery. Allow a short bounded window
+    // for serverless runtimes to finish the sends, then return the committed order.
+    let emailTimer;
+    await Promise.race([emailWork, new Promise(resolve => { emailTimer = setTimeout(resolve, 1200); })]);
+    clearTimeout(emailTimer);
   }
   return finalOrder;
 }

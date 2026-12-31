@@ -17,8 +17,11 @@ async function claimEmailEvent(eventKey) {
 }
 
 async function sendThroughResend({ to, subject, html, text, replyTo }) {
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  let response;
+  try { response = await fetch('https://api.resend.com/emails', {
+    method: 'POST', signal: controller.signal,
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: process.env.SHOPSEY_FROM_EMAIL,
@@ -28,7 +31,10 @@ async function sendThroughResend({ to, subject, html, text, replyTo }) {
       text,
       reply_to: replyTo || process.env.SHOPSEY_REPLY_TO || undefined
     })
-  });
+  }); } catch (error) {
+    if (error.name === 'AbortError') throw new Error('Email delivery timed out.');
+    throw error;
+  } finally { clearTimeout(timer); }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || payload.error || 'Resend could not send this email.');
   return payload;
