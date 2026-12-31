@@ -59,7 +59,7 @@
       const syncSavedCart = window.SHOPSEY_CUSTOMER_ACCOUNT?.syncNow;
       if (typeof syncSavedCart === 'function') syncSavedCart().catch(error => console.warn('[SHOP SEY] Could not clear the saved account cart:', error.message));
       try { sessionStorage.removeItem('shopsey_payment_attempt_v1'); sessionStorage.removeItem('shopsey_payment_attempt_reference'); } catch {}
-      try { localStorage.removeItem('shopsey_payment_attempt_v1'); } catch {}
+      try { localStorage.removeItem('shopsey_payment_attempt_v1'); localStorage.removeItem('shopsey_payment_cart_snapshot_v1'); localStorage.removeItem('shopsey_abandoned_cart_id_v1'); } catch {}
     } catch (error) { showError(error.message || 'Please refresh this page or contact SHOP SEY.'); }
   });
   document.getElementById('print-receipt')?.addEventListener('click', () => window.print());

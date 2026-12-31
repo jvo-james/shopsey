@@ -16,11 +16,34 @@
   let deliverySettings = null;
   let deliveryIsAccra = null;
   let checkoutInitialised = false;
+  let checkoutInitialising = false;
   let submitInFlight = false;
   let formTouched = false;
   let savedAddressListenerAttached = false;
   const PAYMENT_ATTEMPT_KEY = 'shopsey_payment_attempt_v1';
   const GUEST_DETAILS_KEY = 'shopsey_guest_checkout_details_v1';
+  const ABANDONED_CART_ID_KEY = 'shopsey_abandoned_cart_id_v1';
+  const PAYMENT_CART_SNAPSHOT_KEY = 'shopsey_payment_cart_snapshot_v1';
+  function ensureAbandonedCartId() { let id = read(ABANDONED_CART_ID_KEY, ''); if (!/^[A-Za-z0-9_-]{16,80}$/.test(id)) { id = (crypto.randomUUID ? crypto.randomUUID() : `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g,''); try { localStorage.setItem(ABANDONED_CART_ID_KEY, JSON.stringify(id)); } catch {} } return id; }
+  function snapshotCart() { try { localStorage.setItem(PAYMENT_CART_SNAPSHOT_KEY, JSON.stringify({ items:cart, wholesale:WHOLESALE_MODE, savedAt:Date.now() })); } catch {} }
+  async function persistCheckoutAbandonedCart() {
+    if (WHOLESALE_MODE || !cart.length) return;
+    const form = $('checkout-form'); const value = id => form?.elements?.namedItem(id)?.value || '';
+    const items = cart.slice(0,30).map(line => { const product = productFor(line.id); return { id:line.id, size:line.size || 'One size', colour:line.colour || '', quantity:Number(line.quantity || 1), name:product?.name || '', image:product?.image || product?.images?.[0] || '', price:Number(product?.price || 0) }; });
+    const customer = { email:value('email').trim().toLowerCase(), firstName:value('firstName').trim(), lastName:value('lastName').trim(), phone:value('phone').trim() };
+    try { await fetch('/.netlify/functions/save-abandoned-cart', { method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true, body:JSON.stringify({ id:ensureAbandonedCartId(), items, customer, source:'checkout' }) }); } catch {}
+  }
+  async function restoreAbandonedCartFromLink() {
+    const restoreId = new URLSearchParams(location.search).get('restoreCart');
+    if (!restoreId || !/^[A-Za-z0-9_-]{16,80}$/.test(restoreId)) return false;
+    try { const response = await fetch(`/.netlify/functions/restore-abandoned-cart?id=${encodeURIComponent(restoreId)}`, { headers:{Accept:'application/json'} }); const result = await response.json(); if (!response.ok || !Array.isArray(result.items) || !result.items.length) return false;
+      cart = result.items.map(item => ({ id:item.id, size:item.size || 'One size', colour:item.colour || '', quantity:Number(item.quantity || 1) }));
+      localStorage.setItem(CART_KEY, JSON.stringify(cart)); localStorage.setItem(ABANDONED_CART_ID_KEY, JSON.stringify(restoreId));
+      if (result.customer) { localStorage.setItem(GUEST_DETAILS_KEY, JSON.stringify({ savedAt:Date.now(), fields:{ 'customer-email':result.customer.email || '', 'first-name':result.customer.firstName || '', 'last-name':result.customer.lastName || '', phone:result.customer.phone || '' } })); restoreGuestCheckoutDetails(); }
+      history.replaceState(null,'',location.pathname + location.hash); return true;
+    } catch { return false; }
+  }
+
   let guestDetailsRestored = false;
   let guestDetailsSaveTimer = null;
   let memoryPaymentAttempt = null;
@@ -366,6 +389,8 @@
     try {
       const fingerprint = checkoutFingerprint(customer, items);
       const attemptId = paymentAttemptId(fingerprint);
+      snapshotCart();
+      persistCheckoutAbandonedCart().catch(() => {});
       // Saving details is optional and only applies to signed-in customers. It
       // must never delay the payment redirect. The account sync can complete later.
       saveCustomerDetailsBeforePayment(customer).catch(error => {
@@ -393,7 +418,7 @@
       try {
         response = await fetch('/.netlify/functions/create-payment', {
           method:'POST', headers, signal:controller.signal,
-          body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode, displayedAmount:approvedAmount ?? amountDue })
+          body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, abandonedCartId:WHOLESALE_MODE ? '' : ensureAbandonedCartId(), discountCode:WHOLESALE_MODE ? '' : activeDiscountCode, displayedAmount:approvedAmount ?? amountDue })
         });
       } catch (error) {
         const uncertain = new Error(error.name === 'AbortError' ? 'Payment is taking longer than expected. Your payment attempt is being checked. Please do not submit another payment. Refresh this page in a moment or contact SHOP SEY with your checkout details.' : 'We lost the connection while preparing payment. Your attempt may still be processing. Please do not pay again; refresh this page shortly or contact SHOP SEY.');
@@ -442,6 +467,8 @@
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
     const form = $('checkout-form');
     const button = $('pay-button');
+    try { const savedAttempt = read(PAYMENT_ATTEMPT_KEY, null); const snapshot = read(PAYMENT_CART_SNAPSHOT_KEY, null); if (!cart.length && savedAttempt && ['initialized','uncertain'].includes(savedAttempt.status) && snapshot?.wholesale === WHOLESALE_MODE && Array.isArray(snapshot?.items) && snapshot.items.length) { cart = snapshot.items; localStorage.setItem(CART_KEY, JSON.stringify(cart)); } } catch {}
+    const restorePromise = restoreAbandonedCartFromLink();
     if (button) button.disabled = true;
 
     // Attach checkout controls immediately. Account restoration must never delay
@@ -453,12 +480,12 @@
     form?.addEventListener('input', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
       clearTimeout(guestDetailsSaveTimer);
-      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 180);
+      guestDetailsSaveTimer = setTimeout(() => { saveGuestCheckoutDetails(); persistCheckoutAbandonedCart(); }, 180);
     });
     form?.addEventListener('change', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
       clearTimeout(guestDetailsSaveTimer);
-      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 80);
+      guestDetailsSaveTimer = setTimeout(() => { saveGuestCheckoutDetails(); persistCheckoutAbandonedCart(); }, 80);
     });
     form?.addEventListener('submit', submitOrder);
     if (WHOLESALE_MODE) { document.querySelector('.discount-entry')?.setAttribute('hidden', ''); $('checkout-deal-progress')?.setAttribute('hidden', ''); }
@@ -490,31 +517,23 @@
       .finally(() => clearTimeout(deliveryTimeout));
 
     function finishCheckoutInitialisation() {
-      if (checkoutInitialised || window.SHOPSEY_CATALOG_READY !== true) return;
-      checkoutInitialised = true;
-      cart = read(CART_KEY, []).filter(line => productFor(line.id));
-      render();
-      updateDeliveryOptions();
-      if (!cart.length) setError('Your cart is empty. Add items before continuing.');
-      if (button) button.disabled = !cart.length || (WHOLESALE_MODE ? wholesaleCartIssues().length > 0 : retailCartIssues().length > 0);
+      if (checkoutInitialised || checkoutInitialising || (!window.SHOPSEY_CATALOG_READY && !(Array.isArray(window.SHOPSEY_PRODUCTS) && window.SHOPSEY_PRODUCTS.length > 0))) return;
+      checkoutInitialising = true;
+      restorePromise.finally(() => {
+        checkoutInitialised = true;
+        cart = read(CART_KEY, []).filter(line => productFor(line.id));
+        render();
+        updateDeliveryOptions();
+        if (!cart.length) setError('Your cart is empty. Add items before continuing.');
+        if (button) button.disabled = !cart.length || (WHOLESALE_MODE ? wholesaleCartIssues().length > 0 : retailCartIssues().length > 0);
+      });
     }
-
-    // The catalogue loader hydrates local cache synchronously when available.
-    // Otherwise wait for its own readiness event, with a bounded fallback.
-    if (window.SHOPSEY_CATALOG_READY === true) finishCheckoutInitialisation();
-    else if (Array.isArray(window.SHOPSEY_PRODUCTS) && window.SHOPSEY_PRODUCTS.length > 0) {
-      // A previously cached catalogue is already usable while its refresh runs.
-      checkoutInitialised = true;
-      cart = read(CART_KEY, []).filter(line => productFor(line.id));
-      render();
-      updateDeliveryOptions();
-      if (button) button.disabled = !cart.length || (WHOLESALE_MODE ? wholesaleCartIssues().length > 0 : retailCartIssues().length > 0);
-    }
+    finishCheckoutInitialisation();
     if (!checkoutInitialised) {
       window.addEventListener('shopsey-catalog-ready', finishCheckoutInitialisation, { once:true });
       new Promise(resolve => setTimeout(resolve, 9000)).then(() => {
         finishCheckoutInitialisation();
-        if (!checkoutInitialised) setError('Your products are taking longer than expected to load. Please refresh the page and try again.');
+        if (!checkoutInitialised && !checkoutInitialising) setError('Your products are taking longer than expected to load. Please refresh the page and try again.');
       });
     }
   });

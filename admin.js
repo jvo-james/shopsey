@@ -8,7 +8,8 @@ const dateText = value => {
 };
 let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
-let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [], storeVideos = [];
+let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [], storeVideos = [], abandonedCarts = [];
+let selectedAbandonedCarts = new Set();
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const productVariantUploadStates = new Map();
@@ -597,12 +598,48 @@ function bindStoreVideoStudio() {
   zone?.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('is-dragging'); const file = [...(event.dataTransfer?.files || [])].find(item => item.type.startsWith('video/')); if (file) chooseStoreVideoFile(file); });
 }
 
-function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); renderStoreVideos(); }
+function renderAbandonedCarts() {
+  const selected=[...selectedAbandonedCarts];
+  $('abandoned-selection-count').textContent=`${selected.length} selected`;
+  $('email-abandoned-carts').disabled=!selected.length;
+  $('whatsapp-abandoned-carts').disabled=!selected.length;
+  const rows=abandonedCarts.map(cart=>{
+    const customer=cart.customer||{}; const items=cart.items||[];
+    const summary=items.map(item=>`${item.name||item.id} × ${Number(item.quantity||1)}`).join(', ');
+    const phone=String(customer.phone||'').replace(/[^0-9]/g,'');
+    const link=`${location.origin}/checkout.html?restoreCart=${encodeURIComponent(cart.id)}`;
+    const message=`Hello ${customer.firstName||'there'}, you left a few pieces in your SHOP SEY bag. We saved your items so you can continue here: ${link}`;
+    const wa=phone?`https://wa.me/${phone.startsWith('0')?'233'+phone.slice(1):phone}?text=${encodeURIComponent(message)}`:'';
+    return `<tr><td><input type="checkbox" class="abandoned-cart-check" value="${safe(cart.id)}" ${selectedAbandonedCarts.has(cart.id)?'checked':''}></td><td><strong>${safe(`${customer.firstName||''} ${customer.lastName||''}`.trim()||'Guest')}</strong><small>${safe(customer.email||'No email provided')}</small><small>${safe(customer.phone||'No phone provided')}</small></td><td>${safe(summary||'Saved items')}</td><td>${dateText(cart.updatedAt||cart.createdAt)}</td><td>${wa?`<a class="admin-text-button" href="${safe(wa)}" target="_blank" rel="noreferrer">WhatsApp</a>`:'—'}</td></tr>`;
+  }).join('');
+  $('abandoned-carts-table').innerHTML=`<table class="admin-table"><thead><tr><th></th><th>Customer</th><th>Saved items</th><th>Last updated</th><th>WhatsApp</th></tr></thead><tbody>${rows||'<tr><td class="admin-empty" colspan="5">No active abandoned carts found.</td></tr>'}</tbody></table>`;
+}
+async function refreshAbandonedCarts() {
+  const token=await getAuthToken(); const response=await fetch('/.netlify/functions/admin-abandoned-carts',{headers:{Authorization:`Bearer ${token}`,Accept:'application/json'}}); const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Could not load abandoned carts.');
+  abandonedCarts=Array.isArray(result.carts)?result.carts:[];
+  selectedAbandonedCarts=new Set([...selectedAbandonedCarts].filter(id=>abandonedCarts.some(cart=>cart.id===id)));
+  renderAbandonedCarts();
+}
+async function emailSelectedAbandonedCarts() {
+  const ids=[...selectedAbandonedCarts]; if(!ids.length)return;
+  const result=await api('admin-abandoned-carts',{ids});
+  toast(`Recovery emails sent: ${result.sent}. ${result.failed?`${result.failed} failed.`:''}`);
+  await refreshAbandonedCarts();
+}
+function showSelectedAbandonedWhatsApp() {
+  const chosen=abandonedCarts.filter(cart=>selectedAbandonedCarts.has(cart.id));
+  const links=chosen.map(cart=>{const c=cart.customer||{};const phone=String(c.phone||'').replace(/[^0-9]/g,'');const link=`${location.origin}/checkout.html?restoreCart=${encodeURIComponent(cart.id)}`;const msg=`Hello ${c.firstName||'there'}, you left a few pieces in your SHOP SEY bag. We saved your items so you can continue here: ${link}`;return {name:`${c.firstName||''} ${c.lastName||''}`.trim()||'Customer',phone,url:phone?`https://wa.me/${phone.startsWith('0')?'233'+phone.slice(1):phone}?text=${encodeURIComponent(msg)}`:''};}).filter(item=>item.url);
+  $('abandoned-whatsapp-list').innerHTML=links.length?links.map(item=>`<p>${safe(item.name)} · <a href="${safe(item.url)}" target="_blank" rel="noreferrer">Open WhatsApp chat</a></p>`).join(''):'<p>No selected customers have a phone number saved.</p>';
+  $('abandoned-whatsapp-links').hidden=false;
+}
+function renderAll() { renderOverview(); renderOrders(); renderTransactions(); renderProducts(); renderCustomers(); renderDiscounts(); renderMessages(); renderSubscribers(); renderReviews(); renderStoreVideos(); renderAbandonedCarts(); }
 function setTab(tab) {
   document.querySelectorAll('.admin-sidebar nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   document.querySelectorAll('.admin-view').forEach(v=>v.classList.toggle('active',v.id===`view-${tab}`));
   history.replaceState(null,'',`#${tab}`);
   if (tab === 'videos') renderStoreVideos();
+  if (tab === 'abandoned-carts') refreshAbandonedCarts().catch(error=>toast(error.message));
   if (window.matchMedia('(max-width: 850px)').matches) toggleMobileSidebar(false);
 }
 function openOrder(reference) {
@@ -1557,6 +1594,10 @@ function bind() {
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
   $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
+  $('refresh-abandoned-carts').addEventListener('click',()=>refreshAbandonedCarts().catch(error=>toast(error.message)));
+  $('abandoned-carts-table').addEventListener('change',e=>{const c=e.target.closest('.abandoned-cart-check');if(!c)return;c.checked?selectedAbandonedCarts.add(c.value):selectedAbandonedCarts.delete(c.value);renderAbandonedCarts();});
+  $('email-abandoned-carts').addEventListener('click',()=>emailSelectedAbandonedCarts().catch(error=>toast(error.message)));
+  $('whatsapp-abandoned-carts').addEventListener('click',showSelectedAbandonedWhatsApp);
   document.querySelectorAll('[data-go-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.goTab)));
   $('refresh-data').addEventListener('click',refreshAll);
   ['order-search','order-status-filter'].forEach(id=>$(id).addEventListener('input',renderOrders));

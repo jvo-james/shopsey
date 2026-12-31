@@ -406,3 +406,6 @@
 .store-video-bulk-success,.store-video-bulk-error{padding:11px;background:#faf9f7;line-height:1.5}.store-video-bulk-success i{margin-right:6px}.store-video-bulk-error{color:#9b4545}
 .store-video-bulk-body .store-video-form-actions{flex-wrap:wrap}
 @media(max-width:600px){.store-video-bulk-body{padding:15px}.store-video-bulk-body .store-video-form-actions{flex-direction:column}.store-video-bulk-body .store-video-form-actions button{width:100%}}
+
+/* Abandoned-cart recovery tools */
+#view-abandoned-carts .admin-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#view-abandoned-carts .admin-toolbar>span{margin-right:auto;font-size:13px;color:#776f69}#abandoned-carts-table td small{display:block;color:#8a817a;margin-top:4px}#abandoned-whatsapp-links{margin-top:18px;padding:22px}#abandoned-whatsapp-list p{padding:10px 0;border-bottom:1px solid #eee7e1}#abandoned-whatsapp-list a{color:#6f1d32;font-weight:700}

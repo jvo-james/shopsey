@@ -48,6 +48,29 @@
     if (JSON.stringify(cart) !== JSON.stringify(stored)) writeStore(CART_KEY, cart);
     return cart;
   };
+  const ABANDONED_CART_ID_KEY = 'shopsey_abandoned_cart_id_v1';
+  function abandonedCartId() {
+    let id = readStore(ABANDONED_CART_ID_KEY, '');
+    if (!/^[A-Za-z0-9_-]{16,80}$/.test(id)) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g, '');
+      writeStore(ABANDONED_CART_ID_KEY, id);
+    }
+    return id;
+  }
+  let abandonedCartSaveTimer = null;
+  function saveAbandonedCartSnapshot(cart) {
+    clearTimeout(abandonedCartSaveTimer);
+    if (!Array.isArray(cart) || !cart.length || WHOLESALE_MODE) return;
+    abandonedCartSaveTimer = setTimeout(() => {
+      const catalogue = getProducts();
+      const items = cart.slice(0,30).map(line => {
+        const product = catalogue.find(item => item.id === line.id);
+        return { id:line.id, size:line.size || 'One size', colour:line.colour || '', quantity:Number(line.quantity || 1), name:product?.name || '', image:product?.image || product?.images?.[0] || '', price:Number(product?.price || 0) };
+      });
+      fetch('/.netlify/functions/save-abandoned-cart', { method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
+        body:JSON.stringify({ id:abandonedCartId(), items, source:'storefront' }) }).catch(() => {});
+    }, 650);
+  }
   const saveCart = cart => {
     const previous = readStore(CART_KEY, []);
     const nextKeys = new Set((cart || []).map(cartLineKey));
@@ -59,6 +82,7 @@
       writeStore(CART_TOMBSTONES_KEY, tombstones);
     }
     writeStore(CART_KEY, cart);
+    saveAbandonedCartSnapshot(cart);
     updateCartUI();
     window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: cart }));
   };
@@ -886,6 +910,8 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (!WHOLESALE_MODE) saveAbandonedCartSnapshot(getCart());
+    window.addEventListener('shopsey-catalog-ready', () => { if (!WHOLESALE_MODE) saveAbandonedCartSnapshot(getCart()); }, { once:true });
     setupHeader(); setupAccountHeader(); setupMegaMenus(); setupEvents(); updateCartUI(); renderHomeProducts(); setupAccountInvitation();
     window.addEventListener('shopsey-catalog-ready', updateCartUI);
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
