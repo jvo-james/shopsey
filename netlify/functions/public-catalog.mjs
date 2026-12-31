@@ -15,7 +15,7 @@ export async function handler(event) {
       const { wholesaleEnabled, wholesalePrice, wholesaleMOQ, wholesaleStock, wholesaleReservedStock, wholesalePackType, wholesalePackDescription, ...retailProduct } = raw;
       return { id: doc.id, ...retailProduct };
     }).filter(Boolean);
-    return json(200, { products, access: 'retail' }, { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400', 'Netlify-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400' });
+    return json(200, { products, access: 'retail' }, { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400', 'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=600, stale-while-revalidate=86400' });
   } catch (error) {
     const status = String(error.code || '').startsWith('auth/') ? 401 : error.statusCode || 503;
     return fail(error, status);

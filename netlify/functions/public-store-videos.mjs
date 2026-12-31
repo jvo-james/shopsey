@@ -30,7 +30,7 @@ export async function handler(event) {
     videos.sort((a, b) => Number(b.featured) - Number(a.featured)
       || a.sortOrder - b.sortOrder
       || new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime());
-    return json(200, { success: true, videos }, { 'cache-control': 'public, max-age=60, s-maxage=60' });
+    return json(200, { success: true, videos }, { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600', 'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=300, stale-while-revalidate=3600' });
   } catch (error) {
     return fail(error, error.statusCode || 500);
   }

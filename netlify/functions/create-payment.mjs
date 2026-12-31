@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { db, auth, FieldValue } from '../lib/firebase.mjs';
 import { json, parseBody, text, required, fail, methodNotAllowed } from '../lib/http.mjs';
 import { releaseOrderReservations } from '../lib/order-service.mjs';
@@ -88,6 +89,8 @@ export async function handler(event) {
     if (isWholesaleOrder && body.discountCode) throw new Error('Discount codes are not available on wholesale orders.');
     const pendingRef = db.collection('pendingOrders').doc(reference);
     const transactionRef = db.collection('transactions').doc(reference);
+    const clientIp = String(event.headers?.['x-nf-client-connection-ip'] || event.headers?.['X-Nf-Client-Connection-Ip'] || '').trim();
+    const rateLimitRef = clientIp ? db.collection('paymentRateLimits').doc(createHash('sha256').update(clientIp).digest('hex')) : null;
     const requestStartedAt = Date.now();
     console.info('[PAYMENT] Initialization started', { reference, orderType:isWholesaleOrder ? 'wholesale' : 'retail' });
 
@@ -96,13 +99,26 @@ export async function handler(event) {
       const existingTransactionSnap = await tx.get(transactionRef);
       if (existingPendingSnap.exists || existingTransactionSnap.exists) {
         const existingPending = existingPendingSnap.exists ? existingPendingSnap.data() : {};
-        return { existing:true, authorizationUrl:existingPending.authorizationUrl || '', reference };
+        return { existing:true, authorizationUrl:existingPending.authorizationUrl || '', reference, amountDue:Number(existingPending.amountDue || 0), deliveryFee:Number(existingPending.deliveryFee || 0), processingFee:Number(existingPending.processingFee || 0) };
+      }
+      let rateLimitUpdate = null;
+      if (rateLimitRef) {
+        const rateSnap = await tx.get(rateLimitRef);
+        const recent = (rateSnap.exists ? rateSnap.data().attempts || [] : []).filter(item => Number(item?.at || 0) > Date.now() - 15 * 60 * 1000);
+        if (!recent.some(item => item.id === attemptId) && recent.length >= 8) {
+          throw Object.assign(new Error('Too many payment attempts from this connection. Please wait 15 minutes or contact SHOP SEY for help.'), { statusCode:429 });
+        }
+        if (!recent.some(item => item.id === attemptId)) {
+          rateLimitUpdate = { attempts:[...recent, { id:attemptId, at:Date.now() }].slice(-8), updatedAt:FieldValue.serverTimestamp() };
+        }
       }
       const productRefs = [...linesByProduct.keys()].map(id => db.collection('products').doc(id));
       const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
       const productMap = new Map(productSnaps.map(snap => [snap.id, snap]));
       const discountRef = submittedCode ? db.collection('discounts').doc(submittedCode) : null;
       const discountSnap = discountRef ? await tx.get(discountRef) : null;
+      // Firestore requires every transaction read to finish before its first write.
+      if (rateLimitUpdate) tx.set(rateLimitRef, rateLimitUpdate, { merge:true });
       const productById = new Map();
       const inventoryUpdates = new Map();
 
@@ -174,6 +190,10 @@ export async function handler(event) {
       const processingFee = money2(amountBeforeProcessing * PROCESSING_FEE_RATE);
       const amountDue = money2(amountBeforeProcessing + processingFee);
       const amountKobo = Math.round(amountDue * 100);
+      const displayedAmount = Number(body.displayedAmount);
+      if (Number.isFinite(displayedAmount) && displayedAmount > 0 && Math.abs(displayedAmount - amountDue) > 0.01) {
+        throw Object.assign(new Error('The live product total has changed. Please review the updated amount before continuing.'), { statusCode:409, priceChanged:true, amount:amountDue });
+      }
       const pending = {
         reference, customer, customerUid, items, subtotal, regularSubtotal: isWholesaleOrder ? subtotal : money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
         orderType: isWholesaleOrder ? 'wholesale' : 'retail', wholesale: isWholesaleOrder,
@@ -198,7 +218,7 @@ export async function handler(event) {
     console.info('[PAYMENT] Order reservation completed', { reference, elapsedMs:Date.now() - requestStartedAt, reused:Boolean(totals.existing) });
     if (totals.existing) {
       if (totals.authorizationUrl) {
-        return json(200, { authorizationUrl:totals.authorizationUrl, reference, reused:true });
+        return json(200, { authorizationUrl:totals.authorizationUrl, reference, amount:totals.amountDue, deliveryFee:totals.deliveryFee, processingFee:totals.processingFee, currency:'GHS', reused:true });
       }
       return json(409, { error:'Your payment is already being prepared. Please wait a moment before trying again.', reference });
     }
@@ -266,6 +286,6 @@ export async function handler(event) {
 
     return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, currency: 'GHS' });
   } catch (error) {
-    return json(error.statusCode || 400, { error:error?.message || 'Something went wrong.', ...(error.retryable ? { retryable:true } : {}) });
+    return json(error.statusCode || 400, { error:error?.message || 'Something went wrong.', ...(error.retryable ? { retryable:true } : {}), ...(error.priceChanged ? { priceChanged:true, amount:Number(error.amount || 0), currency:'GHS' } : {}) });
   }
 }
