@@ -276,7 +276,7 @@ async function init() {
       }
     } catch (error) {
       const messages = {
-        'auth/invalid-credential': "We couldn't sign you in. If you haven't created an account yet, choose Create account. Otherwise, check your email address and password.",
+        'auth/invalid-credential': "We couldn't find an account for these sign-in details. Please create an account first, or check your email address and password.",
         'auth/user-not-found': 'No customer account was found with this email. Please choose Create account to register first.',
         'auth/wrong-password': 'That password does not match this email address. Check it or use Forgot password.',
         'auth/weak-password': 'Your password is too short. Use at least 6 characters.',

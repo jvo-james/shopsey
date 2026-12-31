@@ -133,8 +133,8 @@
       options.innerHTML = '<p class="delivery-placeholder">Choose your region to see available delivery methods.</p>';
       if (note) note.innerHTML = 'Your delivery choices will appear here once you select your region.';
     } else if (deliveryIsAccra) {
-      options.innerHTML = deliveryChoice('Dispatch', 'fa-motorcycle', 'Accra', 'Standard dispatch to your address.', 'Pay on arrival', 'Rider fee depends on your location');
-      if (note) note.innerHTML = '<strong>Accra delivery:</strong> Your order will be sent by dispatch. The rider’s fee depends on your exact location and is paid directly to the rider when your order arrives. Nothing is added to today’s checkout total. For Yango or another arrangement, <a href="https://wa.me/233249001690" target="_blank" rel="noreferrer">message SHOP SEY on WhatsApp</a>.';
+      options.innerHTML = deliveryChoice('Dispatch', 'fa-motorcycle', 'Accra dispatch', 'Standard dispatch to your address.', 'Pay on arrival', 'Rider fee depends on your location') + deliveryChoice('Yango delivery', 'fa-car', 'Yango delivery', 'For Greater Accra only. SHOP SEY packs your order first; request your ride after 24 hours.', 'Pay in Yango', 'Ride requests: 12pm–6pm');
+      if (note) note.innerHTML = '<strong>Greater Accra delivery:</strong> Choose standard dispatch, or Yango. For Yango, SHOP SEY will prepare and pack your order. You can request your ride after 24 hours, between 12pm and 6pm only. SHOP SEY will email you when your order is ready. The Yango fare is paid directly in the Yango app.';
     } else {
       options.innerHTML = deliveryChoice('Delivery company', 'fa-truck-fast', 'Delivery company', 'Delivered by a courier to your doorstep.', 'No fee today', 'No charge at checkout') + deliveryChoice('Bus delivery', 'fa-bus', 'Bus delivery', 'Your parcel is sent through a bus service.', 'GH₵25 today', 'Added to your checkout total');
       if (note) note.innerHTML = '<strong>Outside Accra:</strong> Choose a delivery company for doorstep delivery, or choose bus delivery. The GH₵25 bus delivery fee is added to your checkout total and paid with your order. The delivery company brings the parcel to your doorstep. No delivery charge is added to this checkout.';
@@ -189,7 +189,7 @@
     $('processing-fee-row').hidden = processingFee <= 0;
     $('checkout-processing-fee').textContent = money(processingFee);
     const method = selectedDeliveryMethod();
-    $('summary-shipping-note').textContent = method === 'Bus delivery' ? 'The GH₵25 bus delivery fee is included in today’s payment.' : method === 'Dispatch' ? 'Your dispatch rider’s fee is paid directly to the rider on arrival.' : method === 'Delivery company' ? 'Your delivery company will bring the order to your doorstep. No delivery fee is collected by SHOP SEY at checkout.' : 'Choose your delivery method to see whether a delivery charge is due at checkout.';
+    $('summary-shipping-note').textContent = method === 'Bus delivery' ? 'The GH₵25 bus delivery fee is included in today’s payment.' : method === 'Dispatch' ? 'Your dispatch rider’s fee is paid directly to the rider on arrival.' : method === 'Yango delivery' ? 'No Yango fare is collected by SHOP SEY. Request your ride after 24 hours, between 12pm and 6pm, once your order is packed.' : method === 'Delivery company' ? 'Your delivery company will bring the order to your doorstep. No delivery fee is collected by SHOP SEY at checkout.' : 'Choose your delivery method to see whether a delivery charge is due at checkout.';
     $('payment-explainer').textContent = WHOLESALE_MODE ? 'Wholesale colour assortments are prepared by SHOP SEY. The minimum order quantity has been checked for each product.' : 'Full payment is required for readily available items, custom-made items and China orders.';
     const groups = { ready:[], handmade:[], china:[] };
     cart.forEach(line => { const p = productFor(line.id); if (p && groups[p.availability]) groups[p.availability].push(p); });

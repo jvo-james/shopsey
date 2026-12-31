@@ -197,6 +197,23 @@ function renderOrders() {
   $('orders-table').innerHTML = table(['','Order number / date','Customer','Country / location','Items','Paid','Order status'],rows,'No orders have been received yet.');
   $('selected-orders-count').textContent = `${selectedOrders.size} selected`;
   $('bulk-update-orders').disabled = selectedOrders.size===0 || !$('bulk-order-status').value;
+  const selectedYango = orders.filter(o=>selectedOrders.has(o.id)&&o.customer?.deliveryMethod==='Yango delivery');
+  $('bulk-yango-email').disabled = selectedYango.length===0; $('bulk-yango-whatsapp').disabled = selectedYango.length===0;
+}
+async function emailYangoReadyCustomers(){
+  const ids=orders.filter(o=>selectedOrders.has(o.id)&&o.customer?.deliveryMethod==='Yango delivery').map(o=>o.id);
+  if(!ids.length)return;
+  const button=$('bulk-yango-email');button.disabled=true;button.textContent='Sending…';
+  try{const result=await api('admin-send-email',{mode:'yangoReady',ids});toast(`Yango-ready email sent to ${result.sent} customer${result.sent===1?'':'s'}.${result.skipped?` ${result.skipped} order(s) were not eligible yet.`:''}`);}
+  catch(error){toast(error.message);}finally{button.textContent='Email Yango-ready customers';renderOrders();}
+}
+function whatsappYangoCustomers(){
+  const selected=orders.filter(o=>selectedOrders.has(o.id)&&o.customer?.deliveryMethod==='Yango delivery'&&o.createdAt&&Date.now()-(o.createdAt.toMillis?.()??new Date(o.createdAt).getTime())>=24*60*60*1000);
+  if(!selected.length)return toast('Selected Yango orders must be at least 24 hours old before sending a ready message.');
+  const links=selected.map(order=>{const c=order.customer||{};const phone=String(c.phone||'').replace(/\D/g,'').replace(/^0/,'233');const msg=`Hello ${c.firstName||'there'}, your SHOP SEY order ${order.orderNumber||''} has been packed and is ready for Yango. You may request your ride now, between 12pm and 6pm only. Please arrange and pay for the ride directly in the Yango app.`;return phone?`<a href="https://wa.me/${phone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${safe(order.orderNumber||order.id)} · ${safe(c.firstName||'Customer')} ${safe(c.lastName||'')}</a>`:'';}).filter(Boolean);
+  if(!links.length)return toast('No selected Yango orders have a valid phone number.');
+  const win=window.open('','_blank');if(!win)return toast('Allow pop-ups to open the WhatsApp message links.');
+  win.document.write(`<!doctype html><title>Yango WhatsApp messages</title><meta name="viewport" content="width=device-width"><body style="font:16px Arial;padding:24px;line-height:1.7"><h2>WhatsApp messages</h2><p>Open each customer chat and press Send in WhatsApp. Messages are not sent automatically.</p><ul>${links.map(link=>`<li>${link}</li>`).join('')}</ul></body>`);win.document.close();
 }
 function filteredTransactions() {
   const q=($('transaction-search')?.value||'').trim().toLowerCase(), f=$('transaction-filter')?.value||'all';
@@ -1558,7 +1575,7 @@ function bind() {
     if(reply)openEmailComposer('messages',[reply.dataset.replyMessage]);
     if(emailSubscriber){openEmailComposer('custom',[]);$('admin-email-form').elements.namedItem('customEmails').value=emailSubscriber.dataset.emailSubscriber;}
   });
-  $('bulk-order-status').addEventListener('change',renderOrders);$('bulk-update-orders').addEventListener('click',bulkUpdateOrders);
+  $('bulk-order-status').addEventListener('change',renderOrders);$('bulk-update-orders').addEventListener('click',bulkUpdateOrders);$('bulk-yango-email').addEventListener('click',emailYangoReadyCustomers);$('bulk-yango-whatsapp').addEventListener('click',whatsappYangoCustomers);
   $('export-orders').addEventListener('click',exportOrders);$('export-transactions').addEventListener('click',exportTransactions);$('export-subscribers').addEventListener('click',exportSubscribers);
   $('add-product').addEventListener('click',()=>productModal());$('products-table').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-product]');const hide=e.target.closest('[data-hide-product]');if(hide){e.stopPropagation();hideProduct(hide.dataset.hideProduct);return;}const row=e.target.closest('[data-product-row]');if(row)productModal(products.find(p=>p.id===(edit?.dataset.editProduct||row.dataset.productRow)));});$('products-table').addEventListener('keydown',e=>{const row=e.target.closest('[data-product-row]');if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();productModal(products.find(p=>p.id===row.dataset.productRow));}});
   $('close-product-modal').addEventListener('click',closeProductModal);$('product-modal-backdrop').addEventListener('click',e=>{if(e.target.id==='product-modal-backdrop')closeProductModal();});
