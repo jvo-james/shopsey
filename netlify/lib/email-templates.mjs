@@ -87,3 +87,8 @@ export function reviewReceivedEmail({name,productName,orderNumber,stars}) {
   const body=`${p(`Hello ${escapeHtml(name)}, thank you for sharing your thoughts about ${escapeHtml(productName)}.`)}${p(`Your purchase has been verified and your review is waiting for approval. Rating: ${Number(stars)} out of 5 stars.`)}${p(`Order number: <strong>${escapeHtml(orderNumber)}</strong>.`)}`;
   return {subject:'We received your SHOP SEY review',html:shell('Customer review', 'Thank you for your feedback.', body),text:`Thank you ${name}. Your review for ${productName} has been received and is awaiting approval.`};
 }
+
+export function yangoReadyEmail(order) {
+  const body = `${p(`Hello ${escapeHtml(order.customer?.firstName || 'there')}, your SHOP SEY order ${escapeHtml(order.orderNumber || '')} has been packed and is ready for collection by Yango.`)}${p('<strong>You may request your Yango ride after 24 hours from when your order was placed, between 12:00pm and 6:00pm only.</strong> Please arrange and pay for the ride directly in the Yango app. Use your checkout delivery address as the collection/delivery details and contact SHOP SEY if you need help.')}${p('Thank you for shopping with SHOP SEY.')}`;
+  return { subject: `Your SHOP SEY order is ready for Yango · ${order.orderNumber}`, html: shell('Yango collection', 'Your order is packed and ready', body), text: `Your order ${order.orderNumber} is packed. Request your Yango ride after 24 hours from order placement, between 12pm and 6pm only. Pay the fare directly in Yango.` };
+}
