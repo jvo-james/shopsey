@@ -245,8 +245,33 @@
     await api.save({ profile:{ firstName:customer.firstName, lastName:customer.lastName, phone:customer.phone }, addresses:addresses.slice(0,20) });
   }
 
+  function withTimeout(promise, milliseconds, message) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  function checkoutAttemptId(payload) {
+    // Reuse the same key for an identical retry in this tab. The server uses it
+    // to avoid creating a second reservation when a customer clicks twice.
+    const storageKey = 'shopsey_checkout_attempt_v1';
+    const fingerprint = JSON.stringify(payload);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (saved?.fingerprint === fingerprint && typeof saved.id === 'string') return saved.id;
+      const id = crypto.randomUUID ? crypto.randomUUID() : `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id }));
+      return id;
+    } catch {
+      return `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+  }
+
   async function submitOrder(event) {
     event.preventDefault(); setError('');
+    if ($('pay-button')?.disabled) return;
     if (!cart.length) return setError('Your cart is empty.');
     const cartIssues = WHOLESALE_MODE ? wholesaleCartIssues() : retailCartIssues();
     if (cartIssues.length) return setError(cartIssues[0]);
@@ -261,19 +286,48 @@
     };
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:WHOLESALE_MODE ? 'Wholesale pack' : (line.size || 'One size'), colour:WHOLESALE_MODE ? '' : (line.colour || '') }));
     try {
-      await saveCustomerDetailsBeforePayment(customer).catch(error => console.warn('[SHOP SEY] Could not save account details before checkout:', error.message));
-      const headers = {'Content-Type':'application/json'};
-      // Guest checkout and account checkout both accept the customer's chosen contact email.
-      // The backend links the order to a signed-in customer account only when the emails match.
-      if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) {
-        headers.Authorization = `Bearer ${await window.SHOPSEY_FIREBASE.customerAuth.currentUser.getIdToken()}`;
+      // Saving an optional address must never hold up payment initialization.
+      saveCustomerDetailsBeforePayment(customer).catch(error => console.warn('[SHOP SEY] Could not save account details before checkout:', error.message));
+
+      const payload = { customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode };
+      const attemptId = checkoutAttemptId(payload);
+      const headers = {'Content-Type':'application/json', 'Idempotency-Key':attemptId};
+      // Account linking is optional. If Firebase token retrieval stalls, continue
+      // as a guest checkout rather than leaving the payment button spinning.
+      const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
+      if (user) {
+        try {
+          headers.Authorization = `Bearer ${await withTimeout(user.getIdToken(), 8000, 'We could not verify your sign-in in time. Please try again.')}`;
+        } catch (tokenError) {
+          console.warn('[SHOP SEY] Customer token unavailable; continuing without account linking:', tokenError.message);
+        }
       }
-      const response = await fetch('/.netlify/functions/create-payment', {
-        method:'POST', headers,
-        body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode })
-      });
-      const result = await response.json();
-      if (!response.ok || !result.authorizationUrl) throw new Error(result.error || 'We could not start the payment. Please try again.');
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      let response;
+      try {
+        response = await fetch('/.netlify/functions/create-payment', {
+          method:'POST', headers, signal:controller.signal,
+          body:JSON.stringify(payload)
+        });
+      } catch (requestError) {
+        if (requestError.name === 'AbortError') throw new Error('Payment setup is taking longer than expected. Please wait a moment and try again. If you have already received a payment prompt, do not start another payment.');
+        throw new Error('We could not connect to the payment service. Please check your connection and try again.');
+      } finally {
+        clearTimeout(timeout);
+      }
+      const result = await withTimeout(
+        response.json().catch(() => ({})),
+        5000,
+        'The payment service returned a delayed response. Please try again.'
+      );
+      if (!response.ok || !result.authorizationUrl) {
+        if (result.retryable) {
+          try { sessionStorage.removeItem('shopsey_checkout_attempt_v1'); } catch {}
+        }
+        throw new Error(result.error || 'We could not start the payment. Please try again.');
+      }
       sessionStorage.setItem('shopsey_payment_reference', result.reference);
       window.location.href = result.authorizationUrl;
     } catch (error) {
