@@ -11,7 +11,7 @@ export async function handler(event) {
     const user = await auth.verifyIdToken(token, true);
     const adminDoc = await db.collection('admins').doc(user.uid).get();
     if (adminDoc.exists) return json(403, { error: 'Administrator accounts cannot access customer order history. Use a customer account.' });
-    const snapshot = await db.collection('orders').where('customerUid', '==', user.uid).orderBy('createdAt', 'desc').limit(100).get();
+    const snapshot = await db.collection('orders').where('customerUid', '==', user.uid).limit(100).get();
     const orders = snapshot.docs.map(doc => {
       const order = doc.data();
       return {
