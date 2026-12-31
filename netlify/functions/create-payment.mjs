@@ -7,6 +7,14 @@ import { calculateDealPricing } from '../lib/deal-pricing.mjs';
 const money2 = value => Math.round(Number(value || 0) * 100) / 100;
 const PROCESSING_FEE_RATE = 0.0195;
 
+async function recordPaymentStateQuickly(write, timeoutMs = 1500) {
+  let timer;
+  await Promise.race([
+    write.catch(error => console.error('[PAYMENT] Could not persist payment state:', error.message)),
+    new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); })
+  ]).finally(() => clearTimeout(timer));
+}
+
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return methodNotAllowed(['POST']);
   try {
@@ -67,15 +75,29 @@ export async function handler(event) {
       linesByProduct.get(line.id).push(line);
     });
 
-    const reference = `SEYPAY-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const suppliedAttemptId = event.headers?.['idempotency-key'] || event.headers?.['Idempotency-Key'] || '';
+    const attemptId = /^[A-Za-z0-9_-]{16,80}$/.test(String(suppliedAttemptId))
+      ? String(suppliedAttemptId)
+      : `legacy-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    // A stable reference lets an identical browser retry find the original
+    // reservation instead of reserving stock and discount usage a second time.
+    const reference = `SEYPAY-${attemptId}`;
     const siteUrl = (process.env.SITE_URL || process.env.URL || '').replace(/\/$/, '');
     if (!siteUrl) throw new Error('Set SITE_URL in Netlify so Paystack can return customers to SHOP SEY.');
     const submittedCode = isWholesaleOrder ? '' : text(body.discountCode, 40).toUpperCase();
     if (isWholesaleOrder && body.discountCode) throw new Error('Discount codes are not available on wholesale orders.');
     const pendingRef = db.collection('pendingOrders').doc(reference);
     const transactionRef = db.collection('transactions').doc(reference);
+    const requestStartedAt = Date.now();
+    console.info('[PAYMENT] Initialization started', { reference, orderType:isWholesaleOrder ? 'wholesale' : 'retail' });
 
     const totals = await db.runTransaction(async tx => {
+      const existingPendingSnap = await tx.get(pendingRef);
+      const existingTransactionSnap = await tx.get(transactionRef);
+      if (existingPendingSnap.exists || existingTransactionSnap.exists) {
+        const existingPending = existingPendingSnap.exists ? existingPendingSnap.data() : {};
+        return { existing:true, authorizationUrl:existingPending.authorizationUrl || '', reference };
+      }
       const productRefs = [...linesByProduct.keys()].map(id => db.collection('products').doc(id));
       const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
       const productMap = new Map(productSnaps.map(snap => [snap.id, snap]));
@@ -173,25 +195,77 @@ export async function handler(event) {
       return { amountDue, amountKobo, deliveryFee, processingFee };
     });
 
-    let paystackResponse, result;
+    console.info('[PAYMENT] Order reservation completed', { reference, elapsedMs:Date.now() - requestStartedAt, reused:Boolean(totals.existing) });
+    if (totals.existing) {
+      if (totals.authorizationUrl) {
+        return json(200, { authorizationUrl:totals.authorizationUrl, reference, reused:true });
+      }
+      return json(409, { error:'Your payment is already being prepared. Please wait a moment before trying again.', reference });
+    }
+
+    let paystackResponse;
+    const paystackController = new AbortController();
+    const paystackTimeout = setTimeout(() => paystackController.abort(), 12000);
     try {
       paystackResponse = await fetch('https://api.paystack.co/transaction/initialize', {
-        method: 'POST',
+        method: 'POST', signal:paystackController.signal,
         headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ email: customer.email, amount: totals.amountKobo, currency: 'GHS', reference,
           callback_url: `${siteUrl}/confirmation.html?reference=${encodeURIComponent(reference)}`,
           metadata: { orderReference: reference, orderType: isWholesaleOrder ? 'wholesale' : 'retail', customerName: `${customer.firstName} ${customer.lastName}`, customerPhone: customer.phone, deliveryMethod: customer.deliveryMethod, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, socialPlatform: customer.socialPlatform, socialHandle: customer.socialHandle }
         })
       });
-      result = await paystackResponse.json().catch(() => ({}));
-      if (!paystackResponse.ok || !result.status || !result.data?.authorization_url) throw new Error(result.message || 'Paystack could not start the payment. Please try again.');
     } catch (error) {
-      await releaseOrderReservations(reference, 'initialization_failed').catch(releaseError => console.error('Could not release stock reservation:', releaseError));
-      await transactionRef.set({ status: 'initialization_failed', gatewayResponse: error.message || 'Payment initialization failed.', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      throw error;
+      // A network timeout is ambiguous: Paystack may have received and created
+      // the transaction even though this function did not receive its response.
+      // Keep the reservation and reference intact; releasing stock here could
+      // allow a second customer to buy stock that may already be in payment.
+      const timedOut = error.name === 'AbortError';
+      await recordPaymentStateQuickly(transactionRef.set({
+        status:'initialization_unknown', gatewayResponse:timedOut ? 'Paystack did not respond before the 12-second timeout.' : 'The connection to Paystack failed before its result could be confirmed.',
+        updatedAt:FieldValue.serverTimestamp()
+      }, { merge:true }));
+      const uncertain = new Error('We could not confirm the payment response. Please do not submit another payment yet. Contact SHOP SEY on WhatsApp so we can check the transaction safely.');
+      uncertain.statusCode = 504;
+      throw uncertain;
+    } finally {
+      clearTimeout(paystackTimeout);
     }
 
-    await pendingRef.set({ accessCode: result.data.access_code }, { merge: true });
+    console.info('[PAYMENT] Paystack responded', { reference, httpStatus:paystackResponse.status, elapsedMs:Date.now() - requestStartedAt });
+    let result;
+    try {
+      result = await paystackResponse.json();
+    } catch (error) {
+      await recordPaymentStateQuickly(transactionRef.set({ status:'initialization_unknown', gatewayResponse:'Paystack returned an unreadable response.', updatedAt:FieldValue.serverTimestamp() }, { merge:true }));
+      const uncertain = new Error('We could not confirm the payment response. Please do not submit another payment yet. Contact SHOP SEY on WhatsApp so we can check the transaction safely.');
+      uncertain.statusCode = 504;
+      throw uncertain;
+    }
+    if (!paystackResponse.ok || !result.status || !result.data?.authorization_url) {
+      const gatewayMessage = result.message || 'Paystack could not start the payment. Please try again.';
+      await releaseOrderReservations(reference, 'initialization_failed').catch(releaseError => console.error('[PAYMENT] Could not release failed reservation:', releaseError));
+      await transactionRef.set({ status:'initialization_failed', gatewayResponse:gatewayMessage, updatedAt:FieldValue.serverTimestamp() }, { merge:true });
+      const retryableError = new Error(gatewayMessage);
+      retryableError.retryable = true;
+      throw retryableError;
+    }
+
+    // Persist the URL for idempotent retries, but do not let a slow secondary
+    // Firestore write keep a customer waiting after Paystack has given us a URL.
+    const persistGatewayResult = Promise.all([
+      pendingRef.set({ accessCode:result.data.access_code || '', authorizationUrl:result.data.authorization_url, updatedAt:FieldValue.serverTimestamp() }, { merge:true }),
+      transactionRef.set({ status:'initialized', accessCode:result.data.access_code || '', authorizationUrl:result.data.authorization_url, updatedAt:FieldValue.serverTimestamp() }, { merge:true })
+    ]);
+    let persistenceTimer;
+    await Promise.race([
+      persistGatewayResult,
+      new Promise((_, reject) => { persistenceTimer = setTimeout(() => reject(new Error('Gateway result persistence exceeded 2500ms')), 2500); })
+    ]).catch(error => console.error('[PAYMENT] Paystack initialized; delayed result persistence:', error.message))
+      .finally(() => clearTimeout(persistenceTimer));
+
     return json(200, { authorizationUrl: result.data.authorization_url, reference, amount: totals.amountDue, deliveryFee: totals.deliveryFee, processingFee: totals.processingFee, currency: 'GHS' });
-  } catch (error) { return fail(error, error.statusCode || 400); }
+  } catch (error) {
+    return json(error.statusCode || 400, { error:error?.message || 'Something went wrong.', ...(error.retryable ? { retryable:true } : {}) });
+  }
 }
