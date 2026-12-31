@@ -6,13 +6,19 @@
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits:2, maximumFractionDigits:2 })}`;
   const products = () => Array.isArray(window.SHOPSEY_PRODUCTS) ? window.SHOPSEY_PRODUCTS : [];
   const productFor = id => products().find(item => item.id === id);
-  let cart = read(CART_KEY, []).filter(line => productFor(line.id));
+  // Keep the saved cart intact until the catalogue is available. On a cold cache,
+  // the module catalogue request may still be in flight when this script starts.
+  let cart = read(CART_KEY, []);
   let activeDiscountCode = '';
   let discountRate = 0;
   let subtotal = 0, discount = 0, deliveryFee = 0, processingFee = 0, amountDue = 0;
   let dealPricing = { subtotal:0, regularSubtotal:0, lineTotals:[], deals:[] };
   let deliverySettings = null;
   let deliveryIsAccra = null;
+  let checkoutInitialised = false;
+  let submitInFlight = false;
+  let formTouched = false;
+  let savedAddressListenerAttached = false;
 
   function accraDate() {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Africa/Accra', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -97,7 +103,7 @@
     }
     const matching = [...options.querySelectorAll('input[name="deliveryMethod"]')].find(input => input.value === previous);
     if (matching) matching.checked = true;
-    render();
+    if (checkoutInitialised) render();
   }
 
   function render() {
@@ -192,7 +198,7 @@
     }
   }
 
-  function fillCheckoutFromAccount() {
+  function fillCheckoutFromAccount({ applyDefaultAddress = !formTouched } = {}) {
     const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
     const data = window.SHOPSEY_CUSTOMER_DATA;
     if (!user || !data) return;
@@ -207,14 +213,23 @@
     const wrap = $('saved-address-select-wrap');
     const select = $('saved-address-select');
     if (wrap && select) {
+      const previousValue = select.value;
       wrap.hidden = false;
       select.innerHTML = `<option value="">Enter a new address</option>${addresses.map(address => `<option value="${String(address.id).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}">${String(address.label || 'Saved address')} · ${String(address.city || '')}</option>`).join('')}`;
       const preferred = addresses.find(address => address.isDefault) || addresses[0];
-      if (preferred) { select.value = preferred.id; applySavedAddress(preferred); }
-      select.addEventListener('change', () => {
-        const selected = addresses.find(address => address.id === select.value);
-        if (selected) applySavedAddress(selected);
-      });
+      const selected = addresses.find(address => address.id === previousValue) || preferred;
+      if (selected) {
+        select.value = selected.id;
+        if (applyDefaultAddress && !formTouched) applySavedAddress(selected);
+      }
+      if (!savedAddressListenerAttached) {
+        select.addEventListener('change', () => {
+          const latestAddresses = Array.isArray(window.SHOPSEY_CUSTOMER_DATA?.addresses) ? window.SHOPSEY_CUSTOMER_DATA.addresses : addresses;
+          const selectedAddress = latestAddresses.find(address => address.id === select.value);
+          if (selectedAddress) applySavedAddress(selectedAddress);
+        });
+        savedAddressListenerAttached = true;
+      }
     }
     $('save-account-details-wrap')?.removeAttribute('hidden');
   }
@@ -246,38 +261,22 @@
   }
 
   function withTimeout(promise, milliseconds, message) {
-    let timer;
+    let timeoutId;
     return Promise.race([
-      promise,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
-    ]).finally(() => clearTimeout(timer));
-  }
-
-  function checkoutAttemptId(payload) {
-    // Reuse the same key for an identical retry in this tab. The server uses it
-    // to avoid creating a second reservation when a customer clicks twice.
-    const storageKey = 'shopsey_checkout_attempt_v1';
-    const fingerprint = JSON.stringify(payload);
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
-      if (saved?.fingerprint === fingerprint && typeof saved.id === 'string') return saved.id;
-      const id = crypto.randomUUID ? crypto.randomUUID() : `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-      sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id }));
-      return id;
-    } catch {
-      return `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-    }
+      Promise.resolve(promise),
+      new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error(message)), milliseconds); })
+    ]).finally(() => clearTimeout(timeoutId));
   }
 
   async function submitOrder(event) {
-    event.preventDefault(); setError('');
-    if ($('pay-button')?.disabled) return;
+    event.preventDefault();
+    if (submitInFlight) return;
+    setError('');
     if (!cart.length) return setError('Your cart is empty.');
     const cartIssues = WHOLESALE_MODE ? wholesaleCartIssues() : retailCartIssues();
     if (cartIssues.length) return setError(cartIssues[0]);
     if (!$('checkout-form').reportValidity()) return;
     const form = new FormData($('checkout-form'));
-    const button = $('pay-button'); button.disabled = true; button.querySelector('span').textContent = 'Preparing secure payment…';
     const customer = {
       firstName: form.get('firstName'), lastName: form.get('lastName'), email: form.get('email'), phone: form.get('phone'),
       address: form.get('address'), city: form.get('city'), region: form.get('region'), country: 'Ghana',
@@ -285,71 +284,123 @@
       socialPlatform: form.get('socialPlatform'), socialHandle: form.get('socialHandle')
     };
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:WHOLESALE_MODE ? 'Wholesale pack' : (line.size || 'One size'), colour:WHOLESALE_MODE ? '' : (line.colour || '') }));
-    try {
-      // Saving an optional address must never hold up payment initialization.
-      saveCustomerDetailsBeforePayment(customer).catch(error => console.warn('[SHOP SEY] Could not save account details before checkout:', error.message));
+    const button = $('pay-button');
+    const buttonLabel = button.querySelector('span');
+    submitInFlight = true;
+    button.disabled = true;
+    buttonLabel.textContent = 'Preparing secure payment…';
 
-      const payload = { customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode };
-      const attemptId = checkoutAttemptId(payload);
-      const headers = {'Content-Type':'application/json', 'Idempotency-Key':attemptId};
-      // Account linking is optional. If Firebase token retrieval stalls, continue
-      // as a guest checkout rather than leaving the payment button spinning.
+    try {
+      // Account saving is best-effort and must never hold up payment. Start it in
+      // parallel, then give it only a short opportunity to finish before redirect.
+      const accountSave = saveCustomerDetailsBeforePayment(customer).catch(error => {
+        console.warn('[SHOP SEY] Could not save account details during checkout:', error.message);
+      });
+
+      const headers = {'Content-Type':'application/json', Accept:'application/json'};
       const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
       if (user) {
         try {
-          headers.Authorization = `Bearer ${await withTimeout(user.getIdToken(), 8000, 'We could not verify your sign-in in time. Please try again.')}`;
-        } catch (tokenError) {
-          console.warn('[SHOP SEY] Customer token unavailable; continuing without account linking:', tokenError.message);
+          const token = await withTimeout(user.getIdToken(), 1500, 'Authentication is taking too long.');
+          if (token) headers.Authorization = `Bearer ${token}`;
+        } catch (error) {
+          // Authentication is optional for payment. Continue using the same safe
+          // guest-payment path if the customer's token service is temporarily slow.
+          console.warn('[SHOP SEY] Continuing checkout without account linking:', error.message);
         }
       }
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
+      const requestTimeout = setTimeout(() => controller.abort(), 30000);
       let response;
       try {
         response = await fetch('/.netlify/functions/create-payment', {
           method:'POST', headers, signal:controller.signal,
-          body:JSON.stringify(payload)
+          body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode })
         });
-      } catch (requestError) {
-        if (requestError.name === 'AbortError') throw new Error('Payment setup is taking longer than expected. Please wait a moment and try again. If you have already received a payment prompt, do not start another payment.');
-        throw new Error('We could not connect to the payment service. Please check your connection and try again.');
-      } finally {
-        clearTimeout(timeout);
-      }
-      const result = await withTimeout(
-        response.json().catch(() => ({})),
-        5000,
-        'The payment service returned a delayed response. Please try again.'
-      );
-      if (!response.ok || !result.authorizationUrl) {
-        if (result.retryable) {
-          try { sessionStorage.removeItem('shopsey_checkout_attempt_v1'); } catch {}
-        }
-        throw new Error(result.error || 'We could not start the payment. Please try again.');
-      }
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('Payment is taking longer than expected. Please check your connection and try again.');
+        throw error;
+      } finally { clearTimeout(requestTimeout); }
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.authorizationUrl) throw new Error(result.error || 'We could not start the payment. Please try again.');
+      // Do not wait indefinitely for optional account sync before sending the
+      // customer to Paystack. A brief grace period lets fast saves complete.
+      await Promise.race([accountSave, new Promise(resolve => setTimeout(resolve, 700))]);
       sessionStorage.setItem('shopsey_payment_reference', result.reference);
       window.location.href = result.authorizationUrl;
     } catch (error) {
       setError(error.message || 'Please try again or contact SHOP SEY on WhatsApp.');
-      button.disabled = false; button.querySelector('span').textContent = 'Continue to secure payment';
+      button.disabled = false;
+      buttonLabel.textContent = 'Continue to secure payment';
+      submitInFlight = false;
     }
   }
-  document.addEventListener('DOMContentLoaded', async () => {
+  document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#year').forEach(node => node.textContent = new Date().getFullYear());
-    try { await window.SHOPSEY_FIREBASE_READY; } catch {}
-    try { await window.SHOPSEY_CUSTOMER_READY; } catch {}
-    fillCheckoutFromAccount();
-    try { const response = await fetch('/.netlify/functions/public-delivery-info'); if (response.ok) deliverySettings = (await response.json()).delivery || null; } catch {}
-    cart = read(CART_KEY, []).filter(line => productFor(line.id));
-    render();
-    updateDeliveryOptions();
+    const form = $('checkout-form');
+    const button = $('pay-button');
+    if (button) button.disabled = true;
+
+    // Attach checkout controls immediately. Account restoration must never delay
+    // delivery-region changes or the payment form's submit handler.
     $('region')?.addEventListener('change', updateDeliveryOptions);
     $('delivery-method-options')?.addEventListener('change', event => {
       if (event.target.matches('input[name="deliveryMethod"]')) render();
     });
-    $('checkout-form').addEventListener('submit', submitOrder);
+    form?.addEventListener('input', event => {
+      if (event.target.id !== 'saved-address-select') formTouched = true;
+    });
+    form?.addEventListener('change', event => {
+      if (event.target.id !== 'saved-address-select') formTouched = true;
+    });
+    form?.addEventListener('submit', submitOrder);
     if (WHOLESALE_MODE) { document.querySelector('.discount-entry')?.setAttribute('hidden', ''); $('checkout-deal-progress')?.setAttribute('hidden', ''); }
     $('apply-discount')?.addEventListener('click', applyDiscount);
+
+    // Account hydration is opportunistic. Cached or restored customer details
+    // can prefill the form when available, but are never a checkout prerequisite.
+    fillCheckoutFromAccount();
+    window.addEventListener('shopsey-customer-data', () => fillCheckoutFromAccount({ applyDefaultAddress: !formTouched }));
+
+    // Delivery choices are driven by the region field and appear immediately.
+    updateDeliveryOptions();
+    const deliveryController = new AbortController();
+    const deliveryTimeout = setTimeout(() => deliveryController.abort(), 4500);
+    fetch('/.netlify/functions/public-delivery-info', { signal:deliveryController.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => { if (result?.delivery) { deliverySettings = result.delivery; if (checkoutInitialised) render(); } })
+      .catch(() => {})
+      .finally(() => clearTimeout(deliveryTimeout));
+
+    function finishCheckoutInitialisation() {
+      if (checkoutInitialised || window.SHOPSEY_CATALOG_READY !== true) return;
+      checkoutInitialised = true;
+      cart = read(CART_KEY, []).filter(line => productFor(line.id));
+      render();
+      updateDeliveryOptions();
+      if (!cart.length) setError('Your cart is empty. Add items before continuing.');
+      if (button) button.disabled = !cart.length || (WHOLESALE_MODE ? wholesaleCartIssues().length > 0 : retailCartIssues().length > 0);
+    }
+
+    // The catalogue loader hydrates local cache synchronously when available.
+    // Otherwise wait for its own readiness event, with a bounded fallback.
+    if (window.SHOPSEY_CATALOG_READY === true) finishCheckoutInitialisation();
+    else if (Array.isArray(window.SHOPSEY_PRODUCTS) && window.SHOPSEY_PRODUCTS.length > 0) {
+      // A previously cached catalogue is already usable while its refresh runs.
+      checkoutInitialised = true;
+      cart = read(CART_KEY, []).filter(line => productFor(line.id));
+      render();
+      updateDeliveryOptions();
+      if (button) button.disabled = !cart.length || (WHOLESALE_MODE ? wholesaleCartIssues().length > 0 : retailCartIssues().length > 0);
+    }
+    if (!checkoutInitialised) {
+      window.addEventListener('shopsey-catalog-ready', finishCheckoutInitialisation, { once:true });
+      new Promise(resolve => setTimeout(resolve, 9000)).then(() => {
+        finishCheckoutInitialisation();
+        if (!checkoutInitialised) setError('Your products are taking longer than expected to load. Please refresh the page and try again.');
+      });
+    }
   });
 })();

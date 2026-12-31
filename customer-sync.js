@@ -39,7 +39,11 @@ function normalizeData(data = {}) {
 function cacheKey(uid) { return `${CACHE_PREFIX}${uid}`; }
 async function request(method = 'GET', payload = null) {
   if (!currentUser) throw new Error('Sign in to use your SHOP SEY account.');
-  const token = await currentUser.getIdToken();
+  let tokenTimer;
+  const token = await Promise.race([
+    currentUser.getIdToken(),
+    new Promise((_, reject) => { tokenTimer = setTimeout(() => reject(new Error('Your account authentication is taking too long.')), 6000); })
+  ]).finally(() => clearTimeout(tokenTimer));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   let response;
@@ -194,8 +198,8 @@ waitForFirebase().then(() => {
     try { await loadAccount(user); }
     catch (error) { console.warn('[SHOP SEY] Customer sync failed:', error.message); }
     finally {
-      // Checkout waits for profile/address hydration, but the account page does not.
-      // Its auth controls are already attached independently of this promise.
+      // Resolve account hydration independently; checkout controls no longer wait
+      // for this optional profile/address request to finish.
       if (!resolved) { resolved = true; readyResolve(activeData); }
     }
   });
