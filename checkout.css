@@ -322,3 +322,15 @@
 .checkout-header-actions .back-to-shop{white-space:nowrap}
 .checkout-account-link{min-height:38px;padding:4px 0}
 @media(max-width:600px){.checkout-header-actions{gap:15px}.checkout-header-actions .back-to-shop{font-size:10px}.checkout-account-link{min-width:25px}}
+
+
+/* Mobile form usability: keep iOS Safari from zooming when a field receives focus. */
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select,
+  button[contenteditable="true"] { font-size: 16px !important; }
+  input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+  .field, .terms-check, .delivery-method-field { scroll-margin-top: 88px; }
+}
+.checkout-save-account-details[hidden]{display:none!important}

@@ -101,3 +101,14 @@
  .wholesale-store-page .wholesale-cart-line input{height:38px}
  .wholesale-store-page .wholesale-toast{left:16px;right:16px;bottom:18px;text-align:center}
 }
+
+
+/* Mobile form usability: keep iOS Safari from zooming when a field receives focus. */
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select,
+  button[contenteditable="true"] { font-size: 16px !important; }
+  input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+  .field, .terms-check, .delivery-method-field { scroll-margin-top: 88px; }
+}

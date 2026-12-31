@@ -1,5 +1,8 @@
 (() => {
   const CART_KEY = 'shopsey_cart_v1';
+  const CART_TOMBSTONES_KEY = 'shopsey_cart_removed_lines_v1';
+  const cartLineKey = line => [line?.id || '', line?.size || 'One size', line?.colour || ''].join('::');
+  const currentCartOwner = () => window.SHOPSEY_FIREBASE?.customerAuth?.currentUser?.uid || readStore('shopsey_cart_owner_uid', 'guest');
   const WISHLIST_KEY = 'shopsey_wishlist_v1';
   const ORDERS_KEY = 'shopsey_orders_v1';
   const OVERRIDES_KEY = 'shopsey_product_overrides_v1';
@@ -45,7 +48,20 @@
     if (JSON.stringify(cart) !== JSON.stringify(stored)) writeStore(CART_KEY, cart);
     return cart;
   };
-  const saveCart = cart => { writeStore(CART_KEY, cart); updateCartUI(); window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: cart })); };
+  const saveCart = cart => {
+    const previous = readStore(CART_KEY, []);
+    const nextKeys = new Set((cart || []).map(cartLineKey));
+    const removed = previous.filter(line => !nextKeys.has(cartLineKey(line))).map(cartLineKey);
+    if (removed.length) {
+      const tombstones = readStore(CART_TOMBSTONES_KEY, {});
+      const owner = currentCartOwner();
+      tombstones[owner] = [...new Set([...(tombstones[owner] || []), ...removed])].slice(-200);
+      writeStore(CART_TOMBSTONES_KEY, tombstones);
+    }
+    writeStore(CART_KEY, cart);
+    updateCartUI();
+    window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: cart }));
+  };
   const getWishlist = () => readStore(WISHLIST_KEY, []);
   const money = amount => `GH₵${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
@@ -387,7 +403,7 @@
         const optionLabel = variant?.displayName || (legacyMulti ? `Multicolour ${(product.variants || []).indexOf(variant) + 1}` : line.colour) || '';
         const optionImage = variant?.images?.[0]?.url || variant?.images?.[0] || product.images?.[0] || '';
         const minimum = retailMinimum(product), step = retailStep(product);
-        return `<div class="cart-line"><img src="${safe(optionImage)}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${optionLabel ? ` · ${safe(optionLabel)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}${product.retailSetOnly ? ` · Sold in sets of ${step}` : ''}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity" ${line.quantity <= minimum ? 'disabled' : ''}>−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
+        return `<div class="cart-line"><img src="${safe(optionImage)}" alt="${safe(product.name)}"><div class="cart-line-info"><h3>${safe(product.name)}</h3><p>${safe(line.size || 'One size')}${optionLabel ? ` · ${safe(optionLabel)}` : ''}</p><p>${product.availability === 'china' ? 'China order · full payment' : product.availability === 'handmade' ? 'Custom made · full payment' : 'Readily available'}${product.retailSetOnly ? ` · Sold in sets of ${step}` : ''}</p><div class="cart-line-actions"><div class="qty-control"><button data-cart-qty="${safe(line.id)}" data-change="-1" aria-label="Reduce quantity" ${line.quantity <= minimum ? 'disabled' : ''}>−</button><span>${line.quantity}</span><button data-cart-qty="${safe(line.id)}" data-change="1" aria-label="Increase quantity">+</button></div><button class="remove-line" data-remove-line="${safe(line.id)}" data-remove-size="${safe(line.size || 'One size')}" data-remove-colour="${safe(line.colour || '')}">Remove</button></div></div><div class="cart-line-price">${lineTotal < retailTotal ? `<s>${money(retailTotal)}</s>` : ''}<strong>${money(lineTotal)}</strong></div></div>`;
       }).join('');
       container.innerHTML = `${progress}${lines}`;
     }
@@ -754,7 +770,7 @@
         saveCart(cart);
       }
       const removeButton = event.target.closest('[data-remove-line]');
-      if (removeButton) saveCart(getCart().filter(item => item.id !== removeButton.dataset.removeLine));
+      if (removeButton) saveCart(getCart().filter(item => !(item.id === removeButton.dataset.removeLine && (item.size || 'One size') === (removeButton.dataset.removeSize || 'One size') && (item.colour || '') === (removeButton.dataset.removeColour || ''))));
     });
     document.querySelectorAll('.newsletter-form').forEach(form => form.addEventListener('submit', async event => {
       event.preventDefault();

@@ -136,7 +136,7 @@ function setSignedIn(user, serverData = null) {
   $('account-layout').classList.add('is-signed-in');
   $('account-signout').hidden = false;
   renderAccountData(serverData || window.SHOPSEY_CUSTOMER_DATA || accountData);
-  loadOrders(user).catch(error => { $('order-history-content').innerHTML = `<p class="account-auth-feedback">${escapeHTML(error.message)}</p>`; });
+  loadOrders(user).catch(error => { $('order-history-content').innerHTML = `<p class="account-auth-feedback">We couldn't load your order history right now. Please refresh this page and try again. ${escapeHTML(error.message || '')}</p>`; });
 }
 function setSignedOut() {
   $('account-session-loading').hidden = true;
@@ -276,14 +276,14 @@ async function init() {
       }
     } catch (error) {
       const messages = {
-        'auth/invalid-credential': 'The email address or password is incorrect.',
-        'auth/user-not-found': 'No customer account was found with this email. Create an account first.',
-        'auth/wrong-password': 'The email address or password is incorrect.',
-        'auth/weak-password': 'Use a password with at least 6 characters.',
-        'auth/invalid-email': 'Enter a valid email address.',
+        'auth/invalid-credential': "We couldn't sign you in. If you haven't created an account yet, choose Create account. Otherwise, check your email address and password.",
+        'auth/user-not-found': 'No customer account was found with this email. Please choose Create account to register first.',
+        'auth/wrong-password': 'That password does not match this email address. Check it or use Forgot password.',
+        'auth/weak-password': 'Your password is too short. Use at least 6 characters.',
+        'auth/invalid-email': 'That email address is not valid. Check the spelling and try again.',
         'auth/too-many-requests': 'Too many attempts. Please wait a little and try again.'
       };
-      feedback(messages[error.code] || error.message || 'We could not complete your request. Please try again.');
+      feedback(messages[error.code] || (mode === 'signup' ? (error.message || 'We could not create your account. Check the details and try again.') : (error.message || 'We could not sign you in. Check your details and try again.')));
     } finally {
       button.disabled = false;
       button.textContent = mode === 'signin' ? 'Sign in' : signupCodeRequested ? 'Verify & create account' : 'Send verification code';

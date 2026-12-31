@@ -16,7 +16,20 @@
       <div class="receipt-totals"><div class="receipt-total-line"><span>Subtotal</span><strong>${money(order.subtotal)}</strong></div>${Number(order.deliveryFee || 0) > 0 ? `<div class="receipt-total-line"><span>Bus delivery</span><strong>${money(order.deliveryFee)}</strong></div>` : ''}${Number(order.processingFee || 0) > 0 ? `<div class="receipt-total-line"><span>Processing fee</span><strong>${money(order.processingFee)}</strong></div>` : ''}<div class="receipt-total-line total"><span>Amount paid</span><strong>${money(order.amountPaid)}</strong></div></div>`;
     actions.hidden = false;
     if (order.orderType === 'wholesale') localStorage.removeItem('shopsey_wholesale_cart_v1');
-    else { localStorage.removeItem('shopsey_cart_v1'); window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: [] })); }
+    else {
+      // Record removals before clearing local storage. If customer sync has not
+      // hydrated yet, these tombstones stop the old cloud cart restoring paid items.
+      try {
+        const oldCart = JSON.parse(localStorage.getItem('shopsey_cart_v1') || '[]');
+        const owner = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser?.uid || localStorage.getItem('shopsey_cart_owner_uid') || 'guest';
+        const tombstones = JSON.parse(localStorage.getItem('shopsey_cart_removed_lines_v1') || '{}');
+        const removed = oldCart.filter(line => line?.id).map(line => [line.id, line.size || 'One size', line.colour || ''].join('::'));
+        tombstones[owner] = [...new Set([...(tombstones[owner] || []), ...removed])].slice(-200);
+        localStorage.setItem('shopsey_cart_removed_lines_v1', JSON.stringify(tombstones));
+      } catch {}
+      localStorage.removeItem('shopsey_cart_v1');
+      window.dispatchEvent(new CustomEvent('shopsey-cart-changed', { detail: [] }));
+    }
   }
   document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('year').textContent = new Date().getFullYear();
@@ -46,6 +59,7 @@
       const syncSavedCart = window.SHOPSEY_CUSTOMER_ACCOUNT?.syncNow;
       if (typeof syncSavedCart === 'function') syncSavedCart().catch(error => console.warn('[SHOP SEY] Could not clear the saved account cart:', error.message));
       try { sessionStorage.removeItem('shopsey_payment_attempt_v1'); sessionStorage.removeItem('shopsey_payment_attempt_reference'); } catch {}
+      try { localStorage.removeItem('shopsey_payment_attempt_v1'); } catch {}
     } catch (error) { showError(error.message || 'Please refresh this page or contact SHOP SEY.'); }
   });
   document.getElementById('print-receipt')?.addEventListener('click', () => window.print());

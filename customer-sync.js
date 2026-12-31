@@ -4,6 +4,10 @@ const CART_KEY = 'shopsey_cart_v1';
 const WISHLIST_KEY = 'shopsey_wishlist_v1';
 const CACHE_PREFIX = 'shopsey_customer_cache_v2_';
 const CART_OWNER_KEY = 'shopsey_cart_owner_uid';
+const CART_TOMBSTONES_KEY = 'shopsey_cart_removed_lines_v1';
+const cartLineKey = line => [line?.id || '', line?.size || 'One size', line?.colour || ''].join('::');
+function removedCartKeys(uid) { const all=read(CART_TOMBSTONES_KEY, {}); return new Set(Array.isArray(all?.[uid]) ? all[uid] : []); }
+function clearRemovedCartKeys(uid) { const all=read(CART_TOMBSTONES_KEY, {}); if (all && Object.hasOwn(all, uid)) { delete all[uid]; write(CART_TOMBSTONES_KEY, all); } }
 const CACHE_TTL = 5 * 60 * 1000;
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
@@ -14,9 +18,10 @@ let activeData = null;
 let readyResolve;
 window.SHOPSEY_CUSTOMER_READY = new Promise(resolve => { readyResolve = resolve; });
 
-function mergeCart(localCart, cloudCart) {
+function mergeCart(localCart, cloudCart, uid) {
   const map = new Map();
-  [...(cloudCart || []), ...(localCart || [])].forEach(line => {
+  const removed = removedCartKeys(uid);
+  [...(cloudCart || []).filter(line => !removed.has(cartLineKey(line))), ...(localCart || [])].forEach(line => {
     if (!line?.id) return;
     const key = [line.id, line.size || 'One size', line.colour || ''].join('::');
     const current = map.get(key);
@@ -126,7 +131,7 @@ async function loadAccount(user) {
   data = normalizeData(data);
   const localCart = canUseLocalShoppingData ? read(CART_KEY, []) : [];
   const localWishlist = canUseLocalShoppingData ? read(WISHLIST_KEY, []) : [];
-  const mergedCart = mergeCart(localCart, data.savedCart);
+  const mergedCart = mergeCart(localCart, data.savedCart, user.uid);
   const mergedWishlist = [...new Set([...(data.wishlistIds || []), ...(localWishlist || [])])].slice(0, 200);
   applyingCloudData = true;
   try {
@@ -158,6 +163,7 @@ async function loadAccount(user) {
       const result = await request('POST', payload);
       if (currentUser?.uid !== user.uid) return;
       activeData = { ...activeData, savedCart: result.savedCart || payload.savedCart, wishlistIds: result.wishlistIds || payload.wishlistIds };
+      clearRemovedCartKeys(user.uid);
       write(cacheKey(user.uid), { savedAt: Date.now(), data: activeData });
       expose(activeData);
     }

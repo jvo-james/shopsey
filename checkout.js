@@ -20,17 +20,41 @@
   let formTouched = false;
   let savedAddressListenerAttached = false;
   const PAYMENT_ATTEMPT_KEY = 'shopsey_payment_attempt_v1';
+  const GUEST_DETAILS_KEY = 'shopsey_guest_checkout_details_v1';
+  let guestDetailsRestored = false;
+  let guestDetailsSaveTimer = null;
+  let memoryPaymentAttempt = null;
   function checkoutFingerprint(customer, items) { return JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode }); }
   function paymentAttemptId(fingerprint) {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null');
-      if (saved?.fingerprint === fingerprint && /^[A-Za-z0-9_-]{16,80}$/.test(saved.id || '')) return saved.id;
-      const id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g, '');
-      sessionStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify({ id, fingerprint }));
-      return id;
-    } catch { return `${Date.now()}${Math.random().toString(36).slice(2, 18)}`; }
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null'); } catch {}
+    if (!saved) { try { saved = JSON.parse(localStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null'); } catch {} }
+    saved = saved || memoryPaymentAttempt;
+    if (saved?.id && /^[A-Za-z0-9_-]{16,80}$/.test(saved.id)) {
+      if (saved.fingerprint === fingerprint) return saved.id;
+      if (['initialized','uncertain'].includes(saved.status)) {
+        const blocked = new Error('A previous payment attempt may still be active. To prevent a duplicate charge, please return to the same checkout details and continue that attempt, or contact SHOP SEY to check it before changing your details.');
+        blocked.paymentAttemptLocked = true;
+        throw blocked;
+      }
+    }
+    const id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g, '');
+    memoryPaymentAttempt = { id, fingerprint, status:'created' };
+    try { sessionStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify(memoryPaymentAttempt)); } catch {}
+    try { localStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify(memoryPaymentAttempt)); } catch {}
+    return id;
   }
-  function clearPaymentAttempt() { try { sessionStorage.removeItem(PAYMENT_ATTEMPT_KEY); } catch {} }
+  function updatePaymentAttemptStatus(status, reference = '') {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null') || JSON.parse(localStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null') || memoryPaymentAttempt || {};
+      if (saved.id) {
+        memoryPaymentAttempt = { ...saved, status, ...(reference ? { reference } : {}) };
+        try { sessionStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify(memoryPaymentAttempt)); } catch {}
+        try { localStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify(memoryPaymentAttempt)); } catch {}
+      }
+    } catch { if (memoryPaymentAttempt) memoryPaymentAttempt = { ...memoryPaymentAttempt, status, ...(reference ? { reference } : {}) }; }
+  }
+  function clearPaymentAttempt() { memoryPaymentAttempt = null; try { sessionStorage.removeItem(PAYMENT_ATTEMPT_KEY); } catch {} try { localStorage.removeItem(PAYMENT_ATTEMPT_KEY); } catch {} }
 
   function accraDate() {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Africa/Accra', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -101,6 +125,8 @@
     const note = $('delivery-method-note');
     if (!options) return;
     const previous = selectedDeliveryMethod();
+    let savedMethod = '';
+    if (!previous && !window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) { try { savedMethod = JSON.parse(localStorage.getItem(GUEST_DETAILS_KEY) || 'null')?.fields?.deliveryMethod || ''; } catch {} }
     deliveryIsAccra = region ? region.toLowerCase() === 'greater accra' : null;
 
     if (!region) {
@@ -113,7 +139,7 @@
       options.innerHTML = deliveryChoice('Delivery company', 'fa-truck-fast', 'Delivery company', 'Delivered by a courier to your doorstep.', 'No fee today', 'No charge at checkout') + deliveryChoice('Bus delivery', 'fa-bus', 'Bus delivery', 'Your parcel is sent through a bus service.', 'GH₵25 today', 'Added to your checkout total');
       if (note) note.innerHTML = '<strong>Outside Accra:</strong> Choose a delivery company for doorstep delivery, or choose bus delivery. The GH₵25 bus delivery fee is added to your checkout total and paid with your order. The delivery company brings the parcel to your doorstep. No delivery charge is added to this checkout.';
     }
-    const matching = [...options.querySelectorAll('input[name="deliveryMethod"]')].find(input => input.value === previous);
+    const matching = [...options.querySelectorAll('input[name="deliveryMethod"]')].find(input => input.value === (previous || savedMethod));
     if (matching) matching.checked = true;
     if (checkoutInitialised) render();
   }
@@ -182,6 +208,38 @@
     else setError('');
   }
   function setError(message) { $('checkout-error').textContent = message || ''; }
+  function checkoutCustomerFields() {
+    const ids = ['customer-email','first-name','last-name','phone','address','city','region','delivery-notes','social-platform','social-handle'];
+    return { ...Object.fromEntries(ids.map(id => [id, $(id)?.value || ''])), deliveryMethod:selectedDeliveryMethod() };
+  }
+  function saveGuestCheckoutDetails() {
+    if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
+    try { localStorage.setItem(GUEST_DETAILS_KEY, JSON.stringify({ savedAt:Date.now(), fields:checkoutCustomerFields() })); } catch {}
+  }
+  function restoreGuestCheckoutDetails() {
+    if (window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(GUEST_DETAILS_KEY) || 'null');
+      if (!saved?.fields || Date.now() - Number(saved.savedAt || 0) > 180 * 24 * 60 * 60 * 1000) return;
+      Object.entries(saved.fields).forEach(([id,value]) => { const field=$(id); if (field && !field.value && typeof value === 'string') field.value=value; });
+      guestDetailsRestored = true;
+      if ($('region')?.value) updateDeliveryOptions();
+    } catch {}
+  }
+  function validateAndFocusFirstInvalid() {
+    const form = $('checkout-form');
+    if (form.checkValidity()) return true;
+    const invalid = form.querySelector(':invalid');
+    if (invalid) {
+      const target = invalid.closest('.field, .terms-check, .delivery-method-field') || invalid;
+      target.scrollIntoView({ behavior:'smooth', block:'center' });
+      window.setTimeout(() => {
+        try { invalid.focus({ preventScroll:true }); } catch { invalid.focus(); }
+        invalid.reportValidity?.();
+      }, 220);
+    }
+    return false;
+  }
   async function applyDiscount() {
     const code = $('discount-code').value.trim().toUpperCase();
     const feedback = $('discount-feedback');
@@ -213,6 +271,8 @@
   function fillCheckoutFromAccount({ applyDefaultAddress = !formTouched } = {}) {
     const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
     const data = window.SHOPSEY_CUSTOMER_DATA;
+    const saveWrap = $('save-account-details-wrap');
+    if (saveWrap) saveWrap.hidden = !user;
     if (!user || !data) return;
     const profile = data.profile || {};
     const fillIfEmpty = (id, value) => { const field = $(id); if (field && !field.value && value) field.value = value; };
@@ -221,7 +281,7 @@
     fillIfEmpty('last-name', profile.lastName);
     fillIfEmpty('phone', profile.phone);
     const addresses = Array.isArray(data.addresses) ? data.addresses : [];
-    if (!addresses.length) { $('save-account-details-wrap')?.removeAttribute('hidden'); return; }
+    if (!addresses.length) return;
     const wrap = $('saved-address-select-wrap');
     const select = $('saved-address-select');
     if (wrap && select) {
@@ -243,7 +303,7 @@
         savedAddressListenerAttached = true;
       }
     }
-    $('save-account-details-wrap')?.removeAttribute('hidden');
+    if (saveWrap) saveWrap.hidden = false;
   }
   function applySavedAddress(address) {
     if (!address) return;
@@ -287,7 +347,7 @@
     if (!cart.length) return setError('Your cart is empty.');
     const cartIssues = WHOLESALE_MODE ? wholesaleCartIssues() : retailCartIssues();
     if (cartIssues.length) return setError(cartIssues[0]);
-    if (!$('checkout-form').reportValidity()) return;
+    if (!validateAndFocusFirstInvalid()) return;
     const form = new FormData($('checkout-form'));
     const customer = {
       firstName: form.get('firstName'), lastName: form.get('lastName'), email: form.get('email'), phone: form.get('phone'),
@@ -295,6 +355,7 @@
       deliveryMethod: form.get('deliveryMethod'), deliveryDestination: '', notes: form.get('notes'),
       socialPlatform: form.get('socialPlatform'), socialHandle: form.get('socialHandle')
     };
+    saveGuestCheckoutDetails();
     const items = cart.map(line => ({ id:line.id, quantity:line.quantity, size:WHOLESALE_MODE ? 'Wholesale pack' : (line.size || 'One size'), colour:WHOLESALE_MODE ? '' : (line.colour || '') }));
     const button = $('pay-button');
     const buttonLabel = button.querySelector('span');
@@ -303,14 +364,13 @@
     buttonLabel.textContent = 'Preparing secure payment…';
 
     try {
-      // Account saving is best-effort and must never hold up payment. Start it in
-      // parallel, then give it only a short opportunity to finish before redirect.
-      const accountSave = saveCustomerDetailsBeforePayment(customer).catch(error => {
-        console.warn('[SHOP SEY] Could not save account details during checkout:', error.message);
-      });
-
       const fingerprint = checkoutFingerprint(customer, items);
       const attemptId = paymentAttemptId(fingerprint);
+      // Saving details is optional and only applies to signed-in customers. It
+      // must never delay the payment redirect. The account sync can complete later.
+      saveCustomerDetailsBeforePayment(customer).catch(error => {
+        console.warn('[SHOP SEY] Could not save account details during checkout:', error.message);
+      });
       let approvedAmount = null;
       try { const savedAmount = JSON.parse(sessionStorage.getItem('shopsey_payment_server_amount') || 'null'); if (savedAmount?.attemptId === attemptId && Number.isFinite(Number(savedAmount.amount))) approvedAmount = Number(savedAmount.amount); } catch {}
       if (approvedAmount !== null) amountDue = approvedAmount;
@@ -355,25 +415,23 @@
           return;
         }
         const error = new Error(result.error || 'We could not start the payment. Please try again.');
-        error.paymentUncertain = response.status === 409 || response.status >= 500 || result.uncertain === true;
+        error.paymentUncertain = response.ok || response.status === 409 || response.status >= 500 || result.uncertain === true;
         error.retryable = result.retryable === true;
         throw error;
       }
-      // Do not wait indefinitely for optional account sync before sending the
-      // customer to Paystack. A brief grace period lets fast saves complete.
-      await Promise.race([accountSave, new Promise(resolve => setTimeout(resolve, 700))]);
-      sessionStorage.setItem('shopsey_payment_reference', result.reference);
-      sessionStorage.setItem('shopsey_payment_attempt_reference', result.reference);
+      updatePaymentAttemptStatus('initialized', result.reference);
+      try { sessionStorage.setItem('shopsey_payment_reference', result.reference); sessionStorage.setItem('shopsey_payment_attempt_reference', result.reference); } catch {}
       try { sessionStorage.removeItem('shopsey_payment_server_amount'); } catch {}
       window.location.href = result.authorizationUrl;
     } catch (error) {
       setError(error.message || 'Please try again or contact SHOP SEY on WhatsApp.');
       if (error.paymentUncertain) {
+        updatePaymentAttemptStatus('uncertain');
         button.disabled = true;
         buttonLabel.textContent = 'Checking payment status…';
         // Keep the same idempotency key so a page reload cannot reserve stock twice.
       } else {
-        if (error.retryable || !error.status) { clearPaymentAttempt(); try { sessionStorage.removeItem('shopsey_payment_server_amount'); } catch {} }
+        if (!error.paymentAttemptLocked && (error.retryable || !error.status)) { clearPaymentAttempt(); try { sessionStorage.removeItem('shopsey_payment_server_amount'); } catch {} }
         button.disabled = false;
         buttonLabel.textContent = 'Continue to secure payment';
         submitInFlight = false;
@@ -394,9 +452,13 @@
     });
     form?.addEventListener('input', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
+      clearTimeout(guestDetailsSaveTimer);
+      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 180);
     });
     form?.addEventListener('change', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
+      clearTimeout(guestDetailsSaveTimer);
+      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 80);
     });
     form?.addEventListener('submit', submitOrder);
     if (WHOLESALE_MODE) { document.querySelector('.discount-entry')?.setAttribute('hidden', ''); $('checkout-deal-progress')?.setAttribute('hidden', ''); }
@@ -404,8 +466,18 @@
 
     // Account hydration is opportunistic. Cached or restored customer details
     // can prefill the form when available, but are never a checkout prerequisite.
+    restoreGuestCheckoutDetails();
+    if (!window.SHOPSEY_FIREBASE?.customerAuth?.currentUser && $('save-account-details-wrap')) $('save-account-details-wrap').hidden = true;
     fillCheckoutFromAccount();
-    window.addEventListener('shopsey-customer-data', () => fillCheckoutFromAccount({ applyDefaultAddress: !formTouched }));
+    window.addEventListener('shopsey-customer-data', event => {
+      const signedIn = Boolean(window.SHOPSEY_FIREBASE?.customerAuth?.currentUser && event.detail);
+      if (signedIn && guestDetailsRestored && !formTouched) {
+        ['customer-email','first-name','last-name','phone','address','city','region','delivery-notes','social-platform','social-handle'].forEach(id => { if ($(id)) $(id).value=''; });
+        guestDetailsRestored = false;
+      }
+      fillCheckoutFromAccount({ applyDefaultAddress: !formTouched });
+      if (!signedIn && !window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) restoreGuestCheckoutDetails();
+    });
 
     // Delivery choices are driven by the region field and appear immediately.
     updateDeliveryOptions();
