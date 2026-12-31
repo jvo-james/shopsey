@@ -1,7 +1,5 @@
 import { db, FieldValue } from '../lib/firebase.mjs';
 import { paystackVerify, finalizeSuccessfulPayment, releaseOrderReservations } from '../lib/order-service.mjs';
-import { sendEmail } from '../lib/mailer.mjs';
-import { paymentFailedEmail } from '../lib/email-templates.mjs';
 
 export async function handler() {
   if (!db) return { statusCode: 503, body: 'Firebase is not configured.' };
@@ -35,9 +33,8 @@ export async function handler() {
       }
       await releaseOrderReservations(doc.id, 'expired');
       await db.collection('transactions').doc(doc.id).set({ status: 'expired', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      if (pending.customer?.email) {
-        await sendEmail({ to: pending.customer.email, ...paymentFailedEmail(pending), eventKey: `payment-expired-${doc.id}` }).catch(() => {});
-      }
+      // Incomplete or expired payment attempts do not trigger customer emails.
+      // The administrator controls abandoned-cart follow-ups from the dashboard.
       released++;
     } catch (error) {
       // Leave stock reserved when Paystack is unreachable; retry in a later run.

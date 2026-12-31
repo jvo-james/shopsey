@@ -195,7 +195,7 @@ export async function handler(event) {
         throw Object.assign(new Error('The live product total has changed. Please review the updated amount before continuing.'), { statusCode:409, priceChanged:true, amount:amountDue });
       }
       const pending = {
-        reference, customer, customerUid, items, subtotal, regularSubtotal: isWholesaleOrder ? subtotal : money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
+        reference, customer, customerUid, items, abandonedCartId: /^[A-Za-z0-9_-]{16,80}$/.test(String(body.abandonedCartId || '')) ? String(body.abandonedCartId) : '', subtotal, regularSubtotal: isWholesaleOrder ? subtotal : money2(dealPricing.lineTotals.reduce((sum, value, index) => sum + Number(productById.get(normalized[index].id)?.price || 0) * normalized[index].quantity, 0)), deals: dealPricing.deals, discount, discountCode, deliveryFee, processingFee,
         orderType: isWholesaleOrder ? 'wholesale' : 'retail', wholesale: isWholesaleOrder,
         amountDue, amountKobo, currency: 'GHS', paymentStatus: 'pending', status: 'pending',
         orderStatus: 'Awaiting payment', source: 'website', stockReserved: true,

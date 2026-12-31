@@ -2,7 +2,7 @@ import { db, FieldValue } from '../lib/firebase.mjs';
 import { json } from '../lib/http.mjs';
 import { verifyPaystackWebhook, paystackVerify, finalizeSuccessfulPayment, releaseOrderReservations } from '../lib/order-service.mjs';
 import { sendEmail } from '../lib/mailer.mjs';
-import { paymentFailedEmail, refundEmail, refundFailedEmail } from '../lib/email-templates.mjs';
+import { refundEmail, refundFailedEmail } from '../lib/email-templates.mjs';
 
 async function processEvent(payload) {
   const data = payload.data || {};
@@ -27,9 +27,8 @@ async function processEvent(payload) {
         currency: data.currency || 'GHS', customerEmail: data.customer?.email || pending.customer?.email || '',
         createdAt: FieldValue.serverTimestamp(), gatewayResponse: data.gateway_response || ''
       }, { merge: true });
-      if (pending.customer?.email) {
-        await sendEmail({ to: pending.customer.email, ...paymentFailedEmail(pending), eventKey: `payment-failed-${reference}` }).catch(() => {});
-      }
+      // Do not email customers automatically when a payment is incomplete or fails.
+      // The administrator can contact abandoned carts manually from the dashboard.
     }
     return;
   }
