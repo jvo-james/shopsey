@@ -12,6 +12,8 @@ let orders = [], transactions = [], products = [], discounts = [], customers = [
 let abandonedCartsFetchedAt = 0, abandonedCartsFetchPromise = null;
 const ABANDONED_CARTS_CACHE_MS = 60000;
 let selectedAbandonedCarts = new Set();
+let pendingOrders = [];
+let pendingOrdersLoadedAt = 0;
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
 const productVariantUploadStates = new Map();
@@ -600,6 +602,42 @@ function bindStoreVideoStudio() {
   zone?.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('is-dragging'); const file = [...(event.dataTransfer?.files || [])].find(item => item.type.startsWith('video/')); if (file) chooseStoreVideoFile(file); });
 }
 
+
+function renderPendingOrders() {
+  const rows = pendingOrders.map(order => {
+    const customer = order.customer || {};
+    const items = (order.items || []).map(item => `${item.name || item.id} × ${Number(item.quantity || 1)}`).join(', ');
+    const status = String(order.paymentStatus || order.status || 'pending');
+    const canRestore = !['paid','success','successful'].includes(status.toLowerCase());
+    return `<tr><td><strong>${safe(order.reference)}</strong><small>${dateText(order.createdAt)}</small></td><td><strong>${safe(`${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'Customer')}</strong><small>${safe(customer.email || 'No email')}</small><small>${safe(customer.phone || '')}</small></td><td>${safe(items || 'No saved items')}</td><td>${money(order.amountDue)}</td><td>${statusPill(status)}</td><td>${canRestore ? `<button class="admin-small-action" type="button" data-restore-pending="${safe(order.reference)}">Restore cart</button>` : '<span class="admin-muted-inline">Already paid</span>'}</td></tr>`;
+  }).join('');
+  $('pending-orders-table').innerHTML = `<table class="admin-table"><thead><tr><th>Payment reference</th><th>Customer</th><th>Saved items</th><th>Amount</th><th>Payment status</th><th>Action</th></tr></thead><tbody>${rows || '<tr><td class="admin-empty" colspan="6">No pending payment attempts found.</td></tr>'}</tbody></table>`;
+}
+async function refreshPendingOrders(force = false) {
+  if (!force && pendingOrders.length && Date.now() - pendingOrdersLoadedAt < 60000) { renderPendingOrders(); return; }
+  const token = await getAuthToken();
+  const response = await fetch('/.netlify/functions/admin-pending-orders', { headers:{ Authorization:`Bearer ${token}`, Accept:'application/json' } });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not load pending orders.');
+  pendingOrders = Array.isArray(result.pendingOrders) ? result.pendingOrders : [];
+  pendingOrdersLoadedAt = Date.now();
+  renderPendingOrders();
+}
+async function restorePendingOrder(reference, button) {
+  if (!confirm('Restore this pending order as a saved cart? This will not charge the customer or change the payment status.')) return;
+  const original = button.textContent; button.disabled = true; button.textContent = 'Restoring…';
+  try {
+    const result = await api('admin-pending-orders', { action:'restore', reference });
+    const url = result.recoveryUrl;
+    const copied = await navigator.clipboard?.writeText(url).then(() => true).catch(() => false);
+    const win = window.open(url, '_blank', 'noopener');
+    toast(copied ? 'Cart restored. Recovery link copied and opened.' : 'Cart restored. Recovery link opened.');
+    if (!win) prompt('Cart restored. Copy this recovery link:', url);
+    await refreshPendingOrders(true);
+  } catch (error) { toast(error.message); }
+  finally { button.disabled = false; button.textContent = original; }
+}
+
 function renderAbandonedCarts() {
   const selected=[...selectedAbandonedCarts];
   $('abandoned-selection-count').textContent=`${selected.length} selected`;
@@ -651,6 +689,7 @@ function setTab(tab) {
   history.replaceState(null,'',`#${tab}`);
   if (tab === 'videos') renderStoreVideos();
   if (tab === 'abandoned-carts') refreshAbandonedCarts().catch(error=>toast(error.message));
+  if (tab === 'pending-orders') refreshPendingOrders().catch(error=>toast(error.message));
   if (window.matchMedia('(max-width: 850px)').matches) toggleMobileSidebar(false);
 }
 function openOrder(reference) {
