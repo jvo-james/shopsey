@@ -62,7 +62,10 @@ export async function handler(event) {
         }
       }
     }
-    return json(200, { assets });
+    return json(200, { assets }, {
+      'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+      'Netlify-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400'
+    });
   } catch (error) {
     console.error('[SHOP SEY] Could not load public site images:', error);
     return json(500, { assets: {}, error: 'Could not load store images.' });

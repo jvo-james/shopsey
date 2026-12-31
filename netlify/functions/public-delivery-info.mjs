@@ -6,7 +6,11 @@ export async function handler(event) {
   if (!db) return json(200, { delivery: null });
   try {
     const snapshot = await db.collection('settings').doc('delivery').get();
-    if (!snapshot.exists) return json(200, { delivery: null });
+    const publicCacheHeaders = {
+      'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+      'Netlify-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400'
+    };
+    if (!snapshot.exists) return json(200, { delivery: null }, publicCacheHeaders);
     const data = snapshot.data() || {};
     const fee = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
     return json(200, { delivery: {
@@ -16,7 +20,7 @@ export async function handler(event) {
       dispatchDays: String(data.dispatchDays || '').slice(0, 240),
       deliveryInfo: String(data.deliveryInfo || '').slice(0, 2400),
       exchangeInfo: String(data.exchangeInfo || '').slice(0, 2400)
-    } });
+    } }, publicCacheHeaders);
   } catch (error) {
     console.error('Public delivery information could not be loaded:', error);
     return json(200, { delivery: null });
