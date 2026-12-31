@@ -151,6 +151,8 @@ async function loadAccount(user) {
       return activeData;
     },
     syncNow: async () => {
+      clearTimeout(syncTimer);
+      syncTimer = null;
       if (currentUser?.uid !== user.uid) return;
       const payload = { savedCart: read(CART_KEY, []), wishlistIds: read(WISHLIST_KEY, []) };
       const result = await request('POST', payload);

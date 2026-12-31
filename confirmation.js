@@ -24,13 +24,28 @@
     const reference = params.get('reference') || params.get('trxref') || sessionStorage.getItem('shopsey_payment_reference');
     if (!reference) { showError('The payment reference is missing from this page.'); return; }
     try {
-      try { await window.SHOPSEY_CUSTOMER_READY; } catch {}
-      const response = await fetch(`/.netlify/functions/verify-payment?reference=${encodeURIComponent(reference)}`);
-      const result = await response.json();
-      if (!response.ok || !result.confirmed || !result.order) throw new Error(result.error || 'The payment is still being verified. Refresh this page in a moment.');
+      // Receipt verification is independent of customer-account/catalogue hydration.
+      let result = null;
+      let lastError = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch(`/.netlify/functions/verify-payment?reference=${encodeURIComponent(reference)}`, { signal:controller.signal, headers:{Accept:'application/json'} });
+          result = await response.json().catch(() => ({}));
+          if (response.ok && result.confirmed && result.order) break;
+          if (response.status !== 202 && response.status < 500) throw new Error(result.error || result.message || 'We could not verify this payment yet.');
+          lastError = new Error(result.message || result.error || 'Payment confirmation is taking longer than expected.');
+        } catch (error) {
+          lastError = error.name === 'AbortError' ? new Error('Payment verification is taking longer than expected.') : error;
+        } finally { clearTimeout(timer); }
+        if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+      }
+      if (!result?.confirmed || !result?.order) throw lastError || new Error('Your payment is still being confirmed. Please refresh this page shortly; do not pay again.');
       draw(result.order);
       const syncSavedCart = window.SHOPSEY_CUSTOMER_ACCOUNT?.syncNow;
-      if (typeof syncSavedCart === 'function') await syncSavedCart().catch(error => console.warn('[SHOP SEY] Could not clear the saved account cart:', error.message));
+      if (typeof syncSavedCart === 'function') syncSavedCart().catch(error => console.warn('[SHOP SEY] Could not clear the saved account cart:', error.message));
+      try { sessionStorage.removeItem('shopsey_payment_attempt_v1'); sessionStorage.removeItem('shopsey_payment_attempt_reference'); } catch {}
     } catch (error) { showError(error.message || 'Please refresh this page or contact SHOP SEY.'); }
   });
   document.getElementById('print-receipt')?.addEventListener('click', () => window.print());

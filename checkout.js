@@ -19,6 +19,18 @@
   let submitInFlight = false;
   let formTouched = false;
   let savedAddressListenerAttached = false;
+  const PAYMENT_ATTEMPT_KEY = 'shopsey_payment_attempt_v1';
+  function checkoutFingerprint(customer, items) { return JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode }); }
+  function paymentAttemptId(fingerprint) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PAYMENT_ATTEMPT_KEY) || 'null');
+      if (saved?.fingerprint === fingerprint && /^[A-Za-z0-9_-]{16,80}$/.test(saved.id || '')) return saved.id;
+      const id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g, '');
+      sessionStorage.setItem(PAYMENT_ATTEMPT_KEY, JSON.stringify({ id, fingerprint }));
+      return id;
+    } catch { return `${Date.now()}${Math.random().toString(36).slice(2, 18)}`; }
+  }
+  function clearPaymentAttempt() { try { sessionStorage.removeItem(PAYMENT_ATTEMPT_KEY); } catch {} }
 
   function accraDate() {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Africa/Accra', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -297,7 +309,12 @@
         console.warn('[SHOP SEY] Could not save account details during checkout:', error.message);
       });
 
-      const headers = {'Content-Type':'application/json', Accept:'application/json'};
+      const fingerprint = checkoutFingerprint(customer, items);
+      const attemptId = paymentAttemptId(fingerprint);
+      let approvedAmount = null;
+      try { const savedAmount = JSON.parse(sessionStorage.getItem('shopsey_payment_server_amount') || 'null'); if (savedAmount?.attemptId === attemptId && Number.isFinite(Number(savedAmount.amount))) approvedAmount = Number(savedAmount.amount); } catch {}
+      if (approvedAmount !== null) amountDue = approvedAmount;
+      const headers = {'Content-Type':'application/json', Accept:'application/json', 'Idempotency-Key':attemptId};
       const user = window.SHOPSEY_FIREBASE?.customerAuth?.currentUser;
       if (user) {
         try {
@@ -316,25 +333,51 @@
       try {
         response = await fetch('/.netlify/functions/create-payment', {
           method:'POST', headers, signal:controller.signal,
-          body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode })
+          body:JSON.stringify({ customer, items, wholesale:WHOLESALE_MODE, discountCode:WHOLESALE_MODE ? '' : activeDiscountCode, displayedAmount:approvedAmount ?? amountDue })
         });
       } catch (error) {
-        if (error.name === 'AbortError') throw new Error('Payment is taking longer than expected. Please check your connection and try again.');
-        throw error;
+        const uncertain = new Error(error.name === 'AbortError' ? 'Payment is taking longer than expected. Your payment attempt is being checked. Please do not submit another payment. Refresh this page in a moment or contact SHOP SEY with your checkout details.' : 'We lost the connection while preparing payment. Your attempt may still be processing. Please do not pay again; refresh this page shortly or contact SHOP SEY.');
+        uncertain.paymentUncertain = true;
+        throw uncertain;
       } finally { clearTimeout(requestTimeout); }
 
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.authorizationUrl) throw new Error(result.error || 'We could not start the payment. Please try again.');
+      if (!response.ok || !result.authorizationUrl) {
+        if (result.priceChanged === true && Number.isFinite(Number(result.amount)) && Number(result.amount) > 0) {
+          const updatedAmount = Number(result.amount);
+          try { sessionStorage.setItem('shopsey_payment_server_amount', JSON.stringify({ attemptId, amount:updatedAmount })); } catch {}
+          amountDue = updatedAmount;
+          $('checkout-total').textContent = money(updatedAmount);
+          setError(`The live product total has changed. Please review the updated total of ${money(updatedAmount)} and click below once more to continue securely.`);
+          button.disabled = false;
+          buttonLabel.textContent = 'Confirm updated total & continue';
+          submitInFlight = false;
+          return;
+        }
+        const error = new Error(result.error || 'We could not start the payment. Please try again.');
+        error.paymentUncertain = response.status === 409 || response.status >= 500 || result.uncertain === true;
+        error.retryable = result.retryable === true;
+        throw error;
+      }
       // Do not wait indefinitely for optional account sync before sending the
       // customer to Paystack. A brief grace period lets fast saves complete.
       await Promise.race([accountSave, new Promise(resolve => setTimeout(resolve, 700))]);
       sessionStorage.setItem('shopsey_payment_reference', result.reference);
+      sessionStorage.setItem('shopsey_payment_attempt_reference', result.reference);
+      try { sessionStorage.removeItem('shopsey_payment_server_amount'); } catch {}
       window.location.href = result.authorizationUrl;
     } catch (error) {
       setError(error.message || 'Please try again or contact SHOP SEY on WhatsApp.');
-      button.disabled = false;
-      buttonLabel.textContent = 'Continue to secure payment';
-      submitInFlight = false;
+      if (error.paymentUncertain) {
+        button.disabled = true;
+        buttonLabel.textContent = 'Checking payment status…';
+        // Keep the same idempotency key so a page reload cannot reserve stock twice.
+      } else {
+        if (error.retryable || !error.status) { clearPaymentAttempt(); try { sessionStorage.removeItem('shopsey_payment_server_amount'); } catch {} }
+        button.disabled = false;
+        buttonLabel.textContent = 'Continue to secure payment';
+        submitInFlight = false;
+      }
     }
   }
   document.addEventListener('DOMContentLoaded', () => {

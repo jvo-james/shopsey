@@ -1345,7 +1345,7 @@ async function saveProduct(event, existing) {
       savedProduct = { id, ...finalProduct };
     });
     await deleteRemovedR2Images(savedProduct);
-    try { localStorage.removeItem('shopsey_catalog_cache_v5'); } catch {}
+    try { localStorage.removeItem('shopsey_catalog_cache_v5'); localStorage.removeItem('shopsey_catalog_cache_v8'); localStorage.removeItem('shopsey_wholesale_catalog_cache_v2'); window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.(); } catch {}
     closeProductModal(); await refreshAll(); toast('Product saved. Colour, size and stock options are up to date.');
   } catch (error) { toast(error.message || 'The product could not be saved.'); }
   finally { btn.disabled = false; btn.textContent = existing ? 'Save product' : 'Add product to shop'; }
@@ -1354,7 +1354,7 @@ async function hideProduct(id) {
   const p=products.find(x=>x.id===id);if(!p)return;
   const restore=p.active===false;
   if(!confirm(restore?`Restore ${p.name} to the shop?`:`Remove ${p.name} from the shop?`))return;
-  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});try{localStorage.removeItem('shopsey_catalog_cache_v5');}catch{}await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
+  await fs.setDoc(fs.doc(db,'products',id),{active:restore,updatedAt:fs.serverTimestamp()},{merge:true});try{localStorage.removeItem('shopsey_catalog_cache_v5');localStorage.removeItem('shopsey_catalog_cache_v8');localStorage.removeItem('shopsey_wholesale_catalog_cache_v2');window.SHOPSEY_INVALIDATE_CATALOG_CACHE?.();}catch{}await refreshAll();toast(restore?'Product restored.':'Product hidden from the shop.');
 }
 async function saveDiscount(event){
   event.preventDefault();const data=new FormData(event.currentTarget);const code=String(data.get('code')).trim().toUpperCase().replace(/\s+/g,'');const value=Number(data.get('value'));

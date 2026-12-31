@@ -66,7 +66,7 @@
       const name = product?.name || video.productName || video.title || 'SHOP SEY product';
       const poster = video.thumbnailUrl || video.poster || video.thumbnail || '';
       return `<article class="videos-card" data-video-card="${index}" tabindex="0" role="button" aria-label="Watch video for ${safe(name)}">
-        <div class="videos-card-media"><video src="${safe(videoUrl(video))}" ${poster ? `poster="${safe(poster)}"` : ''} muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video><span class="videos-card-shade" aria-hidden="true"></span>${video.category ? `<span class="videos-card-category">${safe(video.category)}</span>` : ''}<span class="videos-card-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span><span class="videos-card-watch">WATCH VIDEO</span></div>
+        <div class="videos-card-media"><video src="${safe(videoUrl(video))}" ${poster ? `poster="${safe(poster)}"` : ''} muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video><span class="videos-card-shade" aria-hidden="true"></span>${video.category ? `<span class="videos-card-category">${safe(video.category)}</span>` : ''}<span class="videos-card-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span><span class="videos-card-watch">WATCH VIDEO</span></div>
         <div class="videos-card-copy"><h2>${safe(name)}</h2><span class="videos-card-open">View details <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></div>
       </article>`;
     }).join('');

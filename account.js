@@ -200,8 +200,6 @@ async function init() {
         const customerData = await validateCustomerSession(user);
         if (run !== authStateVersion) return;
         setSignedIn(user, customerData);
-        const token = await user.getIdToken();
-        fetch('/.netlify/functions/account-welcome', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
       } catch (error) {
         if (run !== authStateVersion) return;
         if (error.status === 403) {

@@ -99,6 +99,11 @@
       const config = await response.json();
       if (!config.firebase?.apiKey || !config.firebase?.projectId) throw new Error('Firebase has not been configured.');
 
+      // Public catalogue data does not need Firebase browser SDKs or customer auth.
+      // Start the CDN-backed request while SDK modules and auth persistence initialize.
+      const cataloguePromise = cached && Date.now() - cached.savedAt <= CACHE_TTL
+        ? Promise.resolve({ configured:true, cached:true, productCount:cached.products.length, access:CATALOG_MODE })
+        : loadAuthorisedCatalogue().catch(catalogueError => ({ catalogueError }));
       const [appSdk, dbSdk, authSdk] = await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'),
@@ -122,8 +127,15 @@
       }
 
       try {
-        const result = await loadAuthorisedCatalogue();
+        const result = await cataloguePromise;
+        if (result.catalogueError) throw result.catalogueError;
         if (result.superseded) return { configured: true, superseded: true };
+        if (result.cached) {
+          window.SHOPSEY_PRODUCTS = cached.products.map(product => normalizeProduct(product.id, product));
+          window.SHOPSEY_REMOTE_CATALOG = true;
+          window.SHOPSEY_CATALOG_SOURCE = CATALOG_MODE === 'wholesale' ? 'firebase-wholesale-cache' : 'firebase-cache';
+          window.SHOPSEY_CATALOG_ACCESS = CATALOG_MODE === 'wholesale' ? 'wholesale' : 'retail';
+        }
         return result;
       } catch (catalogueError) {
         console.info('[SHOP SEY] Secure catalogue endpoint unavailable:', catalogueError.message);
