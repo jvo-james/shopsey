@@ -2309,3 +2309,12 @@ body{font-size:16px}
   input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
   .field, .terms-check, .delivery-method-field { scroll-margin-top: 88px; }
 }
+
+/* Desktop hero framing: anchor the campaign image at its top edge so faces stay in view. */
+@media (min-width: 761px) {
+  .home-hero .hero-photo {
+    background-size: max(100%, 177.78svh) auto;
+    background-position: center top;
+    background-repeat: no-repeat;
+  }
+}
