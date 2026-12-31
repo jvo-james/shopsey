@@ -188,6 +188,9 @@ export async function finalizeSuccessfulPayment(reference, verified) {
       stockReservationsReleased: true, discountReservationReleased: true, reservationExpiresAt: null
     }, { merge: true });
   });
+  if (createdNow && finalOrder?.paymentStatus === 'paid' && finalOrder.abandonedCartId) {
+    await db.collection('abandonedCarts').doc(finalOrder.abandonedCartId).set({ status:'converted', convertedAt:FieldValue.serverTimestamp(), orderReference:reference, updatedAt:FieldValue.serverTimestamp() }, { merge:true }).catch(error => console.warn('[CART] Could not mark abandoned cart converted:', error.message));
+  }
   if (createdNow && finalOrder?.paymentStatus === 'paid') {
     const customerEmail = finalOrder.customer?.email;
     let settingsTimer;
