@@ -82,27 +82,62 @@ window.SHOPSEY_IMAGES = {
   }
 
   window.SHOPSEY_APPLY_IMAGES = applyImages;
-  applyImages(document);
 
-  // Marketing images can be changed in the admin dashboard. The public endpoint
-  // returns only approved image URLs, never administrator or customer data.
-  window.SHOPSEY_IMAGES_READY = fetch('/.netlify/functions/public-site-images', { headers: { Accept: 'application/json' }, cache: 'no-store' })
-    .then(response => response.ok ? response.json() : null)
-    .then(payload => {
-      const overrides = payload?.assets && typeof payload.assets === 'object' ? payload.assets : {};
-      const clean = {};
-      Object.entries(overrides).forEach(([key, value]) => {
+  // Public marketing image overrides are identical for every visitor. Keep a
+  // short browser-side cache so navigating between storefront pages does not
+  // trigger another Firestore-backed settings request on every page load.
+  const IMAGE_CACHE_KEY = 'shopsey_public_site_images_v1';
+  const IMAGE_CACHE_TTL = 5 * 60 * 1000;
+  let cachedImages = null;
+  let cachedAt = 0;
+  try {
+    const cached = JSON.parse(localStorage.getItem(IMAGE_CACHE_KEY) || 'null');
+    if (cached && cached.assets && typeof cached.assets === 'object' && !Array.isArray(cached.assets)) {
+      cachedAt = Number(cached.savedAt) || 0;
+      cachedImages = {};
+      Object.entries(cached.assets).forEach(([key, value]) => {
         if (Object.prototype.hasOwnProperty.call(defaults, key) && typeof value === 'string') {
           const source = validImageSource(value);
-          if (source) clean[key] = source;
+          if (source) cachedImages[key] = source;
         }
       });
-      window.SHOPSEY_IMAGES = { ...defaults, ...clean };
-      applyImages(document);
-      window.dispatchEvent(new CustomEvent('shopsey-images-ready'));
-      return window.SHOPSEY_IMAGES;
-    })
-    .catch(() => window.SHOPSEY_IMAGES || defaults);
+      window.SHOPSEY_IMAGES = { ...defaults, ...cachedImages };
+    }
+  } catch {}
+
+  applyImages(document);
+
+  function loadPublicImages() {
+    return fetch('/.netlify/functions/public-site-images', { headers: { Accept: 'application/json' } })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => {
+        if (!payload || !payload.assets || typeof payload.assets !== 'object' || Array.isArray(payload.assets)) {
+          return window.SHOPSEY_IMAGES || defaults;
+        }
+        const clean = {};
+        Object.entries(payload.assets).forEach(([key, value]) => {
+          if (Object.prototype.hasOwnProperty.call(defaults, key) && typeof value === 'string') {
+            const source = validImageSource(value);
+            if (source) clean[key] = source;
+          }
+        });
+        window.SHOPSEY_IMAGES = { ...defaults, ...clean };
+        try { localStorage.setItem(IMAGE_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), assets: clean })); } catch {}
+        applyImages(document);
+        window.dispatchEvent(new CustomEvent('shopsey-images-ready'));
+        return window.SHOPSEY_IMAGES;
+      })
+      .catch(() => window.SHOPSEY_IMAGES || defaults);
+  }
+
+  // A fresh local cache avoids the request entirely. Stale cached images are
+  // still shown immediately while a background refresh keeps admin changes
+  // reasonably current. If storage is unavailable, fetch normally.
+  if (cachedImages && cachedAt && Date.now() - cachedAt < IMAGE_CACHE_TTL) {
+    window.SHOPSEY_IMAGES_READY = Promise.resolve(window.SHOPSEY_IMAGES);
+  } else {
+    window.SHOPSEY_IMAGES_READY = loadPublicImages();
+  }
 
   if ('MutationObserver' in window) {
     const observer = new MutationObserver(records => {
