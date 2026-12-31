@@ -26,12 +26,50 @@
   const PAYMENT_CART_SNAPSHOT_KEY = 'shopsey_payment_cart_snapshot_v1';
   function ensureAbandonedCartId() { let id = read(ABANDONED_CART_ID_KEY, ''); if (!/^[A-Za-z0-9_-]{16,80}$/.test(id)) { id = (crypto.randomUUID ? crypto.randomUUID() : `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/-/g,''); try { localStorage.setItem(ABANDONED_CART_ID_KEY, JSON.stringify(id)); } catch {} } return id; }
   function snapshotCart() { try { localStorage.setItem(PAYMENT_CART_SNAPSHOT_KEY, JSON.stringify({ items:cart, wholesale:WHOLESALE_MODE, savedAt:Date.now() })); } catch {} }
-  async function persistCheckoutAbandonedCart() {
-    if (WHOLESALE_MODE || !cart.length) return;
+  let abandonedCartSaveTimer = null;
+  let lastAbandonedCartPayload = '';
+  let lastAbandonedCartSavedAt = 0;
+  let abandonedCartSaveInFlight = null;
+  const ABANDONED_CART_MIN_SAVE_INTERVAL = 30000;
+  function buildAbandonedCartPayload() {
     const form = $('checkout-form'); const value = id => form?.elements?.namedItem(id)?.value || '';
     const items = cart.slice(0,30).map(line => { const product = productFor(line.id); return { id:line.id, size:line.size || 'One size', colour:line.colour || '', quantity:Number(line.quantity || 1), name:product?.name || '', image:product?.image || product?.images?.[0] || '', price:Number(product?.price || 0) }; });
     const customer = { email:value('email').trim().toLowerCase(), firstName:value('firstName').trim(), lastName:value('lastName').trim(), phone:value('phone').trim() };
-    try { await fetch('/.netlify/functions/save-abandoned-cart', { method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true, body:JSON.stringify({ id:ensureAbandonedCartId(), items, customer, source:'checkout' }) }); } catch {}
+    return { id:ensureAbandonedCartId(), items, customer, source:'checkout' };
+  }
+  async function persistCheckoutAbandonedCart({ force = false } = {}) {
+    if (WHOLESALE_MODE || !cart.length) return;
+    const payload = buildAbandonedCartPayload();
+    const fingerprint = JSON.stringify({ items:payload.items, customer:payload.customer });
+    if (fingerprint === lastAbandonedCartPayload) return;
+    if (abandonedCartSaveInFlight) return abandonedCartSaveInFlight;
+    const wait = ABANDONED_CART_MIN_SAVE_INTERVAL - (Date.now() - lastAbandonedCartSavedAt);
+    if (!force && lastAbandonedCartSavedAt && wait > 0) {
+      clearTimeout(abandonedCartSaveTimer);
+      abandonedCartSaveTimer = setTimeout(() => persistCheckoutAbandonedCart({ force:true }).catch(() => {}), wait);
+      return;
+    }
+    abandonedCartSaveInFlight = (async () => {
+      try {
+        const response = await fetch('/.netlify/functions/save-abandoned-cart', { method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true, body:JSON.stringify(payload) });
+        if (response.ok) { lastAbandonedCartPayload = fingerprint; lastAbandonedCartSavedAt = Date.now(); }
+      } catch {}
+      finally {
+        abandonedCartSaveInFlight = null;
+        // If fields changed while the request was in flight, queue one trailing
+        // save rather than dropping the latest customer details.
+        try {
+          const latest = buildAbandonedCartPayload();
+          const latestFingerprint = JSON.stringify({ items:latest.items, customer:latest.customer });
+          if (latestFingerprint !== lastAbandonedCartPayload) scheduleAbandonedCartSave();
+        } catch {}
+      }
+    })();
+    return abandonedCartSaveInFlight;
+  }
+  function scheduleAbandonedCartSave() {
+    clearTimeout(abandonedCartSaveTimer);
+    abandonedCartSaveTimer = setTimeout(() => persistCheckoutAbandonedCart().catch(() => {}), 1200);
   }
   async function restoreAbandonedCartFromLink() {
     const restoreId = new URLSearchParams(location.search).get('restoreCart');
@@ -390,7 +428,7 @@
       const fingerprint = checkoutFingerprint(customer, items);
       const attemptId = paymentAttemptId(fingerprint);
       snapshotCart();
-      persistCheckoutAbandonedCart().catch(() => {});
+      persistCheckoutAbandonedCart({ force:true }).catch(() => {});
       // Saving details is optional and only applies to signed-in customers. It
       // must never delay the payment redirect. The account sync can complete later.
       saveCustomerDetailsBeforePayment(customer).catch(error => {
@@ -480,12 +518,14 @@
     form?.addEventListener('input', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
       clearTimeout(guestDetailsSaveTimer);
-      guestDetailsSaveTimer = setTimeout(() => { saveGuestCheckoutDetails(); persistCheckoutAbandonedCart(); }, 180);
+      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 180);
+      scheduleAbandonedCartSave();
     });
     form?.addEventListener('change', event => {
       if (event.target.id !== 'saved-address-select') formTouched = true;
       clearTimeout(guestDetailsSaveTimer);
-      guestDetailsSaveTimer = setTimeout(() => { saveGuestCheckoutDetails(); persistCheckoutAbandonedCart(); }, 80);
+      guestDetailsSaveTimer = setTimeout(saveGuestCheckoutDetails, 180);
+      scheduleAbandonedCartSave();
     });
     form?.addEventListener('submit', submitOrder);
     if (WHOLESALE_MODE) { document.querySelector('.discount-entry')?.setAttribute('hidden', ''); $('checkout-deal-progress')?.setAttribute('hidden', ''); }

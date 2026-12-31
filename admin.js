@@ -9,6 +9,8 @@ const dateText = value => {
 let firebase = window.SHOPSEY_FIREBASE;
 let db, auth, fs, authSdk, currentUser = null;
 let orders = [], transactions = [], products = [], discounts = [], customers = [], messages = [], subscribers = [], reviews = [], storeVideos = [], abandonedCarts = [];
+let abandonedCartsFetchedAt = 0, abandonedCartsFetchPromise = null;
+const ABANDONED_CARTS_CACHE_MS = 60000;
 let selectedAbandonedCarts = new Set();
 let selectedOrders = new Set(), selectedMessages = new Set(), selectedSubscribers = new Set(), activeOrder = null, toastTimer;
 let productDraftVariants = [], productDraftVideos = [], removedImageKeys = [], emailComposeMode = 'custom', emailComposeIds = [];
@@ -614,18 +616,27 @@ function renderAbandonedCarts() {
   }).join('');
   $('abandoned-carts-table').innerHTML=`<table class="admin-table"><thead><tr><th></th><th>Customer</th><th>Saved items</th><th>Last updated</th><th>WhatsApp</th></tr></thead><tbody>${rows||'<tr><td class="admin-empty" colspan="5">No active abandoned carts found.</td></tr>'}</tbody></table>`;
 }
-async function refreshAbandonedCarts() {
-  const token=await getAuthToken(); const response=await fetch('/.netlify/functions/admin-abandoned-carts',{headers:{Authorization:`Bearer ${token}`,Accept:'application/json'}}); const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||'Could not load abandoned carts.');
-  abandonedCarts=Array.isArray(result.carts)?result.carts:[];
-  selectedAbandonedCarts=new Set([...selectedAbandonedCarts].filter(id=>abandonedCarts.some(cart=>cart.id===id)));
-  renderAbandonedCarts();
+async function refreshAbandonedCarts(force = false) {
+  if (!force && abandonedCartsFetchedAt && Date.now() - abandonedCartsFetchedAt < ABANDONED_CARTS_CACHE_MS) { renderAbandonedCarts(); return; }
+  if (abandonedCartsFetchPromise) return abandonedCartsFetchPromise;
+  abandonedCartsFetchPromise = (async () => {
+    const token=await getAuthToken(); const response=await fetch('/.netlify/functions/admin-abandoned-carts',{headers:{Authorization:`Bearer ${token}`,Accept:'application/json'}}); const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'Could not load abandoned carts.');
+    abandonedCarts=Array.isArray(result.carts)?result.carts:[];
+    abandonedCartsFetchedAt=Date.now();
+    selectedAbandonedCarts=new Set([...selectedAbandonedCarts].filter(id=>abandonedCarts.some(cart=>cart.id===id)));
+    renderAbandonedCarts();
+  })();
+  try { await abandonedCartsFetchPromise; } finally { abandonedCartsFetchPromise=null; }
 }
 async function emailSelectedAbandonedCarts() {
   const ids=[...selectedAbandonedCarts]; if(!ids.length)return;
   const result=await api('admin-abandoned-carts',{ids});
   toast(`Recovery emails sent: ${result.sent}. ${result.failed?`${result.failed} failed.`:''}`);
-  await refreshAbandonedCarts();
+  const contactedAt = new Date().toISOString();
+  abandonedCarts = abandonedCarts.map(cart => selectedAbandonedCarts.has(cart.id) ? {...cart,lastContactedAt:contactedAt,lastContactMethod:'email'} : cart);
+  abandonedCartsFetchedAt = Date.now();
+  renderAbandonedCarts();
 }
 function showSelectedAbandonedWhatsApp() {
   const chosen=abandonedCarts.filter(cart=>selectedAbandonedCarts.has(cart.id));
@@ -1594,7 +1605,7 @@ function bind() {
   $('admin-login-form').addEventListener('submit',async e=>{e.preventDefault();showLoginError('');$('admin-login-submit').disabled=true;$('admin-login-submit').textContent='Signing in…';try{await signIn($('admin-email').value.trim(),$('admin-password').value);}catch(error){showLoginError(error.message);}finally{$('admin-login-submit').disabled=false;$('admin-login-submit').textContent='Sign in';}});
   $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
-  $('refresh-abandoned-carts').addEventListener('click',()=>refreshAbandonedCarts().catch(error=>toast(error.message)));
+  $('refresh-abandoned-carts').addEventListener('click',()=>refreshAbandonedCarts(true).catch(error=>toast(error.message)));
   $('abandoned-carts-table').addEventListener('change',e=>{const c=e.target.closest('.abandoned-cart-check');if(!c)return;c.checked?selectedAbandonedCarts.add(c.value):selectedAbandonedCarts.delete(c.value);renderAbandonedCarts();});
   $('email-abandoned-carts').addEventListener('click',()=>emailSelectedAbandonedCarts().catch(error=>toast(error.message)));
   $('whatsapp-abandoned-carts').addEventListener('click',showSelectedAbandonedWhatsApp);
