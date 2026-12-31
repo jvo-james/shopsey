@@ -8,7 +8,7 @@ export async function handler(event) {
   try {
     await requireAdmin(event);
     if (event.httpMethod==='GET') {
-      const snap=await db.collection('abandonedCarts').where('status','==','active').limit(500).get();
+      const snap=await db.collection('abandonedCarts').where('status','==','active').orderBy('updatedAt','desc').limit(100).get();
       const carts=snap.docs.map(doc=>({id:doc.id,...doc.data(),createdAt:doc.data().createdAt?.toDate?.().toISOString()||null,updatedAt:doc.data().updatedAt?.toDate?.().toISOString()||null})).sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));
       return json(200,{carts});
     }
@@ -25,7 +25,7 @@ export async function handler(event) {
       const name=cart.customer?.firstName||'there';
       const subject='Your SHOP SEY bag is saved';
       const message=`Hello ${name},\n\nYou left a few pieces in your SHOP SEY bag. We have saved your items so you can pick up where you left off.\n\nContinue with your saved bag: ${link}\n\nIf you have already completed your order, please ignore this message.\n\nSHOP SEY`;
-      try { await sendEmail({to:cart.customer.email,...adminCampaignEmail({subject,message}),eventKey:`abandoned-cart-${cart.id}-${cart.updatedAt?.toMillis?.()||'latest'}`}); await db.collection('abandonedCarts').doc(cart.id).set({lastContactedAt:FieldValue.serverTimestamp(),lastContactMethod:'email',updatedAt:FieldValue.serverTimestamp()},{merge:true}); sent++; }
+      try { await sendEmail({to:cart.customer.email,...adminCampaignEmail({subject,message}),eventKey:`abandoned-cart-${cart.id}-${cart.updatedAt?.toMillis?.()||'latest'}`}); await db.collection('abandonedCarts').doc(cart.id).set({lastContactedAt:FieldValue.serverTimestamp(),lastContactMethod:'email'},{merge:true}); sent++; }
       catch(error) { console.error('[CART] Recovery email failed:',cart.id,error.message); failed++; }
     }
     return json(200,{sent,failed,total:recipients.length});
