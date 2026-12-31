@@ -57,8 +57,8 @@ export async function handler(event) {
       ? authenticatedCustomer.uid
       : null;
     const isAccra = customer.region.toLowerCase() === 'greater accra';
-    if (isAccra && customer.deliveryMethod !== 'Dispatch') throw new Error('For addresses in Greater Accra, choose Accra dispatch.');
-    if (!isAccra && !['Delivery company','Outside Accra delivery companies','Bus delivery'].includes(customer.deliveryMethod)) throw new Error('For addresses outside Greater Accra, choose a delivery company or Bus delivery.');
+    if (isAccra && !['Dispatch','Yango delivery'].includes(customer.deliveryMethod)) throw new Error('For addresses in Greater Accra, choose Accra dispatch or Yango delivery.');
+    if (!isAccra && !['Delivery company','Outside Accra delivery companies','Bus delivery'].includes(customer.deliveryMethod)) throw new Error('Yango delivery is available only in Greater Accra. Choose a delivery company or Bus delivery for this region.');
     const deliveryFee = !isAccra && customer.deliveryMethod === 'Bus delivery' ? 25 : 0;
     if (customer.socialPlatform && !['Snapchat','Instagram'].includes(customer.socialPlatform)) throw new Error('Choose Snapchat or Instagram as your social contact method.');
 
