@@ -625,17 +625,38 @@ async function refreshPendingOrders(force = false) {
 }
 async function restorePendingOrder(reference, button) {
   if (!confirm('Restore this pending order as a saved cart? This will not charge the customer or change the payment status.')) return;
-  const original = button.textContent; button.disabled = true; button.textContent = 'Restoring…';
+  const original = button.innerHTML;
+  const recoveryWindow = window.open('about:blank', '_blank');
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.innerHTML = '<span class="admin-inline-spinner" aria-hidden="true"></span><span>Restoring…</span>';
   try {
     const result = await api('admin-pending-orders', { action:'restore', reference });
-    const url = result.recoveryUrl;
-    const copied = await navigator.clipboard?.writeText(url).then(() => true).catch(() => false);
-    const win = window.open(url, '_blank', 'noopener');
+    const url = result?.recoveryUrl;
+    if (!url) throw new Error('The cart was restored, but no recovery link was returned. Check the site URL configuration.');
+    if (recoveryWindow) {
+      recoveryWindow.location.href = url;
+      recoveryWindow.opener = null;
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {}
     toast(copied ? 'Cart restored. Recovery link copied and opened.' : 'Cart restored. Recovery link opened.');
-    if (!win) prompt('Cart restored. Copy this recovery link:', url);
-    await refreshPendingOrders(true);
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; button.textContent = original; }
+    if (!recoveryWindow) prompt('Cart restored. Copy this recovery link:', url);
+    try { await refreshPendingOrders(true); }
+    catch (refreshError) { console.warn('[SHOP SEY admin] Pending orders could not refresh after cart recovery:', refreshError); }
+  } catch (error) {
+    if (recoveryWindow && !recoveryWindow.closed) recoveryWindow.close();
+    toast(error.message || 'Could not restore this cart.');
+  } finally {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    button.innerHTML = original;
+  }
 }
 
 function renderAbandonedCarts() {
@@ -1645,6 +1666,7 @@ function bind() {
   $('admin-signout').addEventListener('click',async()=>{if(auth)await authSdk.signOut(auth);currentUser=null;$('admin-account-label').textContent='Not signed in';showLogin();});
   $('admin-nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
   $('refresh-abandoned-carts').addEventListener('click',()=>refreshAbandonedCarts(true).catch(error=>toast(error.message)));
+  $('pending-orders-table').addEventListener('click',e=>{const button=e.target.closest('[data-restore-pending]');if(!button)return;restorePendingOrder(button.dataset.restorePending,button);});
   $('abandoned-carts-table').addEventListener('change',e=>{const c=e.target.closest('.abandoned-cart-check');if(!c)return;c.checked?selectedAbandonedCarts.add(c.value):selectedAbandonedCarts.delete(c.value);renderAbandonedCarts();});
   $('email-abandoned-carts').addEventListener('click',()=>emailSelectedAbandonedCarts().catch(error=>toast(error.message)));
   $('whatsapp-abandoned-carts').addEventListener('click',showSelectedAbandonedWhatsApp);

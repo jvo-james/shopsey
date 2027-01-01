@@ -287,8 +287,19 @@
       if ($('region')?.value) updateDeliveryOptions();
     } catch {}
   }
+  function validateCitySpecificity() {
+    const city = $('city');
+    if (!city) return;
+    const value = city.value.trim().toLowerCase().replace(/\\s+/g, ' ');
+    const broadAreas = new Set(['accra', 'greater accra', 'kumasi', 'greater kumasi', 'tamale', 'takoradi', 'sekondi-takoradi', 'cape coast']);
+    city.setCustomValidity(broadAreas.has(value)
+      ? 'Please enter a specific suburb, neighbourhood or town (for example, East Legon, Madina or Osu), not just a broad city name.'
+      : '');
+  }
+
   function validateAndFocusFirstInvalid() {
     const form = $('checkout-form');
+    validateCitySpecificity();
     if (form.checkValidity()) return true;
     const invalid = form.querySelector(':invalid');
     if (invalid) {
@@ -545,6 +556,9 @@
       fillCheckoutFromAccount({ applyDefaultAddress: !formTouched });
       if (!signedIn && !window.SHOPSEY_FIREBASE?.customerAuth?.currentUser) restoreGuestCheckoutDetails();
     });
+
+    $('city')?.addEventListener('input', validateCitySpecificity);
+    $('city')?.addEventListener('blur', validateCitySpecificity);
 
     // Delivery choices are driven by the region field and appear immediately.
     updateDeliveryOptions();
